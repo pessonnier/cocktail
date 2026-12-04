@@ -1,0 +1,50 @@
+# API locale — version 3
+
+HTTP JSON, même origine que l’interface. Réponses non mises en cache. Pas de
+compte ni jeton d’administration. Les erreurs sont `{ "error": "message" }`.
+La découverte matérielle se fait par `GET /api/info`, qui identifie
+`device: "code-cocktails-esp32"` et `storage: "nvs"`.
+
+| Route | Méthode | Objet / réponse |
+| --- | --- | --- |
+| `/api/info` | GET | Identité du firmware |
+| `/api/config` | GET | Configuration persistante v3 complète |
+| `/api/config` | PUT | Même schéma avec révision courante ; réponse canonique après sauvegarde NVS |
+| `/api/state` | GET | File, masses, état des pompes et de la balance |
+| `/api/orders` | POST | `{recipeId, name, clientId}` ; renvoie `{order, state}` |
+| `/api/orders/ID/cancel` | POST | Annulation non commencée ; `{cancelled, state}` |
+| `/api/stop` | POST | Arrêt logiciel verrouillé ; renvoie l’état |
+| `/api/reset-fault` | POST | Plateau vide, capteur prêt, NC fermé ; renvoie l’état |
+| `/api/calibration/start` | POST | `{referenceGrams}` entre 10 et 2 000 ; suspend le service |
+| `/api/calibration/zero` | POST | Capture brute stable du plateau vide |
+| `/api/calibration/reference` | POST | `{calibratedAt: "ISO UTC"}` ; capture et sauvegarde ; `{configuration, state}` |
+| `/api/calibration/finish` | POST | Référence retirée, reprise du service |
+
+Une configuration dépassée renvoie 409. Les erreurs de validation renvoient 400 ;
+une écriture NVS échouée renvoie 500 et conserve l’ancien instantané. Le serveur
+ne permet pas de modifier les coefficients de calibration par un PUT ordinaire :
+utiliser les deux captures. La file est limitée à 12 commandes. `clientId` sert
+au badge « Vous », pas à un contrôle de droits.
+
+L’état comporte notamment `phase`, `mass`, `measuredMass`, `grossMass`, `glass`,
+`queue`, `ingredientIndex`, `served`, `sensorReady`, `calibrationRequired`,
+`calibrating`, `zeroCaptured`, `calibrationComplete`, `calibrationReference`,
+`fault` et `configRevision`. Chaque commande inclut sa copie `recipe`.
+Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
+`calibrating` et `fault`. L’interface ne déduit pas la masse du temps écoulé.
+
+## Nouveaux champs v3
+
+- Un ingrédient contient `inCupboard: true|false`, indépendant de `pump`.
+- `pumps` est une liste de zéro à six objets `{number, pwm, flowMlMin}`. `number`
+  est une sortie physique entre 1 et 6, unique et stable. Une affectation ne peut
+  désigner une pompe absente. En supprimant une pompe, mettre ses affectations à
+  `null` dans le même instantané PUT.
+- Une recette contient `illustration`, choisi parmi les 28 identifiants de
+  `web/illustrations.js`. Une illustration inconnue est refusée côté ESP32.
+- `libraryRevision` est un entier non négatif à préserver dans les instantanés.
+  La révision 1 ajoute Python Colada (10 g de menthe concentrée, 170 g de
+  Coca-Cola) aux configurations antérieures, une seule fois.
+
+Les fichiers web et le firmware doivent être mis à jour ensemble. Les anciennes
+configurations NVS v2 sont migrées au démarrage avant de reprendre le service.

@@ -1,0 +1,20 @@
+{
+  "name": "cocktail-maquette",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "python3 tools/dev.py",
+    "start": "python3 -m http.server 3000 --bind 0.0.0.0 --directory web",
+    "test": "node --test",
+    "export": "python3 tools/export.py",
+    "test:firmware": "python3 tools/test_firmware.py",
+    "prepare:firmware": "python3 tools/prepare_firmware.py",
+    "test:ui": "npm run export && node tools/check_ui.cjs",
+    "export:illustrations": "node tools/export_illustrations.mjs"
+  },
+  "devDependencies": {
+    "css-tree": "3.2.1",
+    "jsdom": "31.0.1"
+  }
+}

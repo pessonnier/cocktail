@@ -1,0 +1,112 @@
+# Firmware ESP32-DevKitC V4
+
+Cible : ESP32-WROOM-32, 4 Mo de flash ; PlatformIO `esp32dev`, plateforme
+`espressif32@6.12.0` et Arduino-ESP32 2.0.17, ArduinoJson 7.4.2.
+Les dépendances sont épinglées ; cette version utilise l’API LEDC d’Arduino 2.x.
+Le schéma de configuration est v3. Quatre pompes sont configurées au départ,
+avec six sorties physiques possibles. P6 utilise GPIO16/17 et cible WROOM-32,
+pas WROVER. Les numéros ne changent pas après une suppression.
+
+## Compiler et téléverser
+
+Installer PlatformIO Core et Node.js 24 / Python 3 pour le générateur. Depuis
+la racine du projet :
+
+```sh
+python3 tools/prepare_firmware.py
+pio run --project-dir firmware
+pio run --project-dir firmware --target upload
+pio run --project-dir firmware --target uploadfs
+pio device monitor --baud 115200
+```
+
+`upload` téléverse le programme ; `uploadfs` téléverse l’interface LittleFS.
+Si plusieurs ports série existent, ajouter `--upload-port /dev/ttyUSB0` (ou le
+port COM approprié). Débrancher le +5 V ATX de la carte avant de connecter l’USB.
+Aucun téléversement vers une carte physique n’a été réalisé dans cet environnement.
+
+Le script de précompilation régénère les broches, le schéma et les fichiers web.
+Ne pas modifier `data/`, `include/HardwarePins.hpp` ou `include/DefaultConfig.hpp`
+à la main. Le fichier `partitions.csv` réserve 128 Ko à NVS et 832 Ko à LittleFS.
+**Le premier passage depuis un firmware ayant une autre table de partitions
+nécessite un effacement de flash** : sauvegarder toute donnée préexistante avant
+de lancer volontairement `pio run --project-dir firmware --target erase`.
+Un simple `uploadfs` ne doit pas servir de commande de réinitialisation NVS.
+
+## Mise à jour depuis la version précédente
+
+Téléverser le firmware et LittleFS ensemble, en conservant la même table de
+partitions et la NVS. Le firmware retrouve les anciens slots `cocktails-v2`,
+migre le contenu vers le schéma v3 et sauvegarde dans le slot alternatif avant
+le service. Les recettes, affectations et l’étalonnage sont conservés. La révision
+de bibliothèque 1 ajoute Python Colada, la menthe concentrée et le Coca-Cola aux
+catalogues antérieurs disposant de la place nécessaire. Ne pas
+lancer `erase` pour cette mise à jour : cela effacerait les réglages.
+Une configuration déjà présente mais illisible bloque le service au lieu d’être
+écrasée par les valeurs d’usine. Les essais de migration et de CRC utilisent
+le vrai `PersistentStore` avec une implémentation NVS simulée sur ordinateur.
+
+## Premier démarrage
+
+1. Vérifier le montage, laisser les moteurs hors tension et fermer le contact
+   auxiliaire NC de l’arrêt d’urgence.
+2. Alimenter la carte, se connecter au Wi-Fi **Code-Cocktails**, sans mot de passe,
+   et ouvrir `http://192.168.4.1`. La file est initialement vide.
+3. Dans **Balance**, choisir une masse de référence connue, valider le zéro sur
+   plateau vide, poser la référence, attendre la stabilisation, puis enregistrer.
+   Retirer la masse et reprendre le service. Sans étalonnage, aucune pompe ne démarre.
+4. Dans **Ingrédients & pompes**, choisir les ingrédients réellement raccordés,
+   commencer avec une puissance adaptée aux moteurs, et vérifier les réservoirs.
+5. Tester une petite recette avec de l’eau et un verre vide. Le firmware attend
+   un verre de 15 à 500 g et sa stabilité avant de tarer puis démarrer.
+6. Tester l’arrêt d’urgence, le retrait du verre, une balance débranchée et
+   l’absence de débit. Retirer / vider le verre avant de réarmer après une faute.
+7. Éteindre avec S1, rallumer et vérifier que recettes, ingrédients, catégories,
+   affectations et étalonnage sont revenus. La file ne doit pas être restaurée.
+
+Tout client connecté au réseau ouvert peut consulter et modifier la station.
+L’ESP32 crée son réseau local ; il ne fournit pas de connexion Internet.
+
+## Pilotage et stockage
+
+La tâche `dosage`, prioritaire et indépendante du serveur web, lit le HX711,
+contrôle la présence du verre et actionne une seule pompe PWM. Elle coupe les
+sorties sur perte de mesure >500 ms, baisse de poids >8 g, masse excessive,
+absence de progression >5 s, durée maximale ou arrêt d’urgence. La mise au point
+mécanique doit confirmer les seuils et le ralentissement final.
+
+Le contrôle `DoseControl.hpp` est testé sur ordinateur. La lecture HX711 réalise
+25 impulsions bornées et protège l’horloge des interruptions trop longues.
+Le firmware ne force pas la masse affichée à la consigne : le live reste mesuré.
+
+Le contrat HTTP est dans [docs/api.md](../docs/api.md). Les configurations sont
+validées côté ESP32, écrites dans le slot NVS inactif, contrôlées par CRC et relues.
+La révision évite qu’un client écrase silencieusement les modifications d’un autre.
+Une écriture refusée conserve les anciens réglages et retourne une erreur à l’UI.
+Aucun échantillon de poids ni progression de dosage n’est écrit en flash.
+
+Le catalogue initial n’est utilisé qu’en absence de configuration NVS valide.
+Pour modifier une station existante, utiliser les onglets **Ingrédients & pompes**,
+**Recettes** ou **Catégories**. Modifier `recipes.js` et reflasher ne remplace pas ses
+réglages déjà mémorisés ; les ajouts de bibliothèque sont migrés séparément avec
+leur propre révision, sans être réintroduits après une suppression volontaire.
+
+## Vérifications disponibles
+
+```sh
+npm test
+ARDUINOJSON_DIR=/chemin/ArduinoJson npm run test:firmware
+npm ci
+npm run test:ui
+```
+
+Les tests C++ natifs compilent les vrais contrôles de dosage, le format CRC et,
+si la dépendance est disponible, la validation ArduinoJson. Ils ne compilent pas
+les pilotes ESP32. Le test d’interface utilise un DOM et une API simulés ; il ne
+valide pas une écriture physique en flash. Le workflow CI compile séparément le
+firmware et LittleFS avec PlatformIO.
+
+La compilation croisée locale n’a pas pu être effectuée lors de cette livraison :
+le registre PlatformIO n’était pas accessible dans l’environnement. Aucun binaire
+ESP32 prétendument validé n’est fourni. Faire réussir `pio run` avant téléversement,
+puis effectuer les essais matériels ci-dessus.

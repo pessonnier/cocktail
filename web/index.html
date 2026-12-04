@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f5f0" />
+    <meta
+      name="description"
+      content="Code & Cocktails : choisissez une recette, suivez la file et le dosage de votre boisson."
+    />
+    <title>Code & Cocktails — Le bar qui compile</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect rx='16' width='64' height='64' fill='%23c65b36'/%3E%3Ctext x='8' y='44' font-size='38' fill='white'%3E%7B%7D%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Code et Cocktails, accueil"
+        ><span class="brand-icon">{<span>∕</span>}</span
+        ><span
+          >code<span class="brand-amp">&</span>cocktails<small
+            >LE BAR QUI COMPILE.</small
+          ></span
+        ></a
+      >
+      <nav aria-label="Navigation principale">
+        <a id="nav-menu" href="#menu" class="nav-active" aria-current="page">La carte</a>
+        <a id="nav-queue" href="#queue">La file <span id="nav-count" class="count">2</span></a>
+        <a id="nav-live" href="#live">Live</a>
+        <a id="tab-drinks" href="#ingredients" data-tab="drinks" aria-controls="panel-drinks">Ingrédients &amp; pompes</a>
+        <a id="tab-recipes" href="#recettes" data-tab="recipes" aria-controls="panel-recipes">Recettes</a>
+        <a id="tab-categories" href="#categories" data-tab="categories" aria-controls="panel-categories">Catégories</a>
+        <a id="tab-scale" href="#balance" data-tab="scale" aria-controls="panel-scale">Balance</a>
+      </nav>
+      <div class="header-actions">
+        <span class="demo-badge"><i></i> Mode démo</span
+        ><button
+          id="notification-toggle"
+          class="icon-button"
+          aria-label="Notifications"
+          aria-expanded="false"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            aria-hidden="true"
+          >
+            <path
+              d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"
+            /></svg
+          ><span id="notification-dot" hidden></span>
+        </button>
+      </div>
+      <section
+        id="notification-panel"
+        class="notification-panel"
+        aria-label="Historique des notifications"
+        hidden
+      >
+        <div class="panel-title">
+          <strong>Notifications de la station</strong
+          ><button id="notification-close" class="text-button">Fermer</button>
+        </div>
+        <p class="subtle">Avertissements dans cette page, à garder ouverte.</p>
+        <ul id="notification-list">
+          <li>Aucun avertissement pour le moment.</li>
+        </ul>
+      </section>
+    </header>
+
+    <main id="shop-main">
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy">
+          <div class="eyebrow">
+            <span class="small-square"></span> MIXOLOGY MEETS TECHNOLOGY
+          </div>
+          <h1>Du code au cocktail.<br /><span>À vous de compiler.</span></h1>
+          <p>
+            Une recette, quelques lignes de code, votre prochaine boisson.<br
+              class="desktop-break"
+            />
+            Choisissez. On s’occupe du mélange.
+          </p>
+          <div class="hero-tags">
+            <span><i class="status-dot"></i> Station disponible</span
+            ><span>Recettes à la carte</span>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orbit orbit-one"></div>
+          <div class="orbit orbit-two"></div>
+          <span class="art-label label-one">drink.compile();</span>
+          <div class="hero-glass">
+            <div class="hero-straw"></div>
+            <div class="hero-citrus"></div>
+            <div class="hero-vessel">
+              <div class="hero-liquid"></div>
+              <i class="ice ice-one"></i><i class="ice ice-two"></i
+              ><i class="ice ice-three"></i>
+            </div>
+            <div class="glass-shadow"></div>
+          </div>
+          <span class="art-label label-two"
+            ><span>✓</span> good vibes returned</span
+          ><span class="spark spark-one">✳</span
+          ><span class="spark spark-two">+</span>
+        </div>
+      </section>
+
+      <a class="live-strip" href="#live" aria-label="Voir la station live et sa masse mesurée">
+        <span class="live-strip-label"><i class="status-dot"></i><strong>LIVE</strong><span id="live-summary">En attente d’un verre</span></span>
+        <span class="live-strip-reading"><strong id="live-mass">0,0 g</strong><span>Voir la station</span></span>
+      </a>
+      <div class="workspace">
+        <section id="menu" class="catalog" aria-labelledby="menu-title">
+          <div class="section-heading">
+            <div>
+              <div class="eyebrow muted">01 / CHOISIR SA RECETTE</div>
+              <h2 id="menu-title">La carte<span class="orange-dot">.</span></h2>
+            </div>
+            <span id="recipe-count" class="recipe-count">4 recettes à compiler</span>
+          </div>
+          <div class="catalog-toolbar">
+            <div class="catalog-selectors"><label>Catégorie<select id="catalog-category"><option value="all">Toutes</option></select></label><label>Rechercher<input id="catalog-search" type="search" placeholder="Une boisson…" /></label></div>
+            <label class="name-field"
+              >Votre prénom
+              <input
+                id="customer-name"
+                value="Moi"
+                maxlength="24"
+                autocomplete="given-name"
+                aria-label="Votre prénom pour la commande"
+            /></label>
+          </div>
+          <div id="recipe-grid" class="recipe-grid"></div><div class="catalog-pagination"><button id="catalog-prev" class="secondary-button">Précédent</button><span id="catalog-page" role="status"></span><button id="catalog-next" class="secondary-button">Suivant</button></div>
+          <p class="catalog-note">
+            // Pas de millilitres ici : chaque ingrédient a sa propre cible en
+            grammes.
+          </p>
+          <div class="how-it-works">
+            <div>
+              <span>01</span>
+              <p><strong>Choisissez</strong>Ajoutez votre boisson à la file.</p>
+            </div>
+            <div>
+              <span>02</span>
+              <p><strong>Posez votre verre</strong>Quand c’est à votre tour.</p>
+            </div>
+            <div>
+              <span>03</span>
+              <p>
+                <strong>Savourez</strong>On vous prévient dès que c’est prêt.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <aside class="station-column">
+          <section id="queue" class="queue-card" aria-labelledby="queue-title">
+            <div class="queue-heading">
+              <h2 id="queue-title">
+                La file d’attente <span id="queue-count" class="count">2</span>
+              </h2>
+              <span class="queue-order">premier arrivé, premier servi</span>
+            </div>
+            <ol id="queue-list"></ol>
+            <div class="queue-footer">
+              <span
+                ><i class="status-dot"></i>
+                <span id="served-count">0 boisson servie</span></span
+              ><button id="reset-demo" class="text-button">
+                Réinitialiser la démo
+              </button>
+            </div>
+          </section>
+          <section id="live" class="station-card" aria-labelledby="station-title">
+            <div class="station-heading">
+              <div class="eyebrow"><i class="status-dot"></i> LIVE / LA STATION</div>
+              <span id="station-led" class="station-state"
+                ><i></i> En attente</span
+              >
+            </div>
+            <h2 id="station-title">Un verre, puis la magie.</h2>
+            <p id="station-description">
+              Alex, c’est à vous ! Posez un verre vide sur le plateau.
+            </p>
+            <div class="scale-visual" aria-hidden="true">
+              <div id="scale-glass" class="scale-glass">
+                <div id="scale-liquid"></div>
+                <span></span>
+              </div>
+              <div class="scale-platform"></div>
+              <div class="scale-base">
+                <i></i><span id="scale-display">0 g</span><b>●</b>
+              </div>
+            </div>
+            <div class="weight-row">
+              <span>Masse mesurée en temps réel</span>
+              <strong><span id="current-mass">0,0</span><small> g</small></strong>
+              <span class="mass-target">Cible : <span id="target-mass">180</span> g <span>· liquide, verre taré</span></span>
+              <small id="measurement-source">Mesure en direct</small><small id="gross-reading" hidden>Verre et liquide : <span id="gross-mass">0,0</span> g</small>
+            </div>
+            <div
+              id="progress-track"
+              class="progress-track"
+              role="progressbar"
+              aria-label="Remplissage du verre"
+              aria-valuemin="0"
+              aria-valuemax="180"
+              aria-valuenow="0"
+            >
+              <div id="progress-fill"></div>
+            </div>
+            <p id="pump-status" class="pump-status">// en attente d’un verre</p>
+            <div id="simulation-controls" class="simulation-controls">
+              <span>SIMULER LE PLATEAU</span>
+              <div>
+                <button id="place-glass" class="station-button">
+                  ＋ Poser un verre</button
+                ><button
+                  id="remove-glass"
+                  class="station-button secondary"
+                  disabled
+                >
+                  Retirer le verre
+                </button>
+              </div>
+            </div>
+            <div id="hardware-controls" class="form-actions" hidden><button id="emergency-stop" class="danger-button">Arrêter les pompes</button><button id="reset-fault" class="secondary-button" hidden>Réarmer la station</button></div>
+            <p id="interruption-message" class="interruption-message" hidden>
+              Remplissage interrompu. Videz le verre avant de le reposer : la
+              recette recommencera à zéro.
+            </p>
+          </section>
+
+          <div id="demo-note" class="demo-note">
+            <span>⌘</span>
+            <p>
+              <strong>Démonstration</strong>Posez et retirez le verre avec les boutons du simulateur pour essayer une préparation.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <main id="admin-main" hidden>
+      <div class="admin-heading"><div><div class="eyebrow muted">LES RÉGLAGES DE LA STATION</div><h1 id="settings-title" tabindex="-1"><span id="settings-title-text">Ingrédients &amp; pompes</span><span class="orange-dot">.</span></h1><p>Ingrédients, recettes et balance.</p></div><div class="form-actions"><button id="reload-config" class="secondary-button">Recharger les réglages</button></div></div>
+      <p id="admin-feedback" class="form-feedback" role="status"></p>
+      <p id="admin-busy" class="admin-notice" hidden>Retirez le verre avant de modifier les ingrédients ou les pompes.</p>
+      <section id="panel-drinks" role="region" aria-labelledby="tab-drinks">
+        <div class="pump-section-heading"><h2>Les pompes <span id="pump-count" class="count">4</span></h2><button id="add-pump" class="primary-button">Ajouter une pompe</button></div><p id="pump-feedback" class="form-feedback" role="status"></p><div id="pump-overview" class="pump-overview"></div>
+        <section class="admin-card">
+          <div class="admin-card-heading heading-with-action"><div><div class="eyebrow muted">LE RÉFÉRENTIEL</div><h2>Les ingrédients <span id="ingredient-count" class="count"></span></h2><p>Choisissez un ingrédient et sa pompe dans le même formulaire.</p></div><button id="new-drink" class="primary-button">Ajouter un ingrédient</button></div>
+          <label class="admin-search">Rechercher un ingrédient<input id="drink-search" type="search" placeholder="Jus, sirop, spiritueux…" /></label>
+          <div id="admin-drink-list" class="admin-list ingredient-list"></div>
+        </section>
+      </section>
+      <section id="panel-recipes" role="region" aria-labelledby="tab-recipes" hidden>
+        <div class="admin-card">
+          <div class="admin-card-heading heading-with-action"><div><div class="eyebrow muted">LA CARTE DU BAR</div><h2>Les recettes</h2><p>Choisissez les ingrédients, puis indiquez leurs masses.</p></div><button id="new-recipe" class="primary-button">Ajouter une recette</button></div>
+          <label class="admin-search">Rechercher une recette<input id="admin-recipe-search" type="search" placeholder="Nom de la recette…" /></label>
+          <div id="admin-recipe-list" class="admin-list ingredient-list"></div>
+          <form id="recipe-form" class="admin-form recipe-editor" hidden>
+            <h3 id="recipe-form-title">Nouvelle recette</h3><input id="edit-recipe-id" type="hidden" />
+            <div class="form-grid"><label>Nom<input id="edit-recipe-name" required maxlength="48" /></label><label>Catégorie<select id="edit-recipe-family" required></select></label></div>
+            <label>Description et préparation<input id="edit-recipe-description" maxlength="160" placeholder="Ex. À mélanger sur glace après le dosage." /></label>
+            <div class="form-grid"><label>Code court<input id="edit-recipe-code" required maxlength="12" value="mix" /></label><label>Couleur<select id="edit-recipe-color"><option value="orange">Orange</option><option value="green">Verte</option><option value="red">Rouge</option><option value="yellow">Jaune</option></select></label></div>
+            <fieldset class="illustration-fieldset"><legend>Illustration de la boisson</legend><div id="recipe-illustration-current" class="recipe-illustration-current"></div><details id="illustration-options"><summary>Choisir une illustration</summary><div id="recipe-illustrations" class="illustration-grid" role="radiogroup" aria-label="Illustration de la recette"></div></details></fieldset>
+            <label>Étiquette<input id="edit-recipe-tag" maxlength="32" placeholder="Ex. Le tropical" /></label>
+            <fieldset><legend>Composition</legend><div class="ingredient-picker"><label>Rechercher<input id="ingredient-search" type="search" placeholder="Chercher dans les ingrédients…" /></label><label>Ingrédient<select id="ingredient-picker"></select></label><button id="add-recipe-ingredient" type="button" class="secondary-button">Ajouter à la recette</button><button id="quick-new-ingredient" type="button" class="text-button">Créer un ingrédient</button></div><div id="recipe-dose-fields" class="recipe-dose-rows"></div><p class="recipe-total">Masse totale : <strong id="recipe-editor-total">0 g</strong></p></fieldset>
+            <div class="form-actions"><button type="submit" class="primary-button">Enregistrer la recette</button><button id="recipe-cancel" type="button" class="secondary-button">Annuler</button></div><p id="recipe-feedback" class="form-feedback" role="status"></p>
+          </form>
+        </div>
+      </section>
+      <section id="panel-categories" role="region" aria-labelledby="tab-categories" hidden><div class="admin-card"><div class="admin-card-heading"><h2>Les catégories</h2><p>Organisez la carte et la bibliothèque BdD.</p></div><div id="category-list" class="admin-list"></div><form id="category-form" class="admin-form"><input id="category-id" type="hidden" /><label>Nom de la catégorie<input id="category-name" required maxlength="32" placeholder="Ex. Les favoris" /></label><div class="form-actions"><button id="category-save" type="submit" class="primary-button">Ajouter une catégorie</button><button id="category-cancel" type="button" class="secondary-button" hidden>Annuler</button></div><p id="category-feedback" class="form-feedback" role="status"></p></form></div></section>
+      <section id="panel-scale" role="region" aria-labelledby="tab-scale" hidden>
+        <div class="admin-grid calibration-grid">
+          <section class="admin-card">
+            <div class="admin-card-heading"><div class="eyebrow muted">ÉTALONNAGE EN DEUX POINTS</div><h2>Une balance bien réglée.</h2><p>Validez le plateau vide, puis votre masse de référence.</p></div>
+            <label class="reference-field">Masse de référence (g)<input id="calibration-reference" type="number" min="10" max="2000" step="0.1" inputmode="decimal" value="200" required /></label>
+            <p id="calibration-saved" class="calibration-saved"></p>
+            <ol class="calibration-steps"><li id="zero-step"><span class="step-number">1</span><div><h3>Plateau vide · 0 g</h3><p>Retirez tout du plateau, puis validez le zéro.</p><button id="capture-zero" class="secondary-button" disabled>Valider le zéro</button></div></li><li id="reference-step"><span class="step-number">2</span><div><h3>Masse de référence · <span id="reference-label">200</span> g</h3><p>Posez votre masse, attendez sa stabilisation, puis validez.</p><button id="capture-reference" class="primary-button" disabled>Valider et enregistrer</button></div></li></ol>
+            <div class="form-actions"><button id="start-calibration" class="primary-button">Commencer l’étalonnage</button><button id="cancel-calibration" class="secondary-button" hidden>Quitter l’étalonnage</button></div><p id="calibration-feedback" class="form-feedback" role="status"></p>
+          </section>
+          <section class="admin-card scale-monitor"><div class="eyebrow muted">LIVE / LA BALANCE</div><p>Masse mesurée</p><output id="admin-mass">0,0 g</output><span id="calibration-status" class="calibration-saved">Étalonnage inactif</span><div id="reference-controls" class="reference-controls" hidden><span>MASSE SUR LE SIMULATEUR</span><button id="reference-empty" class="secondary-button" aria-pressed="true">Plateau vide</button><button id="reference-loaded" class="secondary-button" aria-pressed="false">Poser la masse de référence</button></div><p class="subtle">Retirez la masse de référence avant de reprendre le service.</p></section>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span class="footer-brand"
+        >{∕} &nbsp; Fait de code et de bonnes choses.</span
+      ><span>CODE & COCKTAILS <i>·</i> ESP32 DEVKIT V4</span>
+    </footer>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <dialog id="recipe-dialog" aria-labelledby="dialog-title">
+      <button
+        id="dialog-close"
+        class="dialog-close icon-button"
+        aria-label="Fermer la recette"
+      >
+        ×
+      </button>
+      <div class="eyebrow">LA RECETTE</div>
+      <h2 id="dialog-title"></h2>
+      <p class="subtle">
+        Dosage séquentiel : une pompe à la fois, mesure après tare du verre.
+      </p>
+      <ul id="dialog-ingredients"></ul>
+      <div class="dialog-total">
+        <span>Masse totale de liquide</span><strong id="dialog-total"></strong>
+      </div>
+<p id="dialog-preparation" class="subtle"></p>
+      <button id="dialog-add" class="primary-button">
+        Ajouter à la file <span>＋</span>
+      </button>
+    </dialog>
+    <dialog id="drink-dialog" aria-labelledby="drink-dialog-title"><h2 id="drink-dialog-title">Ingrédient et pompe</h2><form id="drink-form" class="admin-form"><label>Ingrédient<input id="drink-existing" list="ingredient-options" required maxlength="48" autocomplete="off" placeholder="Choisir ou saisir un ingrédient" /></label><datalist id="ingredient-options"></datalist><input id="drink-id" type="hidden" /><label class="checkbox-field"><input id="drink-in-cupboard" type="checkbox" />Disponible dans le placard</label><label>Famille<input id="drink-group" required maxlength="32" list="ingredient-groups" value="Autres" /></label><datalist id="ingredient-groups"></datalist><label>Pompe<select id="drink-pump"><option value="">En réserve · aucune pompe</option></select></label><div id="drink-pump-settings" class="form-grid" hidden><label>Puissance PWM (80–255)<input id="drink-pwm" type="number" min="80" max="255" step="1" value="255" /></label><label>Débit estimé (ml/min)<input id="drink-flow" type="number" min="10" max="1000" step="1" value="200" /></label></div><p id="drink-feedback" class="form-feedback" role="status"></p><div class="form-actions"><button id="drink-save" type="submit" class="primary-button">Enregistrer</button><button id="drink-cancel" type="button" class="secondary-button">Annuler</button></div></form></dialog>
+    <dialog id="delete-dialog" aria-labelledby="delete-title"><h2 id="delete-title">Supprimer cet élément ?</h2><p id="delete-description"></p><p id="delete-feedback" class="form-feedback" role="status"></p><div class="form-actions"><button id="delete-confirm" class="danger-button">Supprimer</button><button id="delete-cancel" class="secondary-button" autofocus>Annuler</button></div></dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
