@@ -22,7 +22,8 @@ préparation ne reprend automatiquement après une coupure de courant.
 Voir [le montage](hardware/README.md), [le schéma](hardware/branchements.svg)
 et [la compilation / le téléversement](firmware/README.md).
 
-L’outillage s’installe avec `python3 tools/setup_firmware.py`. Le DevKit V4 reste
+L’outillage s’installe avec `python3 tools/setup_firmware.py`, sous Windows/PowerShell
+comme sous Linux. Les commandes PlatformIO passent par `python3 tools/pio.py`. Le DevKit V4 reste
 la cible par défaut ; un profil ESP32-S3 séparé vérifie les bibliothèques sans
 commander de pompe. Voir [l’installation et les deux profils](docs/compilation.md),
 y compris l’installation depuis les archives officielles GitHub et PyPI.

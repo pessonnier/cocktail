@@ -1,6 +1,7 @@
 # Environnement de compilation
 
-Python 3.12 et Node.js 24 sont nécessaires aux scripts de préparation.
+Python 3 et Node.js 24 sont nécessaires aux scripts de préparation.
+Python 3.12 est la version de référence pour les compilations.
 Les outils et caches locaux restent dans `.venv/`, `.platformio/` et
 `firmware/.pio/`, exclus de Git. Aucun script d’installation ne téléverse un
 programme sur une carte.
@@ -20,13 +21,28 @@ Depuis la racine du dépôt :
 
 ```sh
 python3 tools/setup_firmware.py
-tools/pio --version
-tools/pio pkg list --project-dir firmware
+python3 tools/pio.py --version
+python3 tools/pio.py pkg list --project-dir firmware
 ```
 
 Le script installe PlatformIO Core 6.1.18 dans un environnement Python local,
-puis les paquets des deux profils. `tools/pio` emploie toujours ce Python et un
+puis les paquets des deux profils. `tools/pio.py` emploie toujours ce Python et un
 cache local inscriptible. `--core-only` installe seulement PlatformIO.
+
+### Windows / PowerShell
+
+Les commandes ci-dessus fonctionnent aussi dans PowerShell. Le Python local est
+`.venv\Scripts\python.exe` sous Windows, et `.venv/bin/python` sous Linux/macOS.
+L’installation et le lanceur choisissent automatiquement le bon chemin ; il n’est
+pas nécessaire d’activer l’environnement virtuel dans le terminal.
+
+Après une mise à jour du dépôt, relancer `python3 tools/setup_firmware.py` réutilise
+l’environnement déjà créé et les téléchargements présents. Un ancien échec
+`WinError 2` provenant du chemin `bin/python` se corrige en récupérant le script
+mis à jour, puis en relançant la même commande.
+
+Pour lancer PlatformIO, utiliser `python3 tools/pio.py ...` dans PowerShell.
+Le raccourci sans extension `tools/pio` est conservé pour les terminaux Unix.
 
 ## Installation depuis les distributions officielles
 
@@ -70,9 +86,9 @@ aucune bibliothèque tierce supplémentaire.
 ## Compiler
 
 ```sh
-tools/pio run --project-dir firmware --environment esp32dev
-tools/pio run --project-dir firmware --environment esp32dev --target buildfs
-tools/pio run --project-dir firmware --environment esp32s3
+python3 tools/pio.py run --project-dir firmware --environment esp32dev
+python3 tools/pio.py run --project-dir firmware --environment esp32dev --target buildfs
+python3 tools/pio.py run --project-dir firmware --environment esp32s3
 ```
 
 Sans `--environment`, seul le DevKit V4 est compilé. Les fichiers de la station

@@ -32,3 +32,20 @@ jobs:
         with:
           name: esp32s3-check
           path: firmware/.pio/build/esp32s3/firmware.bin
+
+  setup-host:
+    name: Installation ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.12', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -p '*_test.py'
+      - run: python tools/setup_firmware.py --core-only
+      - run: python tools/pio.py --version

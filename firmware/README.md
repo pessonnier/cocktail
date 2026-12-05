@@ -20,11 +20,11 @@ du projet :
 
 ```sh
 python3 tools/prepare_firmware.py
-tools/pio run --project-dir firmware
-tools/pio run --project-dir firmware --target buildfs
-tools/pio run --project-dir firmware --target upload
-tools/pio run --project-dir firmware --target uploadfs
-tools/pio device monitor --baud 115200
+python3 tools/pio.py run --project-dir firmware
+python3 tools/pio.py run --project-dir firmware --target buildfs
+python3 tools/pio.py run --project-dir firmware --target upload
+python3 tools/pio.py run --project-dir firmware --target uploadfs
+python3 tools/pio.py device monitor --baud 115200
 ```
 
 `upload` téléverse le programme ; `uploadfs` téléverse l’interface LittleFS.
