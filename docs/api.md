@@ -64,3 +64,18 @@ Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
 
 Les fichiers web et le firmware doivent être mis à jour ensemble. Les anciennes
 configurations NVS v2 sont migrées au démarrage avant de reprendre le service.
+
+## Circuit animé et tare (0.8.0)
+
+`GET /api/state` ajoute `glassTare` (grammes du verre capturés après stabilisation,
+ou `null` avant capture et après retrait) et `motorStates`, une liste de six
+objets `{pump, direction, pwm}`. `direction` vaut `forward`, `reverse` ou `stopped` ;
+`pwm` est la consigne effectivement écrite dans les canaux LEDC, entre 0 et 255.
+L’arrêt logiciel remet également cet instantané à zéro. Les pauses de sens de
+50 ms sont donc visibles comme des moteurs arrêtés, même si un retour est prévu.
+
+Il ne s’agit pas d’une mesure de vitesse de rotation ni d’un débitmètre. Le live
+anime symboliquement les sens commandés, conserve la masse HX711 comme mesure,
+et arrête les animations en cas de perte de connexion. Un firmware ne transmettant
+pas `motorStates` affiche un état indisponible, sans inventer une rotation à
+partir de la phase de service. Ces champs n’affectent ni le dosage ni la NVS.

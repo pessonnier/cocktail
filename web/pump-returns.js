@@ -39,6 +39,15 @@ export class PumpReturns {
     return !this.jobs.has(pump) && now >= (this.forwardAfter.get(pump) || 0);
   }
 
+  isReversing(pump, now) {
+    const start = this.jobs.get(pump);
+    if (start === undefined) {
+      return false;
+    }
+    const elapsed = now - start;
+    return elapsed >= pumpDirectionPauseMs && elapsed < pumpDirectionPauseMs + pumpReturnDurationMs;
+  }
+
   snapshot(now) {
     return [...this.jobs]
       .map(([pump, start]) => ({

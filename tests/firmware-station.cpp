@@ -48,6 +48,7 @@ struct Bench {
     assert(station.phase() == ServicePhase::Stabilizing);
     noPour(tick(limits::GLASS_STABLE_MS));
     assert(station.phase() == ServicePhase::Filling);
+    assert(station.tareCaptured() && station.glassTare() == 60);
   }
   void completeDose() {
     scale.grossMass += 2;
@@ -61,6 +62,7 @@ struct Bench {
 void testGlassAndQueueLifecycle() {
   Bench bench;
   bench.orders = {recipe({1, 2}), recipe({3})};
+  assert(!bench.station.tareCaptured());
   for (int i = 0; i < 100; ++i) {
     stopped(bench.tick());
   }
@@ -91,6 +93,7 @@ void testGlassAndQueueLifecycle() {
   bench.scale.grossMass = 0;
   noPour(bench.tick());
   assert(bench.result.collected && bench.station.served() == 1 && bench.orders.size() == 1);
+  assert(!bench.station.tareCaptured());
   assert(!bench.station.canConfigure());
   assert(!bench.station.startCalibration(bench.scale));
   bench.place();

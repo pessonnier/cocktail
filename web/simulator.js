@@ -18,6 +18,7 @@ export class Dispenser {
     this.queue = [];
     this.nextId = 1;
     this.glass = false;
+    this.glassTare = null;
     this.phase = "waiting";
     this.mass = 0;
     this.ingredientIndex = 0;
@@ -50,6 +51,23 @@ export class Dispenser {
     const item = this.recipe.ingredients[this.ingredientIndex];
     const pump = this.configuration.liquids[item.liquid].pump;
     return this.pumpReturns.forwardReady(pump, this.clockMs) ? pump : null;
+  }
+  get motorStates() {
+    return this.configuration.pumps.map((pump) => {
+      let direction = "stopped";
+      if (this.forwardPump === pump.number) {
+        direction = "forward";
+      } else if (this.pumpReturns.isReversing(pump.number, this.clockMs)) {
+        direction = "reverse";
+      }
+      return { pump: pump.number, direction, pwm: direction === "stopped" ? 0 : pump.pwm };
+    });
+  }
+  get grossMass() {
+    if (this.calibrating) {
+      return this.referenceMass;
+    }
+    return this.mass + (this.glassTare || 0);
   }
   prepareIngredient() {
     const pump =
@@ -153,6 +171,7 @@ export class Dispenser {
       );
     }
     this.glass = true;
+    this.glassTare = 60; // Masse du verre vide de la démonstration.
     this.mass = 0;
     this.ingredientIndex = 0;
     this.ingredientMass = 0;
@@ -205,6 +224,7 @@ export class Dispenser {
     const stopped = this.phase === "fault";
     const completed = this.phase === "ready";
     this.glass = false;
+    this.glassTare = null;
     if (this.phase === "ready") {
       const order = this.queue.shift();
       this.served++;

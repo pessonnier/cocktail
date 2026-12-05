@@ -157,3 +157,11 @@ et du verre ; `station-state.js` regroupe les préconditions de l’interface et
 `station-view.js` produit les textes du live sans effets de bord. `api.js` rejette
 les réponses trop anciennes avant de remplacer l’état ou l’étalonnage. Les
 modules restent utilisables sur l’ESP32 et dans l’export HTML autonome.
+
+`station-circuit.js` présente le circuit hydraulique à partir des états moteurs
+transmis. Les éléments SVG restent en place entre les mesures pour garder une
+animation continue ; seuls les sens, les textes et le niveau du verre changent.
+Les animations sont désactivées avec `prefers-reduced-motion` ; les flèches et
+les libellés restent lisibles. Le firmware publie les consignes appliquées après
+la mise à jour des sorties, sous le même verrou que l’état du service. La tare
+capturée est volatile, remise à vide au retrait et à l’étalonnage.

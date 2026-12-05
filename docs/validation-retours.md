@@ -54,3 +54,17 @@ Sur le montage, confirmer les seuils de masse avec plusieurs moteurs en marche,
 la durée d’amorçage, le sens réel des débits et le courant total du rail 12 V.
 Maintenir les sorties des tuyaux au-dessus de la boisson pour que le retour
 n’aspire pas son contenu vers une bouteille.
+
+## Complément 0.8.0 — circuit live
+
+Les 36 tests JavaScript incluent les deux sens de rotation, la pause de 50 ms,
+le retour simultané au dosage suivant, le maintien des éléments SVG entre les
+mesures, les libellés de tare et l’absence de faux liquide pendant l’étalonnage.
+L’interface exportée vérifie aussi les valeurs de tare et les commandes de pompes
+reçues de l’ESP32. Les tests natifs vérifient la capture puis l’effacement de la
+tare au retrait, en conservant les 975 injections de défaut du séquencement.
+
+Chromium vérifie le nouveau circuit à 320, 390, 768 et 1280 px : sens opposés,
+rotors centrés, animations continues, absence de débordement horizontal et
+flèches conservées avec le mouvement réduit. Le firmware publie ses consignes
+PWM ; aucune mesure de vitesse de moteur ou de débit dans les tuyaux n’est ajoutée.

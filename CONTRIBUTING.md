@@ -55,4 +55,4 @@ et `python3 tools/prepare_firmware.py --check`.
 
 Les vérifications automatiques ne remplacent pas les essais sur montage : courant
 simultané des moteurs, vibrations de la balance, sens des débits et gouttes après
-coupure. Les broches sont inchangées en version 0.7.1, schéma révision 5.
+coupure. Les broches sont inchangées en version 0.8.0, schéma révision 5.

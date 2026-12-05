@@ -1,3 +1,4 @@
+import { setupStationCircuit } from "./station-circuit.js";
 import { stationPresentation } from "./station-view.js";
 import { totalMass } from "./recipes.js";
 import { drinkIllustration } from "./illustrations.js";
@@ -17,6 +18,11 @@ async function startApplication() {
     Number.isFinite(value)
       ? value.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
       : "—";
+  const renderCircuit = setupStationCircuit({
+    root: $("#station-circuit"),
+    escapeHtml,
+    formatMass,
+  });
   let toastTimer,
     selectedRecipe,
     interrupted = false,
@@ -223,12 +229,9 @@ async function startApplication() {
     $("#live-mass").textContent = `${formatMass(machine.measuredMass)} g`;
     $("#live-summary").textContent = view.summary;
     $("#target-mass").textContent = target;
-    $("#scale-display").textContent = `${formatMass(machine.measuredMass)} g`;
     $("#gross-mass").textContent = formatMass(machine.grossMass);
     $("#measurement-source").textContent = view.measurementSource;
-    $("#scale-glass").classList.toggle("present", machine.glass);
-    $("#scale-liquid").style.height =
-      `${Math.max(0, Math.min(82, target ? (machine.mass / target) * 82 : 0))}%`;
+    renderCircuit(machine, configuration);
     $("#progress-fill").style.width =
       `${Math.max(0, Math.min(100, target ? (machine.mass / target) * 100 : 0))}%`;
     $("#progress-track").setAttribute("aria-valuemax", target || 500);

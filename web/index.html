@@ -188,16 +188,6 @@
             <p id="station-description">
               Alex, c’est à vous ! Posez un verre vide sur le plateau.
             </p>
-            <div class="scale-visual" aria-hidden="true">
-              <div id="scale-glass" class="scale-glass">
-                <div id="scale-liquid"></div>
-                <span></span>
-              </div>
-              <div class="scale-platform"></div>
-              <div class="scale-base">
-                <i></i><span id="scale-display">0 g</span><b>●</b>
-              </div>
-            </div>
             <div class="weight-row">
               <span>Masse mesurée en temps réel</span>
               <strong><span id="current-mass">0,0</span><small> g</small></strong>
@@ -215,6 +205,11 @@
             >
               <div id="progress-fill"></div>
             </div>
+            <figure class="circuit-panel" aria-labelledby="circuit-heading">
+              <div class="circuit-heading"><strong id="circuit-heading">Pompes & tuyaux</strong><span>Rotation commandée</span></div>
+              <div id="station-circuit"></div>
+              <figcaption class="circuit-legend"><span><i class="legend-forward"></i>Vers le verre</span><span><i class="legend-reverse"></i>Retour bouteille</span><small>Circulation symbolique</small></figcaption>
+            </figure>
             <p id="pump-status" class="pump-status">// en attente d’un verre</p>
             <div id="simulation-controls" class="simulation-controls">
               <span>SIMULER LE PLATEAU</span>

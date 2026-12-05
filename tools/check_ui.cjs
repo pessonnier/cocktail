@@ -486,11 +486,22 @@ async function open({
   state.grossMass = 64.3;
   state.glass = true;
   state.returnRemainingMs = 3700;
+  state.glassTare = 55;
+  state.motorStates = [
+    { pump: 1, direction: "reverse", pwm: 180 },
+    { pump: 2, direction: "stopped", pwm: 0 },
+  ];
   await rebooted.tick();
   assert.match(rebooted.$("#live-summary").textContent, /Boisson prête/);
   assert.equal(rebooted.$("#live-mass").textContent, "9,3 g");
   assert.match(rebooted.$("#pump-status").textContent, /P1 \(4 s\)/);
+  assert.equal(rebooted.$("#live-tare").textContent, "55,0 g");
+  assert.equal(rebooted.$('[data-pump="1"]').dataset.direction, "reverse");
   state.phase = "filling";
+  state.motorStates = [
+    { pump: 1, direction: "reverse", pwm: 180 },
+    { pump: 2, direction: "forward", pwm: 200 },
+  ];
   state.priming = true;
   state.returnRemainingMs = 0;
   state.returns = [];
@@ -502,6 +513,11 @@ async function open({
     "Priming never invents measured mass",
   );
 
+  assert.equal(rebooted.$('[data-pump="2"]').dataset.direction, "forward");
+  state.phase = "fault";
+  await rebooted.tick();
+  assert.equal(rebooted.$('[data-pump="1"]').dataset.direction, "stopped");
+  assert.equal(rebooted.$('[data-pump="2"]').dataset.direction, "stopped");
   const returnSettings = new BarConfiguration().snapshot();
   returnSettings.pumps[0].returnToBottle = true;
   returnSettings.recipes = [
@@ -515,6 +531,7 @@ async function open({
   assert.equal(returning.$("#live-mass").textContent, "3,0 g");
   await returning.click("#remove-glass");
   assert.match(returning.$("#pump-status").textContent, /Retours bouteille/);
+  assert.equal(returning.$("#live-tare").textContent, "— g");
   await returning.tick(101);
   assert.doesNotMatch(returning.$("#pump-status").textContent, /Retours bouteille/);
   const prioritySettings = new BarConfiguration().snapshot();

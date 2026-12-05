@@ -35,7 +35,11 @@ téléphone, avec des cibles tactiles de 48 px au minimum.
 
 - **Live** : grande masse mesurée, cible, pompe en cours, progression et bandeau
   persistant au défilement. En mode matériel, la masse brute verre + liquide est
-  également visible. Sur téléphone portrait : carte, file, puis live.
+  également visible. Un circuit animé représente les bouteilles, les moteurs et
+  les tuyaux vers un verre commun : rotation et flèches dans le sens du versement
+  ou du retour, pauses immobiles, tare du verre capturée affichée en grammes.
+  Le sens suit les PWM commandés par l’ESP32 ; la circulation est symbolique.
+  Sur téléphone portrait : carte, file, puis live.
 - **Catalogue** : quatre recettes originales, **Python Colada** dans
   **Pétillantes** et **32 classiques dans « BdD »**,
   avec recherche, catégories et pagination de six recettes. Les boissons dont

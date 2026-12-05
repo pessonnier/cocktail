@@ -64,6 +64,7 @@ size_t sampleCount = 0, sampleCursor = 0;
 uint32_t lastSampleAt = 0;
 double calibrationZero = 0, calibrationReference = 200;
 StationControl station;
+PumpOutputs appliedOutputs{};
 
 bool calibrated() {
   return !configuration["calibration"]["calibratedAt"].isNull();
@@ -104,6 +105,7 @@ bool emergencyActive() {
   return digitalRead(hw::EMERGENCY_PIN) != LOW;
 }
 void allOff() {
+  appliedOutputs = {};
   for (int channel = 0; channel < hw::PUMP_SLOTS * 2; channel++) {
     ledcWrite(channel, 0);
   }
@@ -138,7 +140,9 @@ void applyPumpOutputs(const PumpOutputs& outputs) {
       ledcWrite(i * 2 + 1, outputs[i].in2);
     }
   }
+  appliedOutputs = outputs;
 }
+
 void failStation(const char* message) {
   allOff();
   station.fail(message);
@@ -200,6 +204,19 @@ void appendState(JsonObject object) {
     remaining = std::max(remaining, ms);
   }
   object["returnRemainingMs"] = remaining;
+  JsonArray motors = object["motorStates"].to<JsonArray>();
+  for (int p = 1; p <= hw::PUMP_SLOTS; ++p) {
+    const auto& output = appliedOutputs[p - 1];
+    JsonObject motor = motors.add<JsonObject>();
+    motor["pump"] = p;
+    motor["direction"] = output.in1 ? "forward" : output.in2 ? "reverse" : "stopped";
+    motor["pwm"] = std::max(output.in1, output.in2);
+  }
+  if (calibrated() && station.tareCaptured()) {
+    object["glassTare"] = station.glassTare();
+  } else {
+    object["glassTare"] = nullptr;
+  }
   object["priming"] = station.priming();
   object["configurationAllowed"] = station.canConfigure();
   if (calibrated()) {

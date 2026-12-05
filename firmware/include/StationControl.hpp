@@ -117,6 +117,7 @@ class StationControl {
         } else if (scale.empty()) {
           ++served_;
           glass_ = false;
+          tareCaptured_ = false;
           phase_ = ServicePhase::Waiting;
           timingStable_ = false;
           result.collected = true;
@@ -158,6 +159,7 @@ class StationControl {
     fault_ = "";
     phase_ = calibrating_ ? ServicePhase::Calibrating : ServicePhase::Waiting;
     glass_ = false;
+    tareCaptured_ = false;
     timingStable_ = false;
     return true;
   }
@@ -170,6 +172,7 @@ class StationControl {
     if (!canConfigure() || scale.emergency) {
       return false;
     }
+    tareCaptured_ = false;
     calibrating_ = true;
     phase_ = ServicePhase::Calibrating;
     return true;
@@ -180,6 +183,7 @@ class StationControl {
     }
     calibrating_ = false;
     glass_ = false;
+    tareCaptured_ = false;
     phase_ = ServicePhase::Waiting;
     timingStable_ = false;
     return true;
@@ -206,6 +210,12 @@ class StationControl {
   float netMass(float grossMass) const {
     return glass_ ? grossMass - glassTare_ : grossMass;
   }
+  bool tareCaptured() const {
+    return tareCaptured_;
+  }
+  float glassTare() const {
+    return glassTare_;
+  }
   bool priming() const {
     return phase_ == ServicePhase::Filling && dose_.priming();
   }
@@ -231,6 +241,7 @@ class StationControl {
     } else if (scale.now - stableSince_ >= limits::GLASS_STABLE_MS) {
       recipe_ = *pendingRecipe;
       glassTare_ = scale.stableMass;
+      tareCaptured_ = true;
       ingredientIndex_ = 0;
       beginIngredient(scale);
     }
@@ -288,6 +299,7 @@ class StationControl {
   ServicePhase phase_ = ServicePhase::Waiting;
   const char* fault_ = "";
   bool glass_ = false;
+  bool tareCaptured_ = false;
   bool calibrating_ = false;
   bool timingStable_ = false;
   uint32_t stableSince_ = 0;
