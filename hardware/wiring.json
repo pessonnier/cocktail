@@ -1,0 +1,61 @@
+{
+  "revision": 2,
+  "board": "ESP32-DevKitC V4 / ESP32-WROOM-32, flash 4 Mo",
+  "wifiSsid": "Code-Cocktails",
+  "pwmHz": 20000,
+  "pumps": [
+    {
+      "number": 1,
+      "in1": 25,
+      "in2": 26,
+      "defaultEnabled": true
+    },
+    {
+      "number": 2,
+      "in1": 27,
+      "in2": 14,
+      "defaultEnabled": true
+    },
+    {
+      "number": 3,
+      "in1": 18,
+      "in2": 19,
+      "defaultEnabled": true
+    },
+    {
+      "number": 4,
+      "in1": 23,
+      "in2": 13,
+      "defaultEnabled": true
+    },
+    {
+      "number": 5,
+      "in1": 21,
+      "in2": 22,
+      "defaultEnabled": false
+    },
+    {
+      "number": 6,
+      "in1": 16,
+      "in2": 17,
+      "defaultEnabled": false
+    }
+  ],
+  "scale": {
+    "data": 32,
+    "clock": 33,
+    "supplyV": 3.3,
+    "capacityGrams": 5000
+  },
+  "emergencyStop": {
+    "pin": 34,
+    "externalPullupOhms": 10000,
+    "healthyLevel": 0
+  },
+  "power": {
+    "motorV": 12,
+    "controllerV": 5,
+    "source": "ATX",
+    "psOnPin24": 16
+  }
+}

@@ -1,0 +1,153 @@
+# Code & Cocktails
+
+Application web et firmware pour ESP32-DevKitC V4, jusqu’à six pompes 12 V à moteurs
+CC, drivers DRV8871 en PWM et balance HX711. Interface française, tactile,
+sans framework, police distante ou service Internet requis pour fonctionner.
+
+## Utilisation sur l’ESP32
+
+Le firmware sert l’interface et une API sur son point d’accès **Code-Cocktails**,
+ouvert sans mot de passe. Après connexion au Wi-Fi, ouvrir `http://192.168.4.1`.
+La file et les mesures sont communes aux téléphones et tablettes connectés.
+L’interface interroge la station toutes les 250 ms ; les mesures HX711 sont
+acquises indépendamment du navigateur. Les boutons de simulation disparaissent.
+
+Les **ingrédients, affectations de pompes, puissances PWM, débits estimés,
+catégories, recettes et étalonnage** sont sauvegardés dans la flash NVS de
+l’ESP32. Le serveur confirme chaque écriture avant que l’interface annonce un
+succès. Deux copies alternées, avec CRC et relecture, permettent de récupérer
+la dernière configuration valide. La file de commandes reste en RAM : aucune
+préparation ne reprend automatiquement après une coupure de courant.
+
+Voir [le montage](hardware/README.md), [le schéma](hardware/branchements.svg)
+et [la compilation / le téléversement](firmware/README.md).
+
+## Carte et réglages
+
+La navigation réunit **La carte**, **La file**, **Live**, **Ingrédients & pompes**,
+**Recettes**, **Catégories** et **Balance**. Tous les accès restent visibles sur
+téléphone, avec des cibles tactiles de 48 px au minimum.
+
+- **Live** : grande masse mesurée, cible, pompe en cours, progression et bandeau
+  persistant au défilement. En mode matériel, la masse brute verre + liquide est
+  également visible. Sur téléphone portrait : carte, file, puis live.
+- **Catalogue** : quatre recettes originales, **Python Colada** dans
+  **Pétillantes** et **32 classiques dans « BdD »**,
+  avec recherche, catégories et pagination de six recettes. Les fiches indiquent
+  les gestes manuels utiles (glace, shaker, mélange). Les masses sont des bases
+  modifiables, pas des conversions certifiées de recettes IBA. Toucher l’image
+  d’une recette disponible l’ajoute directement à la file avec le prénom saisi.
+  Python Colada associe **10 g de menthe concentrée et 170 g de Coca-Cola** ;
+  ces doses sont modifiables dans Recettes.
+- **Ingrédients & pompes** : **72 ingrédients liquides** regroupés par famille,
+  liste extensible jusqu’à 120. Un seul champ choisit ou crée l’ingrédient,
+  sans champ « Nom » séparé. La case **Disponible dans le placard** mémorise le
+  stock indépendamment du raccordement. Le formulaire affecte aussi la pompe
+  et règle PWM / débit estimé. Affecter un ingrédient à une pompe occupée détache
+  son précédent ingrédient.
+- **Pompes** : ajouter ou supprimer des pompes, de zéro à six, avec quatre pompes
+  au départ. Le numéro identifie une sortie physique : supprimer P2 ne change
+  ni P3, ni P4. Les ingrédients de la pompe supprimée deviennent sans pompe,
+  et leur disponibilité dans le placard est conservée. Les sorties P5/P6 sont
+  documentées dans le schéma révision 2 ; P6 utilise GPIO16/17 sur WROOM-32.
+- **Recettes** : choisir les ingrédients dans la liste, ajouter des lignes et
+  définir les masses. Les ingrédients absents du référentiel peuvent être créés
+  sans quitter la composition. Maximum 16 ingrédients, 500 g par recette et
+  100 recettes. Seules les recettes dont tous les ingrédients sont affectés à
+  une pompe peuvent être commandées. Un ingrédient présent au placard mais non
+  raccordé ne sera pas dosé automatiquement.
+- **Illustrations** : **28 dessins vectoriels** de verres et boissons, visibles
+  dans [le catalogue graphique](docs/illustrations.svg). Choisir un dessin depuis
+  l’éditeur de recette ; l’aperçu reprend la couleur sélectionnée. L’illustration
+  est enregistrée avec la recette et réutilisée sur sa fiche. Le catalogue se
+  déplie à la demande pour garder le formulaire compact sur téléphone.
+  Python Colada possède un dessin noir pétillant aux reflets verts ; les autres
+  nouveautés comprennent bubble tea, noix de coco, granité et bol de punch.
+- **Catégories** : ajouter, renommer, supprimer une catégorie vide. Maximum 32.
+- **Balance** : saisir une référence de **10 à 2 000 g**, valider le plateau vide,
+  poser la masse et enregistrer le second point. Retirer la référence avant de
+  reprendre le service. Un étalonnage incomplet conserve les coefficients précédents.
+
+Le plateau doit être libre pour changer les réglages. Les commandes déjà passées
+conservent leurs recettes et doses ; les ingrédients qu’elles utilisent restent
+protégés contre une suppression.
+
+Les textes affichés dans l’application décrivent les actions et l’état du bar.
+Les informations de développement et les consignes de maintenance restent dans
+la documentation du projet.
+
+## Démonstration sans matériel
+
+Avec Python 3, depuis ce répertoire :
+
+```sh
+npm start
+```
+
+Ouvrir `http://localhost:3000` sur cette machine. Une page statique sans API utilise
+le simulateur. Alex et Camille occupent les deux premières places. Ajouter une
+commande, cliquer sur **Poser un verre**, attendre environ six secondes, puis
+**Retirer le verre**. Retirer le verre en cours interrompt la préparation : il faut
+le vider avant de recommencer. Le dosage réel n’est pas accéléré.
+
+```sh
+npm run export
+```
+
+`dist/cocktail-demo.html` est autonome et utilisable hors ligne. Cette démonstration
+conserve ses réglages dans le navigateur ; elle n’écrit pas dans un ESP32.
+Les réglages v1/v2 sont migrés en conservant les recettes existantes et en ajoutant
+la bibliothèque BdD si nécessaire. Les migrations v2/v3 conservent les pompes,
+les doses et l’étalonnage ; les nouvelles disponibilités sont décochées et
+les recettes reçoivent une illustration par défaut. La révision de bibliothèque 1
+ajoute Python Colada et ses ingrédients une seule fois, en conservant les réglages
+et en réutilisant les ingrédients homonymes. Une suppression ultérieure de la
+recette reste respectée. Les modifications de la démonstration ne sont pas un import
+automatique vers le matériel. L’ESP32 possède son propre catalogue persistant.
+
+## Vérification
+
+Node.js 24 et Python 3 sont utilisés pour les outils ; l’application reste du
+HTML/CSS/JavaScript sans dépendance d’exécution.
+
+```sh
+npm test
+npm run test:firmware
+npm run prepare:firmware
+python3 tools/prepare_firmware.py --check
+npm run export
+```
+
+Le test natif requiert `g++`. Pour tester aussi la validation JSON C++ avec la
+bibliothèque ArduinoJson réelle, installer les dépendances PlatformIO ou fournir
+`ARDUINOJSON_DIR=/chemin/ArduinoJson` à la commande.
+
+Pour les parcours d’interface dans un DOM simulé, sans navigateur ni matériel :
+
+```sh
+npm ci
+npm run test:ui
+```
+
+Ces vérifications ne remplacent ni un contrôle visuel sur les appareils cibles,
+ni les essais de câblage, les mesures électriques et le dosage sur le montage.
+La compilation ESP32 se fait séparément avec PlatformIO, voir `firmware/README.md`.
+
+## Sources
+
+```text
+web/                 Interface, catalogue, modèle de configuration, API et simulateur
+firmware/            Projet PlatformIO, contrôle autonome et stockage NVS
+hardware/wiring.json Référence unique des broches et du montage
+hardware/            Schéma généré et notice ATX / moteurs / balance
+tests/               Tests JavaScript et contrôle C++ natif
+tools/               Export HTML, préparation firmware / schéma et vérifications
+docs/                Architecture et contrat HTTP
+```
+
+Le générateur `tools/prepare_firmware.py` copie les sources web dans LittleFS,
+prépare le catalogue initial du firmware et régénère les broches, le schéma
+et le catalogue graphique.
+Ne pas modifier à la main les fichiers signalés comme générés. Les mises à jour
+du catalogue initial ne remplacent pas une configuration NVS déjà enregistrée ;
+les ajouts ciblés passent par une migration versionnée de la bibliothèque.

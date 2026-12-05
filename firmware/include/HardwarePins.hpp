@@ -1,0 +1,11 @@
+// Généré par tools/prepare_firmware.py depuis hardware/wiring.json.
+#pragma once
+#include <cstdint>
+namespace hw {
+constexpr const char* WIFI_SSID = "Code-Cocktails";
+constexpr uint8_t PUMP_SLOTS = 6;
+constexpr uint32_t PWM_HZ = 20000;
+constexpr uint8_t PUMP_IN1[PUMP_SLOTS] = {25, 27, 18, 23, 21, 16};
+constexpr uint8_t PUMP_IN2[PUMP_SLOTS] = {26, 14, 19, 13, 22, 17};
+constexpr uint8_t SCALE_DATA = 32, SCALE_CLOCK = 33, EMERGENCY_PIN = 34;
+}

@@ -1,0 +1,62 @@
+#include <cassert>
+#include <string>
+#include <iostream>
+using String = std::string;
+#include "PersistentStore.hpp"
+#include "DefaultConfig.hpp"
+using namespace cocktail;
+void seed(const char* key, JsonDocument& doc) {
+  std::string json; serializeJson(doc, json);
+  StorageHeader header{STORAGE_MAGIC, doc["revision"].as<uint32_t>(), static_cast<uint32_t>(json.size()), crc32(reinterpret_cast<const uint8_t*>(json.data()), json.size())};
+  std::vector<uint8_t> bytes(sizeof header + json.size());
+  memcpy(bytes.data(), &header, sizeof header); memcpy(bytes.data() + sizeof header, json.data(), json.size());
+  fakeNvs::values[std::string("cocktails-v2/") + key] = bytes;
+}
+int main() {
+  JsonDocument legacy; assert(!deserializeJson(legacy, DEFAULT_CONFIG));
+  legacy.remove("libraryRevision");
+  legacy["recipes"].as<JsonArray>().remove(4);
+  legacy["liquids"].remove("menthe-concentree");
+  legacy["liquids"].remove("coca-cola");
+  legacy["version"] = 2; legacy["revision"] = 7;
+  legacy["calibration"]["referenceGrams"] = 500;
+  for (JsonObject pump : legacy["pumps"].as<JsonArray>()) pump.remove("number");
+  for (JsonPair ingredient : legacy["liquids"].as<JsonObject>()) ingredient.value().as<JsonObject>().remove("inCupboard");
+  for (JsonObject recipe : legacy["recipes"].as<JsonArray>()) recipe.remove("illustration");
+  seed("config-a", legacy);
+  legacy["revision"] = 8; seed("config-b", legacy);
+  fakeNvs::values["cocktails-v2/config-b"].back() ^= 1;
+  PersistentStore store; assert(store.begin()); JsonDocument loaded;
+  assert(store.load(loaded)); assert(store.needsMigration());
+  assert(loaded["revision"] == 7 && loaded["version"] == 3);
+  assert(loaded["calibration"]["referenceGrams"] == 500);
+  assert(loaded["pumps"][2]["number"] == 3);
+  assert(loaded["libraryRevision"] == 1);
+  assert(loaded["recipes"][4]["id"] == "python-colada");
+  assert(loaded["recipes"][4]["illustration"] == "cola-mint");
+  loaded["revision"] = 8; assert(store.save(loaded));
+  assert(!store.needsMigration());
+  PersistentStore reboot; assert(reboot.begin()); JsonDocument afterReboot;
+  assert(reboot.load(afterReboot)); assert(!reboot.needsMigration());
+  assert(afterReboot["revision"] == 8);
+  assert(afterReboot["recipes"][4]["id"] == "python-colada");
+  assert(afterReboot["liquids"].size() == 72);
+  loaded["liquids"]["ananas"]["inCupboard"] = true;
+  loaded["recipes"][0]["illustration"] = "tiki"; loaded["revision"] = 9;
+  assert(store.save(loaded));
+  PersistentStore secondReboot; secondReboot.begin();
+  assert(secondReboot.load(afterReboot));
+  assert(afterReboot["liquids"]["ananas"]["inCupboard"] == true);
+  assert(afterReboot["recipes"][0]["illustration"] == "tiki");
+  fakeNvs::failWrite = true; loaded["revision"] = 10;
+  assert(!store.save(loaded)); fakeNvs::failWrite = false;
+  fakeNvs::tornWrite = true; assert(!store.save(loaded)); fakeNvs::tornWrite = false;
+  PersistentStore thirdReboot; thirdReboot.begin();
+  assert(thirdReboot.load(afterReboot)); assert(afterReboot["revision"] == 9);
+  fakeNvs::values["cocktails-v2/config-a"].back() ^= 1;
+  const auto damagedSlots = fakeNvs::values;
+  PersistentStore damaged; damaged.begin(); JsonDocument unavailable;
+  assert(!damaged.load(unavailable)); assert(damaged.hasStoredData());
+  assert(fakeNvs::values == damagedSlots);
+  std::cout << "PASS: vrai PersistentStore avec NVS simulée, migration v2/v3, retour au slot valide, redémarrage et échecs d’écriture.\n";
+}

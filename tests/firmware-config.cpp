@@ -1,0 +1,90 @@
+#include <cassert>
+#include <iostream>
+#include "ConfigValidation.hpp"
+#include "DefaultConfig.hpp"
+using namespace cocktail;
+JsonDocument defaults() { JsonDocument value; assert(!deserializeJson(value, DEFAULT_CONFIG)); return value; }
+int main() {
+  const char* reason = nullptr;
+  auto value = defaults();
+  assert(validateConfig(value, reason));
+  assert(value["liquids"].size() == 72);
+  assert(value["recipes"].size() == 37);
+  // An existing v3 station gains the new drink without losing its settings.
+  value.remove("libraryRevision");
+  value["recipes"].as<JsonArray>().remove(4);
+  value["liquids"].remove("menthe-concentree");
+  value["liquids"].remove("coca-cola");
+  value["pumps"][0]["pwm"] = 180;
+  value["recipes"][0]["ingredients"][0]["grams"] = 91;
+  value["calibration"]["referenceGrams"] = 500;
+  assert(upgradeConfig(value));
+  assert(value["libraryRevision"] == 1);
+  assert(value["liquids"].size() == 72 && value["recipes"].size() == 37);
+  assert(value["recipes"][4]["id"] == "python-colada");
+  assert(value["recipes"][4]["family"] == "fizz");
+  assert(value["recipes"][4]["illustration"] == "cola-mint");
+  assert(value["recipes"][4]["ingredients"][0]["grams"] == 10);
+  assert(value["recipes"][4]["ingredients"][1]["grams"] == 170);
+  assert(value["pumps"][0]["pwm"] == 180);
+  assert(value["recipes"][0]["ingredients"][0]["grams"] == 91);
+  assert(value["calibration"]["referenceGrams"] == 500);
+  assert(validateConfig(value, reason));
+  assert(!upgradeConfig(value));
+  value["recipes"].as<JsonArray>().remove(4);
+  assert(!upgradeConfig(value)); // A deliberate deletion stays deleted.
+  assert(value["recipes"].size() == 36);
+  value = defaults();
+  value["liquids"]["citron"]["pump"] = 1;
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["recipes"][0]["ingredients"][0]["grams"] = -1;
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["recipes"][0]["family"] = "inconnue";
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["calibration"]["countsPerGram"] = 0;
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["calibration"]["countsPerGram"] = -420;
+  value["calibration"]["referenceGrams"] = 500;
+  assert(validateConfig(value, reason));
+  value = defaults(); value["recipes"][0]["name"] = "";
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["liquids"]["orange"]["name"] = std::string(49, 'a');
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["liquids"]["orange"].remove("pump");
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["pumps"][0]["pwm"] = 300;
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["liquids"]["citron"]["name"] = "JUS D’ORANGE";
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["calibration"]["calibratedAt"] = "2026-02-31T12:00:00.000Z";
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["calibration"]["calibratedAt"] = "2026-12-04T00:00:00.000Z";
+  assert(validateConfig(value, reason));
+  value = defaults(); value["liquids"]["orange"]["inCupboard"] = "oui";
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["recipes"][0]["illustration"] = "inconnue";
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["pumps"].as<JsonArray>().remove(1);
+  value["liquids"]["grenadine"]["pump"] = nullptr;
+  assert(validateConfig(value, reason));
+  assert(pumpSettings(value["pumps"], 2).isNull());
+  assert(pumpSettings(value["pumps"], 3)["number"] == 3);
+  JsonObject extra = value["pumps"].add<JsonObject>();
+  extra["number"] = 5; extra["pwm"] = 200; extra["flowMlMin"] = 200;
+  value["liquids"]["grenadine"]["pump"] = 5;
+  value["liquids"]["grenadine"]["inCupboard"] = true;
+  assert(validateConfig(value, reason));
+  extra["number"] = 7;
+  assert(!validateConfig(value, reason));
+  value = defaults(); value["version"] = 2;
+  for (JsonObject pump : value["pumps"].as<JsonArray>()) pump.remove("number");
+  for (JsonPair ingredient : value["liquids"].as<JsonObject>()) ingredient.value().as<JsonObject>().remove("inCupboard");
+  for (JsonObject recipe : value["recipes"].as<JsonArray>()) recipe.remove("illustration");
+  assert(upgradeConfig(value));
+  assert(value["version"] == 3);
+  assert(value["pumps"][2]["number"] == 3);
+  assert(value["recipes"][0]["illustration"] == "highball");
+  assert(value["liquids"]["orange"]["inCupboard"] == false);
+  assert(validateConfig(value, reason));
+  std::cout << "PASS: schéma JSON réel ArduinoJson 7.4.2, catalogue, masses, catégories, pompes et étalonnage.\n";
+}
