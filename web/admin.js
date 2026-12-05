@@ -45,7 +45,7 @@ export function setupAdmin({ machine, configuration, saveConfiguration, reloadCo
     $("#add-pump").disabled = configuration.pumps.length >= MAX_PUMPS;
     $("#pump-overview").innerHTML = configuration.pumps.map((pump) => {
       const entry = entries.find(([, liquid]) => liquid.pump === pump.number);
-      return `<article class="pump-tile"><span class="pump-number">P${pump.number}</span><strong>${entry ? safe(entry[1].name) : "Non affectée"}</strong><small>${pump.flowMlMin} ml/min · PWM ${pump.pwm}</small><div class="pump-tile-actions"><button class="secondary-button" data-configure-pump="${pump.number}" aria-label="Configurer la pompe ${pump.number}">Configurer</button><button class="delete-button" data-delete-pump="${pump.number}" aria-label="Supprimer la pompe ${pump.number}">Supprimer</button></div></article>`;
+      return `<article class="pump-tile"><span class="pump-number">P${pump.number}</span><strong>${entry ? safe(entry[1].name) : "Non affectée"}</strong><small>${pump.flowMlMin} ml/min · PWM ${pump.pwm}</small><small>${pump.returnToBottle ? "Retour bouteille · 10 s" : "Retour bouteille désactivé"}</small><div class="pump-tile-actions"><button class="secondary-button" data-configure-pump="${pump.number}" aria-label="Configurer la pompe ${pump.number}">Configurer</button><button class="delete-button" data-delete-pump="${pump.number}" aria-label="Supprimer la pompe ${pump.number}">Supprimer</button></div></article>`;
     }).join("") || '<p class="subtle">Ajoutez une pompe pour raccorder un ingrédient.</p>';
     const query = $("#drink-search").value.trim().toLocaleLowerCase("fr");
     $("#admin-drink-list").innerHTML = entries.filter(([, liquid]) => `${liquid.name} ${liquid.group}`.toLocaleLowerCase("fr").includes(query)).sort((a, b) => a[1].name.localeCompare(b[1].name, "fr")).map(([id, liquid]) => `<div class="admin-item"><div><strong>${safe(liquid.name)}</strong><small>${safe(liquid.group)} · ${liquid.pump ? `Pompe ${liquid.pump}` : "Sans pompe"} · ${liquid.inCupboard ? "Dans le placard" : "Absent du placard"}</small></div><div class="item-actions"><button class="secondary-button" data-edit-drink="${id}" aria-label="Modifier ${safe(liquid.name)}">Modifier</button><button class="delete-button" data-delete-drink="${id}" aria-label="Supprimer ${safe(liquid.name)}">Supprimer</button></div></div>`).join("") || '<p class="empty-queue">Aucun ingrédient trouvé.</p>';
@@ -127,7 +127,7 @@ export function setupAdmin({ machine, configuration, saveConfiguration, reloadCo
   function updatePumpFields() {
     const pump = Number($("#drink-pump").value);
     $("#drink-pump-settings").hidden = !pump;
-    if (pump) { $("#drink-pwm").value = configuration.pump(pump).pwm; $("#drink-flow").value = configuration.pump(pump).flowMlMin; }
+    if (pump) { $("#drink-pwm").value = configuration.pump(pump).pwm; $("#drink-flow").value = configuration.pump(pump).flowMlMin; $("#drink-return-to-bottle").checked = configuration.pump(pump).returnToBottle; }
   }
   function populateDrink(id, pumpOverride) {
     const item = configuration.liquids[id];
@@ -169,7 +169,7 @@ export function setupAdmin({ machine, configuration, saveConfiguration, reloadCo
       const pump = Number($("#drink-pump").value) || null;
       await commit(() => {
         configuration.saveLiquid({ id, name: $("#drink-existing").value, group: $("#drink-group").value, pump, inCupboard: $("#drink-in-cupboard").checked });
-        if (pump) configuration.setPump(pump, { pwm: Number($("#drink-pwm").value), flowMlMin: Number($("#drink-flow").value) });
+        if (pump) configuration.setPump(pump, { pwm: Number($("#drink-pwm").value), flowMlMin: Number($("#drink-flow").value), returnToBottle: $("#drink-return-to-bottle").checked });
       }, "#drink-feedback", "Ingrédient enregistré.");
       $("#drink-dialog").close(); renderPicker(id); showToast("Ingrédient et affectation enregistrés.");
     } catch (error) { feedback("#drink-feedback", error.message, true); }

@@ -29,6 +29,8 @@ export class RemoteDispenser {
     this.phase = "waiting";
     this.mass = this.measuredMass = this.grossMass = 0;
     this.ingredientIndex = this.served = 0;
+    this.returnRemainingMs = 0;
+    this.priming = false;
     this.glass = this.calibrating = this.zeroCaptured = this.calibrationComplete = false;
     this.connected = true;
     this.sequence = 0;
@@ -48,6 +50,7 @@ export class RemoteDispenser {
     const previousId = this.current?.id;
     const previousPhase = this.phase;
     Object.assign(this, state);
+    this.returnRemainingMs = state.phase === "returning" && Number.isFinite(state.returnRemainingMs) ? state.returnRemainingMs : 0;
     this.queue = state.queue.map((order) => ({ ...order, mine: order.clientId === this.clientId }));
     this.connected = true;
     if (this.initialized) {

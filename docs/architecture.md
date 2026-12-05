@@ -20,6 +20,7 @@ avec ArduinoJson avant chaque écriture. Il contient :
 
 - `liquids` : ingrédients, noms, familles, indicateur booléen `inCupboard` et pompe optionnelle ;
 - `pumps` : de zéro à six pompes, avec un `number` physique stable, PWM et débit estimé ;
+- `returnToBottle` dans chaque pompe : option booléenne de retour après chaque dose ;
 - `categories` : catégories de recettes, dont BdD ;
 - `recipes` : identité, présentation, illustration choisie, catégorie et doses en grammes ;
 - `calibration` : zéro brut, facteur signé, référence en grammes et date ;
@@ -85,8 +86,12 @@ stateDiagram-v2
   Stabilisation --> Attente: verre retiré
   Stabilisation --> Dosage: poids stable + tare
   Dosage --> Vérification: cible proche, pompe arrêtée
-  Vérification --> Dosage: appoint ou ingrédient suivant
-  Vérification --> Prête: dernière dose terminée
+  Vérification --> Dosage: appoint ou ingrédient suivant sans retour
+  Vérification --> Retour: dose terminée + option pompe
+  Retour --> Dosage: fin des 10 s + ingrédient suivant
+  Retour --> Prête: fin des 10 s + dernière dose
+  Retour --> Arrêt: défaut / arrêt / verre retiré
+  Vérification --> Prête: dernière dose sans retour
   Prête --> Attente: retrait du verre, commande suivante
   Dosage --> Arrêt: mesure perdue / poids en baisse / délai / arrêt
   Vérification --> Arrêt: défaut

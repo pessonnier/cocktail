@@ -47,10 +47,24 @@ Sources : [brochage / alimentation DevKitC V4](https://docs.espressif.com/projec
 ## Drivers DRV8871 et moteurs
 
 Un driver par moteur : VM au 12 V protégé, GND à COM, OUT1/OUT2 au moteur.
-IN1 reçoit le PWM 3,3 V à 20 kHz ; IN2 est maintenue basse. Les six paires de
-GPIO figurent dans [broches.md](broches.md). Une seule pompe tourne à la fois.
+Au dosage, IN1 reçoit le PWM 3,3 V à 20 kHz et IN2 reste basse. Au retour,
+IN1 reste basse et IN2 reçoit le PWM. Les deux entrées sont raccordées à leurs
+GPIO ESP32 : ne pas relier IN2 en permanence à GND. Les six paires de GPIO
+figurent dans [broches.md](broches.md) ; leur affectation reste identique.
+Le firmware utilise deux canaux LEDC par pompe (12 au total sur WROOM-32) et
+n’active qu’une seule pompe à la fois. Une pause de 50 ms, entrées à zéro,
+sépare les deux sens.
 Un arrêt met IN1 = IN2 = 0, ce qui laisse les sorties à haute impédance ; il ne
 supprime pas instantanément les gouttes résiduelles dans les tuyaux.
+
+L’option **Retour bouteille après chaque dose · 10 s** s’active séparément pour
+chaque pompe dans **Ingrédients & pompes**. Elle nécessite une pompe capable de
+refouler en sens inverse, par exemple une pompe péristaltique réversible ; inverser
+un moteur ne garantit pas que toute pompe inverse son débit. La sortie du tuyau
+doit rester au-dessus du liquide dans le verre pour éviter d’aspirer la boisson
+vers la bouteille. Le retour s’effectue à la puissance PWM réglée pour la pompe.
+Vérifier sur le montage que 10 s conviennent à la longueur du tuyau et que la
+pompe supporte cette phase ; l’option reste désactivée sur les réglages existants.
 
 Ajouter près de chaque driver 100 nF et au moins 100 µF entre VM et GND,
 avec une tenue en tension adaptée au 12 V et à ses transitoires. Ajouter des

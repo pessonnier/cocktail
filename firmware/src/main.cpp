@@ -9,9 +9,11 @@
 #include "HardwarePins.hpp"
 #include "DefaultConfig.hpp"
 #include "DoseControl.hpp"
+#include "PumpReturnControl.hpp"
 #include "PersistentStore.hpp"
 
 using namespace cocktail;
+static_assert(hw::PUMP_SLOTS * 2 <= 16, "Deux canaux LEDC sont requis par pompe sur ESP32-WROOM-32.");
 WebServer server(80);
 Hx711Reader scale;
 PersistentStore store;
@@ -35,6 +37,7 @@ size_t sampleCount = 0, sampleCursor = 0;
 uint32_t lastSampleAt = 0, stableSince = 0;
 double calibrationZero = 0, calibrationReference = 200;
 DoseControl dose;
+PumpReturnControl pumpReturn;
 
 bool calibrated() { return !configuration["calibration"]["calibratedAt"].isNull(); }
 bool sensorReady() { return sampleCount >= 12 && millis() - lastSampleAt <= 500; }
@@ -52,11 +55,21 @@ double rawToGrams(double raw) { return (raw - configuration["calibration"]["zero
 bool stableWeight() { return sensorReady() && rawRange() / fabs(configuration["calibration"]["countsPerGram"].as<double>()) < 1.5; }
 bool stableRaw() { return sensorReady() && rawRange() < 2000; }
 bool emergencyActive() { return digitalRead(hw::EMERGENCY_PIN) != LOW; }
-void allOff() { for (int i = 0; i < hw::PUMP_SLOTS; i++) { ledcWrite(i, 0); digitalWrite(hw::PUMP_IN2[i], LOW); } }
-void drivePump(int number, uint8_t pwm) {
-  for (int i = 0; i < hw::PUMP_SLOTS; i++) ledcWrite(i, i == number - 1 ? pwm : 0);
+void allOff() { for (int channel = 0; channel < hw::PUMP_SLOTS * 2; channel++) ledcWrite(channel, 0); }
+void drivePump(int number, uint8_t pwm, bool reverse = false) {
+  PumpDuty outputs[hw::PUMP_SLOTS] = {};
+  for (int i = 0; i < hw::PUMP_SLOTS; i++) {
+    outputs[i] = pumpDuty(i + 1, number, pwm, reverse);
+    // Couper les autres pompes et le sens opposé avant d’activer une sortie.
+    if (!outputs[i].in1) ledcWrite(i * 2, 0);
+    if (!outputs[i].in2) ledcWrite(i * 2 + 1, 0);
+  }
+  for (int i = 0; i < hw::PUMP_SLOTS; i++) {
+    if (outputs[i].in1) ledcWrite(i * 2, outputs[i].in1);
+    if (outputs[i].in2) ledcWrite(i * 2 + 1, outputs[i].in2);
+  }
 }
-void failStation(const String& message) { allOff(); phase = "fault"; faultText = message; stableSince = 0; }
+void failStation(const String& message) { allOff(); pumpReturn.cancel(); phase = "fault"; faultText = message; stableSince = 0; }
 bool recipeAvailable(JsonObjectConst recipe) {
   for (JsonObjectConst item : recipe["ingredients"].as<JsonArrayConst>()) if (pumpSettings(configuration["pumps"], configuration["liquids"][item["liquid"].as<String>()]["pump"].as<int>()).isNull()) return false;
   return true;
@@ -65,8 +78,14 @@ void beginIngredient() {
   JsonObjectConst item = queue.front().recipe["ingredients"][ingredientIndex];
   int pump = configuration["liquids"][item["liquid"].as<String>()]["pump"];
   ingredientStart = grossMass;
-  dose.begin(item["grams"].as<float>(), millis(), pumpSettings(configuration["pumps"], pump)["pwm"], pumpSettings(configuration["pumps"], pump)["flowMlMin"]);
+  const bool needsPriming = pumpSettings(configuration["pumps"], pump)["returnToBottle"] == true;
+  dose.begin(item["grams"].as<float>(), millis(), pumpSettings(configuration["pumps"], pump)["pwm"], pumpSettings(configuration["pumps"], pump)["flowMlMin"], needsPriming ? hw::PUMP_RETURN_MS + 5000 : 0);
   phase = "filling";
+}
+void finishIngredient() {
+  allOff(); ingredientIndex++;
+  if (ingredientIndex >= static_cast<int>(queue.front().recipe["ingredients"].size())) phase = "ready";
+  else beginIngredient();
 }
 
 /** Tâche prioritaire : surveille le capteur et les moteurs même si le serveur HTTP attend un client. */
@@ -99,10 +118,22 @@ void controlTask(void*) {
           const auto decision = dose.update(grossMass - ingredientStart, millis(), millis() - lastSampleAt, grossMass >= glassTare - 8 && grossMass <= 1200, emergencyActive());
           if (decision.fault) failStation(decision.fault);
           else if (decision.done) {
-            allOff(); ingredientIndex++;
-            if (ingredientIndex >= static_cast<int>(queue.front().recipe["ingredients"].size())) phase = "ready";
-            else beginIngredient();
+            allOff();
+            if (pumpSettings(configuration["pumps"], pump)["returnToBottle"] == true) { pumpReturn.begin(millis(), grossMass); phase = "returning"; }
+            else finishIngredient();
           } else { drivePump(pump, decision.pwm); phase = dose.settling() ? "settling" : "filling"; }
+        }
+      } else if (phase == "returning") {
+        if (queue.empty()) failStation("Commande indisponible.");
+        else {
+          const auto decision = pumpReturn.update(grossMass, millis(), millis() - lastSampleAt, grossMass >= glassTare - 8 && grossMass <= 1200, emergencyActive());
+          if (decision.fault) failStation(decision.fault);
+          else if (decision.done) finishIngredient();
+          else {
+            JsonObjectConst item = queue.front().recipe["ingredients"][ingredientIndex];
+            int pump = configuration["liquids"][item["liquid"].as<String>()]["pump"];
+            drivePump(pump, decision.reverse ? pumpSettings(configuration["pumps"], pump)["pwm"].as<uint8_t>() : 0, true);
+          }
         }
       } else if (phase == "ready") {
         allOff();
@@ -130,6 +161,8 @@ void appendOrder(JsonObject object, const Order& order) {
 }
 void appendState(JsonObject object) {
   object["phase"] = phase;
+  object["returnRemainingMs"] = phase == "returning" ? pumpReturn.remaining(millis()) : 0;
+  object["priming"] = phase == "filling" && dose.priming();
   if (calibrated()) {
     object["mass"] = netMass; object["measuredMass"] = calibrating ? grossMass : netMass; object["grossMass"] = grossMass;
   } else {
@@ -249,7 +282,8 @@ void setup() {
   for (int i = 0; i < hw::PUMP_SLOTS; i++) {
     digitalWrite(hw::PUMP_IN1[i], LOW); digitalWrite(hw::PUMP_IN2[i], LOW);
     pinMode(hw::PUMP_IN1[i], OUTPUT); pinMode(hw::PUMP_IN2[i], OUTPUT);
-    ledcSetup(i, hw::PWM_HZ, 8); ledcAttachPin(hw::PUMP_IN1[i], i); ledcWrite(i, 0);
+    ledcSetup(i * 2, hw::PWM_HZ, 8); ledcAttachPin(hw::PUMP_IN1[i], i * 2); ledcWrite(i * 2, 0);
+    ledcSetup(i * 2 + 1, hw::PWM_HZ, 8); ledcAttachPin(hw::PUMP_IN2[i], i * 2 + 1); ledcWrite(i * 2 + 1, 0);
   }
   pinMode(hw::EMERGENCY_PIN, INPUT); // GPIO34 : résistance de rappel EXTERNE de 10 kΩ.
   allOff(); stateMutex = xSemaphoreCreateMutex();

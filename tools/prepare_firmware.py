@@ -23,11 +23,12 @@ pins = "// Généré par tools/prepare_firmware.py depuis hardware/wiring.json.\
 pins += f'constexpr const char* WIFI_SSID = "{wiring["wifiSsid"]}";\n'
 pins += f'constexpr uint8_t PUMP_SLOTS = {len(wiring["pumps"])};\n'
 pins += f'constexpr uint32_t PWM_HZ = {wiring["pwmHz"]};\n'
+pins += f'constexpr uint32_t PUMP_RETURN_MS = {wiring["driverControl"]["returnDurationMs"]}, DIRECTION_PAUSE_MS = {wiring["driverControl"]["directionPauseMs"]};\n'
 for label, key in [("PUMP_IN1", "in1"), ("PUMP_IN2", "in2")]:
     pins += f'constexpr uint8_t {label}[PUMP_SLOTS] = {{{", ".join(str(p[key]) for p in wiring["pumps"])}}};\n'
 pins += f'constexpr uint8_t SCALE_DATA = {wiring["scale"]["data"]}, SCALE_CLOCK = {wiring["scale"]["clock"]}, EMERGENCY_PIN = {wiring["emergencyStop"]["pin"]};\n}}\n'
 output("firmware/include/HardwarePins.hpp", pins)
-output("web/hardware.js", '// Généré depuis hardware/wiring.json par tools/prepare_firmware.py.\nexport const pumpSlots = ' + json.dumps(wiring["pumps"], ensure_ascii=False, separators=(",", ":")) + ';\n')
+output("web/hardware.js", '// Généré depuis hardware/wiring.json par tools/prepare_firmware.py.\nexport const pumpSlots = ' + json.dumps(wiring["pumps"], ensure_ascii=False, separators=(",", ":")) + ';\n' + f'export const pumpReturnDurationMs = {wiring["driverControl"]["returnDurationMs"]};\nexport const pumpDirectionPauseMs = {wiring["driverControl"]["directionPauseMs"]};\n')
 result = subprocess.run(["node", "--input-type=module", "-e", 'import {BarConfiguration} from "./web/configuration.js"; import {illustrations} from "./web/illustrations.js"; import {recipes,liquids,LIBRARY_REVISION,PYTHON_COLADA_ID} from "./web/recipes.js"; const recipe=recipes.find(item=>item.id===PYTHON_COLADA_ID); console.log(JSON.stringify({configuration:new BarConfiguration().snapshot(),illustrations,library:{revision:LIBRARY_REVISION,recipe,ingredients:Object.fromEntries(recipe.ingredients.map(dose=>[dose.liquid,liquids[dose.liquid]]))}}));'], cwd=ROOT, check=True, capture_output=True, text=True)
 catalog = json.loads(result.stdout)
 config_json = json.dumps(catalog["configuration"], ensure_ascii=False, separators=(",", ":"))
@@ -68,8 +69,8 @@ text(610, 257, "Sorties logiques : 3,3 V", "small")
 for index, pump in enumerate(wiring["pumps"]):
     y = 120 + index*132
     box(1100, y, 400, 112, f'DRV8871 / pompe {pump["number"]}{" (option)" if not pump["defaultEnabled"] else ""}')
-    text(1120, y+63, f'IN1 ← GPIO{pump["in1"]} · PWM 20 kHz')
-    text(1120, y+92, f'IN2 ← GPIO{pump["in2"]} · LOW')
+    text(1120, y+63, f'IN1 ← GPIO{pump["in1"]} · dosage')
+    text(1120, y+92, f'IN2 ← GPIO{pump["in2"]} · retour')
     text(1380, y+61, "VM = +12 V", "small"); text(1380, y+89, "GND = COM", "small")
     ey = 285 + index*58
     text(610, ey, f'P{pump["number"]} : GPIO{pump["in1"]} / GPIO{pump["in2"]}')
@@ -77,9 +78,10 @@ for index, pump in enumerate(wiring["pumps"]):
     svg.append(f'<circle cx="1570" cy="{y+55}" r="32" fill="#e6edf2" stroke="#6e8c9b" stroke-width="2"/>')
     text(1548, y+61, f'M{pump["number"]}', "head")
     wire(f'1500,{y+41} 1539,{y+41}'); wire(f'1500,{y+69} 1539,{y+69}')
-text(1110, 940, "OUT1 / OUT2 → les deux fils du moteur")
-text(1110, 970, "100 nF + ≥100 µF entre VM et GND, près de chaque driver", "small")
-text(1110, 1000, "10 kΩ de IN1 et IN2 vers GND ; régler ILIM selon le moteur", "small")
+text(1110, 940, f'OUT1 / OUT2 → moteur réversible · retour {wiring["driverControl"]["returnDurationMs"] // 1000} s')
+text(1110, 967, "Dosage : PWM IN1 / IN2=0 · Retour : IN1=0 / PWM IN2", "small")
+text(1110, 993, "VM/GND : 100 nF + ≥100 µF · IN1/IN2 : rappels 10 kΩ", "small")
+text(1110, 1019, f'Pause {wiring["driverControl"]["directionPauseMs"]} ms entre les sens · ILIM selon le moteur', "small")
 text(610, 680, f'HX711 : DT GPIO{wiring["scale"]["data"]}, SCK GPIO{wiring["scale"]["clock"]}')
 text(610, 720, f'Arrêt : GPIO{wiring["emergencyStop"]["pin"]} (NC)')
 box(40, 490, 470, 240, "Distribution des alimentations")
@@ -113,7 +115,7 @@ rows = "\n".join(f'| Pompe {p["number"]} | GPIO{p["in1"]} | GPIO{p["in2"]} |' fo
 output("hardware/broches.md", f'''<!-- Généré depuis wiring.json ; ne pas modifier à la main. -->
 # Affectation des broches — révision {wiring["revision"]}
 
-| Driver | IN1 (PWM) | IN2 (sens, maintenu bas) |
+| Driver | IN1 (PWM dosage, bas au retour) | IN2 (bas au dosage, PWM retour) |
 | --- | --- | --- |
 {rows}
 
@@ -124,7 +126,8 @@ Supprimer une pompe dans l’interface ne renumérote aucune autre sortie.
 - HX711 DOUT : GPIO{wiring["scale"]["data"]} ; SCK : GPIO{wiring["scale"]["clock"]}.
 - HX711 VCC/VDD : 3,3 V ; GND : COM ; RATE bas : 10 mesures/s.
 - Arrêt NC : GPIO{wiring["emergencyStop"]["pin"]}, rappel externe 10 kΩ vers 3V3, contact vers GND.
-- PWM : {wiring["pwmHz"]} Hz, 8 bits, une seule pompe active.
+- PWM : {wiring["pwmHz"]} Hz, 8 bits, deux canaux par pompe, une seule pompe active.
+- Retour bouteille optionnel : {wiring["driverControl"]["returnDurationMs"] // 1000} s après chaque dose ; pause de {wiring["driverControl"]["directionPauseMs"]} ms avant inversion.
 - ATX : +12 V moteurs, +5 V vers 5V ESP32 ; masse COM commune.
 - S1 : PS_ON (vert, broche 16 du connecteur ATX 24 broches) vers COM (noir).
 ''')

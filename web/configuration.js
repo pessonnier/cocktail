@@ -117,7 +117,8 @@ export class BarConfiguration {
     for (const [id, liquid] of Object.entries(this.liquids)) liquid.pump = assignments.includes(id) ? this.pumps[assignments.indexOf(id)].number : null;
   }
   pump(number) { return this.pumps.find((pump) => pump.number === number); }
-  validatePump(number, { pwm, flowMlMin }) {
+  validatePump(number, { pwm, flowMlMin, returnToBottle = false }) {
+    if (typeof returnToBottle !== "boolean") throw new Error("Le retour bouteille doit être activé ou désactivé.");
     if (!Number.isInteger(number) || !pumpSlots.some((slot) => slot.number === number) || !Number.isInteger(pwm) || pwm < 80 || pwm > 255 || !Number.isFinite(flowMlMin) || flowMlMin < 10 || flowMlMin > 1000) throw new Error("Réglage de pompe invalide (PWM 80–255, débit 10–1 000 ml/min).");
   }
   addPump(number, settings = { pwm: 255, flowMlMin: 200 }) {
@@ -125,7 +126,7 @@ export class BarConfiguration {
     if (number === undefined || this.pumps.length >= MAX_PUMPS) throw new Error(`La station accepte ${MAX_PUMPS} pompes.`);
     this.validatePump(number, settings);
     if (this.pump(number)) throw new Error("Cette pompe existe déjà.");
-    this.pumps.push({ number, pwm: settings.pwm, flowMlMin: settings.flowMlMin });
+    this.pumps.push({ number, pwm: settings.pwm, flowMlMin: settings.flowMlMin, returnToBottle: settings.returnToBottle ?? false });
     this.pumps.sort((a, b) => a.number - b.number);
     return number;
   }
@@ -136,10 +137,11 @@ export class BarConfiguration {
     for (const liquid of Object.values(this.liquids)) if (liquid.pump === number) liquid.pump = null;
   }
   setPump(number, settings) {
-    this.validatePump(number, settings);
     const pump = this.pump(number);
     if (!pump) throw new Error("Pompe inconnue.");
-    Object.assign(pump, { pwm: settings.pwm, flowMlMin: settings.flowMlMin });
+    const next = { ...settings, returnToBottle: settings.returnToBottle === undefined ? pump.returnToBottle : settings.returnToBottle };
+    this.validatePump(number, next);
+    Object.assign(pump, { pwm: next.pwm, flowMlMin: next.flowMlMin, returnToBottle: next.returnToBottle });
   }
   saveRecipe(recipe) {
     const next = copy(recipe);

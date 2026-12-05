@@ -75,7 +75,7 @@ function renderQueue() {
   $("#served-count").textContent = `${machine.served} boisson${machine.served > 1 ? "s" : ""} servie${machine.served > 1 ? "s" : ""}`;
   const queueHtml = machine.queue.map((order, index) => {
     const recipe = order.recipe;
-    const status = index ? "En attente" : machine.calibrating ? "Service suspendu" : ({ waiting: "Verre attendu", stabilizing: "Stabilisation", filling: "En cours", settling: "Vérification", ready: "À retirer", fault: "Arrêtée" }[machine.phase] || "En attente");
+    const status = index ? "En attente" : machine.calibrating ? "Service suspendu" : ({ waiting: "Verre attendu", stabilizing: "Stabilisation", filling: "En cours", settling: "Vérification", returning: "Retour bouteille", ready: "À retirer", fault: "Arrêtée" }[machine.phase] || "En attente");
     const cancellable = order.mine && (index > 0 || machine.phase === "waiting");
     return `<li class="queue-item"><span class="queue-number">${String(index + 1).padStart(2, "0")}</span><div class="queue-avatar ${recipe.color}">${escapeHtml(recipe.code)}</div><div class="queue-info"><strong>${escapeHtml(order.name)} ${order.mine ? '<span class="you-badge">Vous</span>' : ""}</strong><p>${escapeHtml(recipe.name)} · #${String(order.id).padStart(3, "0")}</p></div><span class="queue-status">${status}</span>${cancellable ? `<button class="cancel-order" data-cancel="${order.id}" aria-label="Annuler la commande ${order.id}">×</button>` : ""}</li>`;
   }).join("") || '<li class="empty-queue">La file est vide.<br>Choisissez votre boisson.</li>';
@@ -83,16 +83,17 @@ function renderQueue() {
 }
 function renderStation() {
   const recipe = machine.recipe, phase = machine.phase, target = recipe ? totalMass(recipe) : 0;
+  const returnSeconds = Math.ceil((machine.returnRemainingMs || 0) / 1000);
   const offline = machine.remote && !machine.connected;
-  const labels = { waiting: "En attente", stabilizing: "Stabilisation", filling: "Dosage en cours", settling: "Vérification", ready: "Boisson prête", fault: "Station arrêtée", calibrating: "Étalonnage" };
-  const title = { waiting: "Un verre, puis la magie.", stabilizing: "Le verre se stabilise…", filling: "Ça se compile…", settling: "La dernière vérification.", ready: "Compilé. À savourer !", fault: "Préparation arrêtée.", calibrating: "Balance en étalonnage" };
+  const labels = { waiting: "En attente", stabilizing: "Stabilisation", filling: "Dosage en cours", settling: "Vérification", returning: "Retour bouteille", ready: "Boisson prête", fault: "Station arrêtée", calibrating: "Étalonnage" };
+  const title = { waiting: "Un verre, puis la magie.", stabilizing: "Le verre se stabilise…", filling: "Ça se compile…", settling: "La dernière vérification.", returning: "Retour vers la bouteille…", ready: "Compilé. À savourer !", fault: "Préparation arrêtée.", calibrating: "Balance en étalonnage" };
   $("#station-title").textContent = machine.calibrating ? title.calibrating : !machine.current && phase === "waiting" ? "À qui le prochain verre ?" : title[phase];
   $("#station-description").textContent = offline ? "Connexion interrompue. Reconnexion en cours…" : machine.fault ? machine.fault : machine.calibrating ? "Terminez l’étalonnage pour reprendre le service." : machine.remote && machine.calibrationRequired ? "Étalonnez la balance avant la première préparation." : !machine.current ? "Choisissez une recette pour lancer la première commande." : phase === "waiting" ? `${machine.current.name}, posez un verre vide sur le plateau.` : phase === "ready" ? `${machine.current.name}, retirez votre ${recipe.name}.` : `${recipe.name} pour ${machine.current.name}. Gardez le verre sur le plateau.`;
   $("#station-led").className = `station-state ${phase}`;
   $("#station-led").innerHTML = `<i></i> ${offline ? "Déconnectée" : machine.calibrating ? labels.calibrating : labels[phase]}`;
   $("#current-mass").textContent = formatMass(machine.measuredMass);
   $("#live-mass").textContent = `${formatMass(machine.measuredMass)} g`;
-  $("#live-summary").textContent = offline ? "Connexion perdue" : machine.calibrating ? "Étalonnage" : labels[phase];
+  $("#live-summary").textContent = offline ? "Connexion perdue" : machine.calibrating ? "Étalonnage" : phase === "returning" ? `Retour bouteille · ${returnSeconds} s` : labels[phase];
   $("#target-mass").textContent = target; $("#scale-display").textContent = `${formatMass(machine.measuredMass)} g`;
   $("#gross-mass").textContent = formatMass(machine.grossMass);
   $("#measurement-source").textContent = machine.remote ? (machine.calibrationRequired ? "Balance à étalonner" : machine.sensorReady ? "HX711 · mesure en direct" : "En attente de la balance") : "Balance simulée · mesure en direct";
@@ -102,10 +103,10 @@ function renderStation() {
   $("#progress-track").setAttribute("aria-valuemax", target || 500);
   $("#progress-track").setAttribute("aria-valuenow", Math.min(target || 500, Math.max(0, Math.round(machine.mass))));
   const ingredient = recipe?.ingredients[machine.ingredientIndex];
-  $("#pump-status").textContent = machine.calibrating ? "Service suspendu · étalonnage" : phase === "filling" && ingredient ? `Pompe ${configuration.liquids[ingredient.liquid]?.pump} · ${configuration.liquids[ingredient.liquid]?.name}` : phase === "ready" ? "Pompes arrêtées · boisson prête" : phase === "fault" ? "Toutes les pompes sont arrêtées" : recipe && configuration.unavailable(recipe).length ? "Vérifiez les affectations des ingrédients" : "Pompes arrêtées";
+  $("#pump-status").textContent = machine.calibrating ? "Service suspendu · étalonnage" : phase === "returning" && ingredient ? `Pompe ${configuration.liquids[ingredient.liquid]?.pump} · retour bouteille · ${returnSeconds} s` : phase === "filling" && ingredient ? `Pompe ${configuration.liquids[ingredient.liquid]?.pump} · ${machine.priming ? "amorçage du tuyau" : configuration.liquids[ingredient.liquid]?.name}` : phase === "ready" ? "Pompes arrêtées · boisson prête" : phase === "fault" ? "Toutes les pompes sont arrêtées" : recipe && configuration.unavailable(recipe).length ? "Vérifiez les affectations des ingrédients" : "Pompes arrêtées";
   $("#place-glass").disabled = machine.glass || !machine.current || machine.calibrating || Boolean(recipe && configuration.unavailable(recipe).length);
   $("#remove-glass").disabled = !machine.glass;
-  $("#remove-glass").textContent = phase === "filling" ? "Retirer / interrompre" : "Retirer le verre";
+  $("#remove-glass").textContent = ["filling", "settling", "returning", "stabilizing"].includes(phase) ? "Retirer / interrompre" : "Retirer le verre";
   $("#reset-demo").disabled = machine.calibrating;
   $("#reset-fault").hidden = phase !== "fault";
   $("#interruption-message").hidden = !interrupted;
@@ -163,7 +164,7 @@ setInterval(async () => {
       if (machine.configRevision !== configuration.revision && $("#admin-main").hidden) { await reloadConfiguration(); renderRecipes(); }
     } catch { /* Le dernier poids reste affiché avec l’état de déconnexion. */ }
     finally { polling = false; render(); }
-  } else if (machine.phase === "filling") { machine.tick(); render(); }
+  } else if (["filling", "returning"].includes(machine.phase)) { machine.tick(); render(); }
 }, machine.remote ? 250 : 100);
 renderRecipes();
 if (!machine.remote) seedDemo(); else render();

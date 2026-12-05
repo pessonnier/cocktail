@@ -20,7 +20,7 @@ int main() {
   legacy["liquids"].remove("coca-cola");
   legacy["version"] = 2; legacy["revision"] = 7;
   legacy["calibration"]["referenceGrams"] = 500;
-  for (JsonObject pump : legacy["pumps"].as<JsonArray>()) pump.remove("number");
+  for (JsonObject pump : legacy["pumps"].as<JsonArray>()) { pump.remove("number"); pump.remove("returnToBottle"); }
   for (JsonPair ingredient : legacy["liquids"].as<JsonObject>()) ingredient.value().as<JsonObject>().remove("inCupboard");
   for (JsonObject recipe : legacy["recipes"].as<JsonArray>()) recipe.remove("illustration");
   seed("config-a", legacy);
@@ -31,6 +31,8 @@ int main() {
   assert(loaded["revision"] == 7 && loaded["version"] == 3);
   assert(loaded["calibration"]["referenceGrams"] == 500);
   assert(loaded["pumps"][2]["number"] == 3);
+  assert(loaded["pumps"][0]["returnToBottle"] == false);
+  loaded["pumps"][0]["returnToBottle"] = true;
   assert(loaded["libraryRevision"] == 1);
   assert(loaded["recipes"][4]["id"] == "python-colada");
   assert(loaded["recipes"][4]["illustration"] == "cola-mint");
@@ -39,6 +41,7 @@ int main() {
   PersistentStore reboot; assert(reboot.begin()); JsonDocument afterReboot;
   assert(reboot.load(afterReboot)); assert(!reboot.needsMigration());
   assert(afterReboot["revision"] == 8);
+  assert(afterReboot["pumps"][0]["returnToBottle"] == true);
   assert(afterReboot["recipes"][4]["id"] == "python-colada");
   assert(afterReboot["liquids"].size() == 72);
   loaded["liquids"]["ananas"]["inCupboard"] = true;

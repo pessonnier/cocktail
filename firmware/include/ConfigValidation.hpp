@@ -131,6 +131,9 @@ inline bool upgradeConfig(JsonDocument& doc) {
     doc["version"] = 3;
     changed = true;
   }
+  if (doc["version"] == 3 && doc["pumps"].is<JsonArray>()) {
+    for (JsonObject pump : doc["pumps"].as<JsonArray>()) if (pump["returnToBottle"].isUnbound()) { pump["returnToBottle"] = false; changed = true; }
+  }
   return updateLibrary(doc) || changed;
 }
 inline bool validateConfig(JsonDocument& doc, const char*& reason) {
@@ -147,6 +150,7 @@ inline bool validateConfig(JsonDocument& doc, const char*& reason) {
   if (!doc["pumps"].is<JsonArray>() || doc["pumps"].size() > hw::PUMP_SLOTS) return fail("Liste de pompes invalide.");
   bool active[hw::PUMP_SLOTS + 1] = {};
   for (JsonObjectConst pump : doc["pumps"].as<JsonArrayConst>()) {
+    if (!pump["returnToBottle"].isUnbound() && !pump["returnToBottle"].is<bool>()) return fail("Option de retour bouteille invalide.");
     if (!pump["number"].is<int>() || !number(pump["number"], 1, hw::PUMP_SLOTS) || !pump["pwm"].is<int>() || !number(pump["pwm"], 80, 255) || !number(pump["flowMlMin"], 10, 1000)) return fail("Réglage de pompe invalide.");
     int id = pump["number"].as<int>();
     if (active[id]) return fail("Numéro de pompe en double.");

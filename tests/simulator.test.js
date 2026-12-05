@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Dispenser } from "../web/simulator.js";
 import { BarConfiguration } from "../web/configuration.js";
 import { recipes, liquids, totalMass } from "../web/recipes.js";
+import { pumpReturnDurationMs, pumpDirectionPauseMs } from "../web/hardware.js";
 
 function finish(machine) {
   for (let i = 0; i < 500 && machine.phase === "filling"; i++) machine.tick();
@@ -113,4 +114,52 @@ test("référentiel : identifiants uniques, pompes existantes et masses positive
       assert.ok(item.grams > 0);
     }
   }
+});
+
+test("retour après chaque ingrédient : 10 s avant la suite, masse inchangée et notification prête différée", () => {
+  const events = [];
+  const config = new BarConfiguration();
+  config.setPump(1, { ...config.pump(1), returnToBottle: true });
+  const machine = new Dispenser((type) => events.push(type), config);
+  machine.add("java", "Alex"); machine.placeGlass();
+  const first = machine.recipe.ingredients[0];
+  assert.equal(config.liquids[first.liquid].pump, 1);
+  machine.tick(first.grams);
+  assert.equal(machine.phase, "returning");
+  assert.equal(machine.ingredientIndex, 0);
+  assert.equal(machine.returnRemainingMs, 10000);
+  machine.tick(999, pumpDirectionPauseMs + pumpReturnDurationMs - 1);
+  assert.equal(machine.phase, "returning");
+  assert.equal(machine.returnRemainingMs, 1);
+  assert.equal(machine.mass, first.grams);
+  assert.ok(!events.includes("ready"));
+  assert.equal(machine.cancel(machine.current.id), false);
+  machine.tick(999, 1);
+  assert.equal(machine.phase, "filling");
+  assert.equal(machine.ingredientIndex, 1);
+  finish(machine);
+  assert.equal(machine.mass, totalMass(machine.recipe));
+  assert.equal(events.filter((type) => type === "ready").length, 1);
+});
+
+test("retour du dernier ingrédient : retrait interrompu et redémarrage sans reprise du moteur", () => {
+  const config = new BarConfiguration();
+  const recipe = { ...config.recipes[0], id: "solo", name: "Dose seule", ingredients: [{ liquid: "orange", grams: 20 }] };
+  config.saveRecipe(recipe);
+  config.setPump(1, { ...config.pump(1), returnToBottle: true });
+  const machine = new Dispenser(() => {}, config);
+  machine.add("solo", "Alex"); machine.placeGlass(); machine.tick(20);
+  assert.equal(machine.phase, "returning");
+  machine.removeGlass(); machine.tick(999, 20000);
+  assert.equal(machine.phase, "waiting");
+  assert.equal(machine.served, 0);
+  assert.equal(machine.queue.length, 1);
+  assert.equal(machine.returnRemainingMs, 0);
+  machine.placeGlass(); machine.tick(20); machine.tick(0, pumpDirectionPauseMs + pumpReturnDurationMs);
+  assert.equal(machine.phase, "ready");
+  assert.equal(machine.mass, 20);
+  const rebooted = new Dispenser(() => {}, new BarConfiguration(config.snapshot()));
+  assert.equal(rebooted.phase, "waiting");
+  assert.equal(rebooted.returnRemainingMs, 0);
+  assert.equal(rebooted.queue.length, 0);
 });

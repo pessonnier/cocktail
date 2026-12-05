@@ -7,6 +7,8 @@ du profil ESP32-S3 de réserve. Le DevKit V4 reste la cible par défaut.
 Cible : ESP32-WROOM-32, 4 Mo de flash ; PlatformIO `esp32dev`, plateforme
 `espressif32@6.12.0` et Arduino-ESP32 2.0.17, ArduinoJson 7.4.2.
 Les dépendances sont épinglées ; cette version utilise l’API LEDC d’Arduino 2.x.
+Le dosage utilise le PWM sur IN1 du DRV8871 et le retour sur IN2, avec l’autre
+entrée basse. Deux canaux LEDC sont réservés par pompe sur la cible WROOM-32.
 Le schéma de configuration est v3. Quatre pompes sont configurées au départ,
 avec six sorties physiques possibles. P6 utilise GPIO16/17 et cible WROOM-32,
 pas WROVER. Les numéros ne changent pas après une suppression.
@@ -82,6 +84,20 @@ contrôle la présence du verre et actionne une seule pompe PWM. Elle coupe les
 sorties sur perte de mesure >500 ms, baisse de poids >8 g, masse excessive,
 absence de progression >5 s, durée maximale ou arrêt d’urgence. La mise au point
 mécanique doit confirmer les seuils et le ralentissement final.
+
+Une pompe peut activer `returnToBottle`. Après la dose et sa stabilisation,
+`PumpReturnControl` coupe les sorties 50 ms puis autorise le sens inverse pendant
+10 s au PWM configuré. Cette phase `returning` n’attend aucun gain de poids.
+La balance reste surveillée : perte de mesure, baisse de poids supérieure à 8 g,
+retrait du verre et arrêt d’urgence interrompent le retour et verrouillent la
+station. L’ingrédient suivant et l’annonce de boisson prête attendent sa fin.
+Un redémarrage ne reprend jamais un retour interrompu. La configuration NVS
+existante est complétée avec l’option désactivée sans modifier les doses ni la
+calibration. Les conditions mécaniques sont décrites dans la notice de montage.
+Au dosage suivant avec cette option, l’amorçage dispose de 15 s avant l’arrivée
+du liquide ; il utilise le PWM réglé, puis le ralentissement final reprend.
+Dès le premier gain de poids confirmé, le contrôle d’absence de progression
+revient à 5 s. La surveillance du capteur et de l’arrêt d’urgence reste continue.
 
 Le contrôle `DoseControl.hpp` est testé sur ordinateur. La lecture HX711 réalise
 25 impulsions bornées et protège l’horloge des interruptions trop longues.

@@ -1,6 +1,6 @@
-import { totalMass } from "./recipes.js";
 import { BarConfiguration } from "./configuration.js";
 import { readMass, simulateRaw, TwoPointCalibration } from "./scale.js";
+import { pumpReturnDurationMs, pumpDirectionPauseMs } from "./hardware.js";
 
 /** Simulation isolée de l'interface : elle ne commande aucun GPIO.
  * Cycle : waiting → filling → ready → retrait → commande suivante.
@@ -21,6 +21,7 @@ export class Dispenser {
     this.mass = 0;
     this.ingredientIndex = 0;
     this.ingredientMass = 0;
+    this.returnElapsedMs = 0;
     this.served = 0;
     this.calibrating = false;
     this.referenceMass = 0;
@@ -33,6 +34,9 @@ export class Dispenser {
   }
   get recipe() {
     return this.current?.recipe;
+  }
+  get returnRemainingMs() {
+    return this.phase === "returning" ? Math.max(0, pumpReturnDurationMs - Math.max(0, this.returnElapsedMs - pumpDirectionPauseMs)) : 0;
   }
   get rawMeasurement() {
     return simulateRaw(this.calibrating ? this.referenceMass : this.mass);
@@ -112,20 +116,29 @@ export class Dispenser {
   /** Une mesure simulée toutes les 100 ms. Le surplus d'un pas n'est jamais
    * transféré au liquide suivant : chaque pompe respecte sa propre cible.
    */
-  tick(grams = 3) {
+  finishIngredient() {
+    this.ingredientIndex++;
+    this.ingredientMass = 0;
+    this.returnElapsedMs = 0;
+    if (this.ingredientIndex === this.recipe.ingredients.length) {
+      this.phase = "ready";
+      this.onEvent("ready", this.current);
+    } else this.phase = "filling";
+  }
+  tick(grams = 3, elapsedMs = 100) {
+    if (this.phase === "returning" && this.glass) {
+      this.returnElapsedMs += Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+      if (!this.returnRemainingMs) this.finishIngredient();
+      return;
+    }
     if (this.phase !== "filling" || !this.glass) return;
     const item = this.recipe.ingredients[this.ingredientIndex];
     const dose = Math.max(0, Math.min(grams, item.grams - this.ingredientMass));
     this.ingredientMass += dose;
     this.mass += dose;
     if (this.ingredientMass >= item.grams) {
-      this.ingredientIndex++;
-      this.ingredientMass = 0;
-      if (this.ingredientIndex === this.recipe.ingredients.length) {
-        this.mass = totalMass(this.recipe);
-        this.phase = "ready";
-        this.onEvent("ready", this.current);
-      }
+      if (this.configuration.pump(this.configuration.liquids[item.liquid].pump)?.returnToBottle) { this.phase = "returning"; this.returnElapsedMs = 0; }
+      else this.finishIngredient();
     }
   }
 
@@ -146,6 +159,7 @@ export class Dispenser {
     this.mass = 0;
     this.ingredientIndex = 0;
     this.ingredientMass = 0;
+    this.returnElapsedMs = 0;
     if (completed && this.current) this.onEvent("turn", this.current);
     return true;
   }

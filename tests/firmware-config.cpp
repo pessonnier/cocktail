@@ -10,6 +10,14 @@ int main() {
   assert(validateConfig(value, reason));
   assert(value["liquids"].size() == 72);
   assert(value["recipes"].size() == 37);
+  value["pumps"][0].remove("returnToBottle");
+  assert(upgradeConfig(value));
+  assert(value["pumps"][0]["returnToBottle"] == false);
+  assert(!upgradeConfig(value));
+  value["pumps"][0]["returnToBottle"] = "oui";
+  assert(!validateConfig(value, reason));
+  value["pumps"][0]["returnToBottle"] = true;
+  assert(validateConfig(value, reason));
   // An existing v3 station gains the new drink without losing its settings.
   value.remove("libraryRevision");
   value["recipes"].as<JsonArray>().remove(4);
@@ -70,7 +78,7 @@ int main() {
   assert(pumpSettings(value["pumps"], 2).isNull());
   assert(pumpSettings(value["pumps"], 3)["number"] == 3);
   JsonObject extra = value["pumps"].add<JsonObject>();
-  extra["number"] = 5; extra["pwm"] = 200; extra["flowMlMin"] = 200;
+  extra["number"] = 5; extra["pwm"] = 200; extra["flowMlMin"] = 200; extra["returnToBottle"] = false;
   value["liquids"]["grenadine"]["pump"] = 5;
   value["liquids"]["grenadine"]["inCupboard"] = true;
   assert(validateConfig(value, reason));

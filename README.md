@@ -54,7 +54,12 @@ téléphone, avec des cibles tactiles de 48 px au minimum.
   au départ. Le numéro identifie une sortie physique : supprimer P2 ne change
   ni P3, ni P4. Les ingrédients de la pompe supprimée deviennent sans pompe,
   et leur disponibilité dans le placard est conservée. Les sorties P5/P6 sont
-  documentées dans le schéma révision 2 ; P6 utilise GPIO16/17 sur WROOM-32.
+  documentées dans le schéma révision 3 ; P6 utilise GPIO16/17 sur WROOM-32.
+- **Retour bouteille** : option par pompe, désactivée par défaut et sauvegardée
+  avec ses réglages. Après la vérification d’une dose, le moteur s’arrête 50 ms
+  puis tourne en sens inverse pendant 10 s avant l’ingrédient suivant ou l’état
+  « Boisson prête ». Le live affiche le décompte et la masse mesurée. Pompe
+  réversible requise ; garder la sortie hors du liquide dans le verre.
 - **Recettes** : choisir les ingrédients dans la liste, ajouter des lignes et
   définir les masses. Les ingrédients absents du référentiel peuvent être créés
   sans quitter la composition. Maximum 16 ingrédients, 500 g par recette et

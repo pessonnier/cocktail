@@ -29,8 +29,8 @@ au badge « Vous », pas à un contrôle de droits.
 L’état comporte notamment `phase`, `mass`, `measuredMass`, `grossMass`, `glass`,
 `queue`, `ingredientIndex`, `served`, `sensorReady`, `calibrationRequired`,
 `calibrating`, `zeroCaptured`, `calibrationComplete`, `calibrationReference`,
-`fault` et `configRevision`. Chaque commande inclut sa copie `recipe`.
-Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
+`fault`, `priming`, `returnRemainingMs` et `configRevision`. Chaque commande inclut sa copie `recipe`.
+Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `returning`, `ready`,
 `calibrating` et `fault`. L’interface ne déduit pas la masse du temps écoulé.
 
 ## Nouveaux champs v3
@@ -40,6 +40,14 @@ Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
   est une sortie physique entre 1 et 6, unique et stable. Une affectation ne peut
   désigner une pompe absente. En supprimant une pompe, mettre ses affectations à
   `null` dans le même instantané PUT.
+- Chaque pompe peut aussi contenir `returnToBottle: true|false`. Une valeur
+  absente dans les réglages existants est migrée vers `false`. L’option est
+  sauvegardée en NVS et concerne toutes les doses utilisant cette pompe.
+  Quand elle est activée, la phase `returning` suit la stabilisation de chaque
+  dose. `returnRemainingMs` indique le temps de rotation inverse restant,
+  initialement 10 000 ms et nul hors de cette phase. Le verre reste sur le plateau.
+  `priming: true` signale le remplissage initial du tuyau au dosage suivant ;
+  l’amorçage dispose de 15 s avant l’arrivée du liquide.
 - Une recette contient `illustration`, choisi parmi les 28 identifiants de
   `web/illustrations.js`. Une illustration inconnue est refusée côté ESP32.
 - `libraryRevision` est un entier non négatif à préserver dans les instantanés.

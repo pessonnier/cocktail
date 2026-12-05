@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1660" height="1480" viewBox="0 0 1660 1480"><rect width="1660" height="1480" fill="#f7fafb"/><style>text{font-family:Arial,sans-serif;fill:#203442;font-size:17px}.title{font-size:30px;font-weight:bold}.head{font-size:21px;font-weight:bold}.small{font-size:15px}.wire{fill:none;stroke-width:3;stroke-linejoin:round}.box{fill:white;stroke:#9aafb9;stroke-width:2}</style>
-<text x="42" y="48" class="title">Code &amp; Cocktails — branchements, révision 2</text>
+<text x="42" y="48" class="title">Code &amp; Cocktails — branchements, révision 3</text>
 <text x="42" y="78" class="">ATX 12 V / 5 V · ESP32-DevKitC V4 · 4 à 6 × DRV8871 (emplacements 5 et 6 optionnels) · HX711 + cellule de charge</text>
 <rect class="box" x="40" y="120" width="350" height="330" rx="12"/>
 <text x="58" y="152" class="head">Alimentation PC / ATX</text>
@@ -23,8 +23,8 @@
 <text x="610" y="257" class="small">Sorties logiques : 3,3 V</text>
 <rect class="box" x="1100" y="120" width="400" height="112" rx="12"/>
 <text x="1118" y="152" class="head">DRV8871 / pompe 1</text>
-<text x="1120" y="183" class="">IN1 ← GPIO25 · PWM 20 kHz</text>
-<text x="1120" y="212" class="">IN2 ← GPIO26 · LOW</text>
+<text x="1120" y="183" class="">IN1 ← GPIO25 · dosage</text>
+<text x="1120" y="212" class="">IN2 ← GPIO26 · retour</text>
 <text x="1380" y="181" class="small">VM = +12 V</text>
 <text x="1380" y="209" class="small">GND = COM</text>
 <text x="610" y="285" class="">P1 : GPIO25 / GPIO26</text>
@@ -35,8 +35,8 @@
 <polyline class="wire" stroke="#2478aa" points="1500,189 1539,189"/>
 <rect class="box" x="1100" y="252" width="400" height="112" rx="12"/>
 <text x="1118" y="284" class="head">DRV8871 / pompe 2</text>
-<text x="1120" y="315" class="">IN1 ← GPIO27 · PWM 20 kHz</text>
-<text x="1120" y="344" class="">IN2 ← GPIO14 · LOW</text>
+<text x="1120" y="315" class="">IN1 ← GPIO27 · dosage</text>
+<text x="1120" y="344" class="">IN2 ← GPIO14 · retour</text>
 <text x="1380" y="313" class="small">VM = +12 V</text>
 <text x="1380" y="341" class="small">GND = COM</text>
 <text x="610" y="343" class="">P2 : GPIO27 / GPIO14</text>
@@ -47,8 +47,8 @@
 <polyline class="wire" stroke="#2478aa" points="1500,321 1539,321"/>
 <rect class="box" x="1100" y="384" width="400" height="112" rx="12"/>
 <text x="1118" y="416" class="head">DRV8871 / pompe 3</text>
-<text x="1120" y="447" class="">IN1 ← GPIO18 · PWM 20 kHz</text>
-<text x="1120" y="476" class="">IN2 ← GPIO19 · LOW</text>
+<text x="1120" y="447" class="">IN1 ← GPIO18 · dosage</text>
+<text x="1120" y="476" class="">IN2 ← GPIO19 · retour</text>
 <text x="1380" y="445" class="small">VM = +12 V</text>
 <text x="1380" y="473" class="small">GND = COM</text>
 <text x="610" y="401" class="">P3 : GPIO18 / GPIO19</text>
@@ -59,8 +59,8 @@
 <polyline class="wire" stroke="#2478aa" points="1500,453 1539,453"/>
 <rect class="box" x="1100" y="516" width="400" height="112" rx="12"/>
 <text x="1118" y="548" class="head">DRV8871 / pompe 4</text>
-<text x="1120" y="579" class="">IN1 ← GPIO23 · PWM 20 kHz</text>
-<text x="1120" y="608" class="">IN2 ← GPIO13 · LOW</text>
+<text x="1120" y="579" class="">IN1 ← GPIO23 · dosage</text>
+<text x="1120" y="608" class="">IN2 ← GPIO13 · retour</text>
 <text x="1380" y="577" class="small">VM = +12 V</text>
 <text x="1380" y="605" class="small">GND = COM</text>
 <text x="610" y="459" class="">P4 : GPIO23 / GPIO13</text>
@@ -71,8 +71,8 @@
 <polyline class="wire" stroke="#2478aa" points="1500,585 1539,585"/>
 <rect class="box" x="1100" y="648" width="400" height="112" rx="12"/>
 <text x="1118" y="680" class="head">DRV8871 / pompe 5 (option)</text>
-<text x="1120" y="711" class="">IN1 ← GPIO21 · PWM 20 kHz</text>
-<text x="1120" y="740" class="">IN2 ← GPIO22 · LOW</text>
+<text x="1120" y="711" class="">IN1 ← GPIO21 · dosage</text>
+<text x="1120" y="740" class="">IN2 ← GPIO22 · retour</text>
 <text x="1380" y="709" class="small">VM = +12 V</text>
 <text x="1380" y="737" class="small">GND = COM</text>
 <text x="610" y="517" class="">P5 : GPIO21 / GPIO22</text>
@@ -83,8 +83,8 @@
 <polyline class="wire" stroke="#2478aa" points="1500,717 1539,717"/>
 <rect class="box" x="1100" y="780" width="400" height="112" rx="12"/>
 <text x="1118" y="812" class="head">DRV8871 / pompe 6 (option)</text>
-<text x="1120" y="843" class="">IN1 ← GPIO16 · PWM 20 kHz</text>
-<text x="1120" y="872" class="">IN2 ← GPIO17 · LOW</text>
+<text x="1120" y="843" class="">IN1 ← GPIO16 · dosage</text>
+<text x="1120" y="872" class="">IN2 ← GPIO17 · retour</text>
 <text x="1380" y="841" class="small">VM = +12 V</text>
 <text x="1380" y="869" class="small">GND = COM</text>
 <text x="610" y="575" class="">P6 : GPIO16 / GPIO17</text>
@@ -93,9 +93,10 @@
 <text x="1548" y="841" class="head">M6</text>
 <polyline class="wire" stroke="#2478aa" points="1500,821 1539,821"/>
 <polyline class="wire" stroke="#2478aa" points="1500,849 1539,849"/>
-<text x="1110" y="940" class="">OUT1 / OUT2 → les deux fils du moteur</text>
-<text x="1110" y="970" class="small">100 nF + ≥100 µF entre VM et GND, près de chaque driver</text>
-<text x="1110" y="1000" class="small">10 kΩ de IN1 et IN2 vers GND ; régler ILIM selon le moteur</text>
+<text x="1110" y="940" class="">OUT1 / OUT2 → moteur réversible · retour 10 s</text>
+<text x="1110" y="967" class="small">Dosage : PWM IN1 / IN2=0 · Retour : IN1=0 / PWM IN2</text>
+<text x="1110" y="993" class="small">VM/GND : 100 nF + ≥100 µF · IN1/IN2 : rappels 10 kΩ</text>
+<text x="1110" y="1019" class="small">Pause 50 ms entre les sens · ILIM selon le moteur</text>
 <text x="610" y="680" class="">HX711 : DT GPIO32, SCK GPIO33</text>
 <text x="610" y="720" class="">Arrêt : GPIO34 (NC)</text>
 <rect class="box" x="40" y="490" width="470" height="240" rx="12"/>

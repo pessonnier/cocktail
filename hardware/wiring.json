@@ -1,8 +1,16 @@
 {
-  "revision": 2,
+  "revision": 3,
   "board": "ESP32-DevKitC V4 / ESP32-WROOM-32, flash 4 Mo",
   "wifiSsid": "Code-Cocktails",
   "pwmHz": 20000,
+  "driverControl": {
+    "driver": "DRV8871",
+    "forwardPwmInput": "IN1",
+    "reversePwmInput": "IN2",
+    "inactiveInputLevel": 0,
+    "returnDurationMs": 10000,
+    "directionPauseMs": 50
+  },
   "pumps": [
     {
       "number": 1,
