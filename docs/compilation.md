@@ -44,6 +44,38 @@ mis à jour, puis en relançant la même commande.
 Pour lancer PlatformIO, utiliser `python3 tools/pio.py ...` dans PowerShell.
 Le raccourci sans extension `tools/pio` est conservé pour les terminaux Unix.
 
+#### Détecter le port USB sous Windows
+
+Débrancher le +5 V ATX de l’ESP32 avant de connecter la carte au PC avec un câble
+USB de données. Comparer la liste des ports avant et après le branchement avec
+cette commande.
+
+```powershell
+python3 tools/pio.py device list
+```
+
+- **Un nouveau port `COM` apparaît.** Noter son numéro. Pour un DevKitC V4 équipé
+  d’un CP210x, le Gestionnaire de périphériques le liste sous **Ports (COM et LPT)**
+  avec le nom **Silicon Labs CP210x USB to UART Bridge**.
+- **Aucun nouveau port `COM` n’apparaît.** Ouvrir le Gestionnaire de périphériques
+  (`devmgmt.msc`). Si le CP210x figure dans **Autres périphériques**, extraire
+  l’archive du pilote, faire un clic droit sur le périphérique, choisir **Mettre à
+  jour le pilote**, puis indiquer le dossier extrait en incluant les sous-dossiers.
+  Rebrancher la carte et relancer `python3 tools/pio.py device list`. Si Windows
+  ne détecte aucun périphérique au branchement, essayer un autre câble USB de
+  données ou un autre port USB du PC.
+  [Télécharger le pilote CP210x Universal Windows (Silicon Labs)](https://www.silabs.com/documents/public/software/CP210x_Universal_Windows_Driver.zip)
+
+Si PlatformIO affiche `Please specify upload_port`, passer le port repéré avec
+`--upload-port`. Remplacer `COM7` par le port de la carte, puis téléverser le
+firmware. Une fois cette commande réussie, téléverser l’interface LittleFS sur
+le même port.
+
+```powershell
+python3 tools/pio.py run --project-dir firmware --target upload --upload-port COM7
+python3 tools/pio.py run --project-dir firmware --target uploadfs --upload-port COM7
+```
+
 ## Installation depuis les distributions officielles
 
 Pour Linux x86_64, une seconde méthode utilise GitHub et PyPI :

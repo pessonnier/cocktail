@@ -15,21 +15,26 @@ pas WROVER. Les numéros ne changent pas après une suppression.
 
 ## Compiler et téléverser
 
-Après l’installation des outils décrite dans le guide ci-dessus, depuis la racine
-du projet :
+Après l’installation des outils, débrancher le +5 V ATX de la carte avant de
+connecter l’USB. Exécuter les commandes depuis la racine du projet.
+Sous Windows, suivre la procédure de détection du port `COM` et d’installation
+du pilote CP210x si nécessaire.
+[Détecter le port USB sous Windows](../docs/compilation.md#détecter-le-port-usb-sous-windows)
 
 ```sh
 python3 tools/prepare_firmware.py
 python3 tools/pio.py run --project-dir firmware
 python3 tools/pio.py run --project-dir firmware --target buildfs
+python3 tools/pio.py device list
 python3 tools/pio.py run --project-dir firmware --target upload
 python3 tools/pio.py run --project-dir firmware --target uploadfs
 python3 tools/pio.py device monitor --baud 115200
 ```
 
 `upload` téléverse le programme ; `uploadfs` téléverse l’interface LittleFS.
-Si plusieurs ports série existent, ajouter `--upload-port /dev/ttyUSB0` (ou le
-port COM approprié). Débrancher le +5 V ATX de la carte avant de connecter l’USB.
+Si la détection automatique échoue ou si plusieurs ports série existent, ajouter
+`--upload-port /dev/ttyUSB0` (ou le port COM approprié) aux commandes `upload`
+et `uploadfs`.
 Aucun téléversement vers une carte physique n’a été réalisé dans cet environnement.
 
 Le script de précompilation régénère les broches, le schéma et les fichiers web.
