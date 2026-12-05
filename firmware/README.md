@@ -44,9 +44,20 @@ Ne pas modifier `data/`, `include/HardwarePins.hpp` ou `include/DefaultConfig.hp
 nécessite un effacement de flash** : sauvegarder toute donnée préexistante avant
 de lancer volontairement `pio run --project-dir firmware --target erase`.
 Un simple `uploadfs` ne doit pas servir de commande de réinitialisation NVS.
-Le script `flash_layout.py` positionne l’image d’initialisation OTA à `0x29000`,
-conformément à cette table. L’adresse Arduino par défaut `0xe000` tomberait dans
-la partition NVS agrandie du projet ; elle n’est pas utilisée pour le téléversement.
+Le script `flash_layout.py` lit dans `partitions.csv` les deux adresses utilisées
+au téléversement. L’image d’initialisation OTA va à `0x29000` et le firmware à
+`0x30000` dans `app0`. Les deux adresses se trouvent après la partition NVS.
+
+Pour vérifier le démarrage avec la carte seule, l’alimenter par USB et ouvrir le
+moniteur série à 115200 bauds. Après le journal de démarrage, le firmware doit
+afficher `Wi-Fi : Code-Cocktails` et `Interface : http://192.168.4.1`. Une balance
+absente empêche le service, mais la carte doit rester démarrée.
+
+Si `rst:0x3 (SW_RESET)` et les lignes du chargeur d’amorçage se répètent,
+récupérer la dernière version de la branche `work`, fermer le moniteur et
+relancer `upload` avec le port de la carte. Vérifier que la commande se termine
+par `SUCCESS` avant de rouvrir le moniteur. Si la boucle persiste, conserver la
+fin du journal de téléversement et les lignes série qui précèdent un redémarrage.
 
 ## Mise à jour depuis la version précédente
 
