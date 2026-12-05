@@ -1,6 +1,6 @@
 /** Adaptateur HTTP de la station ; toutes les décisions de dosage restent dans l’ESP32. */
 export async function connectStation() {
-  if (location.protocol === "file:") return null;
+  if (document.documentElement.dataset.dispenserMode === "demo" || location.protocol === "file:") return null;
   const response = await fetch("/api/info", { signal: AbortSignal.timeout(2500), cache: "no-store" });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("La station ne répond pas. Rechargez la page.");

@@ -19,6 +19,9 @@ for name in ("hardware.js", "illustrations.js", "recipes.js", "catalog.js", "con
     scripts.append(f'modules["{Path(name).stem}"] = (() => {{\n{source}\nreturn {{{", ".join(exports)}}};\n}})();')
 
 html = (web / "index.html").read_text()
+html, mode_count = re.subn(r"<html\b([^>]*)>", r'<html\1 data-dispenser-mode="demo">', html, count=1)
+if mode_count != 1:
+    raise SystemExit("Impossible d’identifier la racine HTML de la démonstration.")
 html, css_count = re.subn(
     r'<link\s+rel="stylesheet"\s+href="styles.css"\s*/?>',
     lambda _: "<style>\n" + (web / "styles.css").read_text() + "\n</style>",

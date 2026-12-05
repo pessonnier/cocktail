@@ -12,12 +12,14 @@ assert.deepEqual(errors, []);
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const pause = () => new Promise((resolve) => setImmediate(resolve));
 async function settle() { for (let i=0; i<10; i++) await pause(); }
-async function open({ station, saved, storageBlocked } = {}) {
+async function open({ station, saved, storageBlocked, standalone = !station, fetch: fetchOverride, url = 'https://cocktail.test' } = {}) {
   const failures = [];
   const intervals = [];
-  const dom = new JSDOM(html, { url: 'https://cocktail.test', runScripts: 'dangerously', beforeParse(window) {
+  // Le serveur ESP32 sert index.html sans le marqueur propre à l’export autonome.
+  const source = standalone ? html : html.replace(' data-dispenser-mode="demo"', '');
+  const dom = new JSDOM(source, { url, runScripts: 'dangerously', beforeParse(window) {
     window.addEventListener('error', (event) => failures.push(event.error));
-    window.fetch = station ? station.fetch : async () => ({ status: 404 });
+    window.fetch = fetchOverride || (station ? station.fetch : async () => ({ status: 404 }));
     window.scrollTo = () => {};
     window.setInterval = (callback) => { intervals.push(callback); return 1; };
     window.setTimeout = () => 1;
@@ -37,6 +39,23 @@ async function open({ station, saved, storageBlocked } = {}) {
   return { dom, $, click, fill, change, submit, tick, saved: () => dom.window.localStorage.getItem('code-cocktails.config.v3') };
 }
 (async () => {
+assert.match(html, /<html[^>]+data-dispenser-mode="demo"/);
+assert.ok(!fs.readFileSync(path.join(root, 'web/index.html'), 'utf8').includes('data-dispenser-mode="demo"'));
+let demoRequests = 0;
+for (const fetch of [
+  async () => { demoRequests++; return {status:403, ok:false}; },
+  async () => { demoRequests++; throw new Error('Network unavailable'); },
+  async () => { demoRequests++; return {status:200, ok:true, json:async () => { throw new Error('Not JSON'); }}; },
+  async () => { demoRequests++; return {status:200, ok:true, json:async () => ({device:'code-cocktails-esp32'})}; },
+]) {
+  const standalone = await open({ fetch });
+  assert.equal(standalone.$('#recipe-count').textContent, '37 recettes');
+  assert.match(standalone.$('#catalog-category').textContent, /Pétillantes/);
+  assert.match(standalone.$('#catalog-category').textContent, /BdD/);
+  assert.equal(standalone.$('.demo-badge').textContent, 'Démo');
+  standalone.dom.window.close();
+}
+assert.equal(demoRequests, 0, 'The exported demo never probes the hosting server API');
 const app = await open();
 const {$, click, fill, change, submit, tick, dom} = app;
 assert.equal(dom.window.document.querySelectorAll('.recipe-card').length, 6);

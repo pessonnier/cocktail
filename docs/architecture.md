@@ -7,6 +7,11 @@
 file commune et les commandes. Une erreur de connexion n’active jamais le
 simulateur à la place du matériel. Un serveur statique répondant 404 à cette
 route, ou le fichier HTML autonome, utilise uniquement le simulateur local.
+L’export autonome porte un marqueur de mode démo sur sa racine HTML : aucune
+découverte `/api/info` n’est effectuée, même lorsqu’il est hébergé en HTTP ou
+HTTPS. Le serveur qui affiche une démo ne peut donc pas bloquer son catalogue
+avec un refus d’accès ou une réponse non JSON. L’interface servie par l’ESP32
+conserve la découverte et les échanges réels, sans ce marqueur.
 
 L’interface conserve le live dans les deux modes. Sur téléphone : choix, file,
 puis station ; un bandeau de masse accompagne le défilement. Les catégories,

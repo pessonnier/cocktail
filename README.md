@@ -105,7 +105,11 @@ npm run export
 ```
 
 `dist/cocktail-demo.html` est autonome et utilisable hors ligne. Cette démonstration
-conserve ses réglages dans le navigateur ; elle n’écrit pas dans un ESP32.
+reste en mode démo lorsqu’elle est affichée par un serveur ou intégrée dans une
+page : elle ne recherche pas de station ESP32 sur le site qui l’héberge. Son
+catalogue s’affiche aussi lorsque les requêtes réseau sont indisponibles.
+La démonstration conserve ses réglages dans le navigateur ; elle n’écrit pas dans
+un ESP32.
 Les réglages v1/v2 sont migrés en conservant les recettes existantes et en ajoutant
 la bibliothèque BdD si nécessaire. Les migrations v2/v3 conservent les pompes,
 les doses et l’étalonnage ; les nouvelles disponibilités sont décochées et
