@@ -1,5 +1,9 @@
 # Firmware ESP32-DevKitC V4
 
+Voir [la préparation de l’environnement](../docs/compilation.md) pour installer
+PlatformIO et les dépendances, compiler les deux profils et connaître la portée
+du profil ESP32-S3 de réserve. Le DevKit V4 reste la cible par défaut.
+
 Cible : ESP32-WROOM-32, 4 Mo de flash ; PlatformIO `esp32dev`, plateforme
 `espressif32@6.12.0` et Arduino-ESP32 2.0.17, ArduinoJson 7.4.2.
 Les dépendances sont épinglées ; cette version utilise l’API LEDC d’Arduino 2.x.
@@ -9,15 +13,16 @@ pas WROVER. Les numéros ne changent pas après une suppression.
 
 ## Compiler et téléverser
 
-Installer PlatformIO Core et Node.js 24 / Python 3 pour le générateur. Depuis
-la racine du projet :
+Après l’installation des outils décrite dans le guide ci-dessus, depuis la racine
+du projet :
 
 ```sh
 python3 tools/prepare_firmware.py
-pio run --project-dir firmware
-pio run --project-dir firmware --target upload
-pio run --project-dir firmware --target uploadfs
-pio device monitor --baud 115200
+tools/pio run --project-dir firmware
+tools/pio run --project-dir firmware --target buildfs
+tools/pio run --project-dir firmware --target upload
+tools/pio run --project-dir firmware --target uploadfs
+tools/pio device monitor --baud 115200
 ```
 
 `upload` téléverse le programme ; `uploadfs` téléverse l’interface LittleFS.
@@ -32,6 +37,9 @@ Ne pas modifier `data/`, `include/HardwarePins.hpp` ou `include/DefaultConfig.hp
 nécessite un effacement de flash** : sauvegarder toute donnée préexistante avant
 de lancer volontairement `pio run --project-dir firmware --target erase`.
 Un simple `uploadfs` ne doit pas servir de commande de réinitialisation NVS.
+Le script `flash_layout.py` positionne l’image d’initialisation OTA à `0x29000`,
+conformément à cette table. L’adresse Arduino par défaut `0xe000` tomberait dans
+la partition NVS agrandie du projet ; elle n’est pas utilisée pour le téléversement.
 
 ## Mise à jour depuis la version précédente
 
@@ -104,9 +112,8 @@ Les tests C++ natifs compilent les vrais contrôles de dosage, le format CRC et,
 si la dépendance est disponible, la validation ArduinoJson. Ils ne compilent pas
 les pilotes ESP32. Le test d’interface utilise un DOM et une API simulés ; il ne
 valide pas une écriture physique en flash. Le workflow CI compile séparément le
-firmware et LittleFS avec PlatformIO.
+firmware et LittleFS avec PlatformIO, puis le programme de vérification S3.
 
-La compilation croisée locale n’a pas pu être effectuée lors de cette livraison :
-le registre PlatformIO n’était pas accessible dans l’environnement. Aucun binaire
-ESP32 prétendument validé n’est fourni. Faire réussir `pio run` avant téléversement,
-puis effectuer les essais matériels ci-dessus.
+Une compilation réussie ne valide pas le câblage, les seuils de dosage ou le
+fonctionnement du capteur sur une carte physique. Effectuer les essais matériels
+ci-dessus après téléversement.

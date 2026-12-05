@@ -17,14 +17,20 @@ jobs:
       - run: npm ci
       - run: npm test && npm run test:ui
       - run: npm run prepare:firmware && python3 tools/prepare_firmware.py --check
-      - run: pip install platformio==6.1.18
-      - run: pio pkg install --project-dir firmware
+      - run: python3 -m unittest discover -s tests -p '*_test.py'
+      - run: pip install -r tools/requirements-firmware.txt
+      - run: pio pkg install --project-dir firmware --environment esp32dev --environment esp32s3
       - run: npm run test:firmware
-      - run: pio run --project-dir firmware
-      - run: pio run --project-dir firmware --target buildfs
+      - run: pio run --project-dir firmware --environment esp32dev
+      - run: pio run --project-dir firmware --environment esp32dev --target buildfs
+      - run: pio run --project-dir firmware --environment esp32s3
       - uses: actions/upload-artifact@v4
         with:
           name: esp32-build
           path: |
             firmware/.pio/build/esp32dev/firmware.bin
             firmware/.pio/build/esp32dev/littlefs.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esp32s3-check
+          path: firmware/.pio/build/esp32s3/firmware.bin
