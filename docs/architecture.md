@@ -91,12 +91,8 @@ stateDiagram-v2
   Stabilisation --> Attente: verre retiré
   Stabilisation --> Dosage: poids stable + tare
   Dosage --> Vérification: cible proche, pompe arrêtée
-  Vérification --> Dosage: appoint ou ingrédient suivant sans retour
-  Vérification --> Retour: dose terminée + option pompe
-  Retour --> Dosage: fin des 10 s + ingrédient suivant
-  Retour --> Prête: fin des 10 s + dernière dose
-  Retour --> Arrêt: défaut / arrêt / verre retiré
-  Vérification --> Prête: dernière dose sans retour
+  Vérification --> Dosage: appoint ou ingrédient suivant
+  Vérification --> Prête: dernière dose terminée
   Prête --> Attente: retrait du verre, commande suivante
   Dosage --> Arrêt: mesure perdue / poids en baisse / délai / arrêt
   Vérification --> Arrêt: défaut
@@ -104,6 +100,16 @@ stateDiagram-v2
   Attente --> Étalonnage: démarrage manuel
   Étalonnage --> Attente: référence retirée + fin
 ```
+
+Les retours bouteille sont des tâches indépendantes par pompe : pause de 50 ms,
+puis 10 s en sens inverse. La fin de dose les lance sans retarder la suivante ni
+l’état prête. Ils continuent pendant le retrait et la préparation suivante ; si
+celle-ci utilise la même pompe, elle annule son retour, avec 50 ms de pause avant
+le versement. Un seul versement peut fonctionner, en parallèle des autres retours.
+Le nouveau service exige un plateau observé vide après la boisson prête, puis un
+nouveau verre stable. Toute perte de mesure ou arrêt annule les retours ; la perte
+du verre pendant un versement arrête également toutes les pompes. Aucun retour
+n’est restauré au redémarrage. Configuration et étalonnage attendent leur fin.
 
 Les GPIO sont initialisés à zéro avant le Wi-Fi. Une tâche FreeRTOS prioritaire
 surveille la balance et les moteurs toutes les 10 ms ; le capteur fournit une

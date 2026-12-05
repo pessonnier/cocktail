@@ -81,7 +81,7 @@ IN1 reste basse et IN2 reçoit le PWM. Les deux entrées sont raccordées à leu
 GPIO ESP32 : ne pas relier IN2 en permanence à GND. Les six paires de GPIO
 figurent dans [broches.md](broches.md) ; leur affectation reste identique.
 Le firmware utilise deux canaux LEDC par pompe (12 au total sur WROOM-32) et
-n’active qu’une seule pompe à la fois. Une pause de 50 ms, entrées à zéro,
+autorise un seul versement à la fois, avec les retours des autres pompes en parallèle. Une pause de 50 ms, entrées à zéro,
 sépare les deux sens.
 Un arrêt met IN1 = IN2 = 0, ce qui laisse les sorties à haute impédance ; il ne
 supprime pas instantanément les gouttes résiduelles dans les tuyaux.
@@ -92,6 +92,14 @@ refouler en sens inverse, par exemple une pompe péristaltique réversible ; inv
 un moteur ne garantit pas que toute pompe inverse son débit. La sortie du tuyau
 doit rester au-dessus du liquide dans le verre pour éviter d’aspirer la boisson
 vers la bouteille. Le retour s’effectue à la puissance PWM réglée pour la pompe.
+Le retour ne retarde ni l’ingrédient suivant ni le retrait de la boisson prête.
+Une nouvelle dose sur la même pompe interrompt son retour et attend seulement
+la pause de direction de 50 ms. Les retours continuent sans verre ; aucun
+versement ne démarre avant la détection et la stabilisation du nouveau verre.
+Dimensionner le rail 12 V, la distribution et leurs protections pour les moteurs
+susceptibles de fonctionner ensemble (jusqu’aux six pompes), avec leurs courants
+de démarrage et de blocage. Le courant de ces moteurs reste à mesurer.
+
 Vérifier sur le montage que 10 s conviennent à la longueur du tuyau et que la
 pompe supporte cette phase ; l’option reste désactivée sur les réglages existants.
 

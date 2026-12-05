@@ -116,50 +116,98 @@ test("référentiel : identifiants uniques, pompes existantes et masses positive
   }
 });
 
-test("retour après chaque ingrédient : 10 s avant la suite, masse inchangée et notification prête différée", () => {
+test("retours parallèles : dose suivante immédiate et retrait sans attendre", () => {
   const events = [];
   const config = new BarConfiguration();
-  config.setPump(1, { ...config.pump(1), returnToBottle: true });
-  const machine = new Dispenser((type) => events.push(type), config);
-  machine.add("java", "Alex"); machine.placeGlass();
+  for (const pump of config.pumps) config.setPump(pump.number, { ...pump, returnToBottle: true });
+  const machine = new Dispenser(type => events.push(type), config);
+  machine.add("java", "Alex"); machine.add("java", "Sam"); machine.placeGlass();
   const first = machine.recipe.ingredients[0];
-  assert.equal(config.liquids[first.liquid].pump, 1);
   machine.tick(first.grams);
-  assert.equal(machine.phase, "returning");
-  assert.equal(machine.ingredientIndex, 0);
-  assert.equal(machine.returnRemainingMs, 10000);
-  machine.tick(999, pumpDirectionPauseMs + pumpReturnDurationMs - 1);
-  assert.equal(machine.phase, "returning");
-  assert.equal(machine.returnRemainingMs, 1);
-  assert.equal(machine.mass, first.grams);
-  assert.ok(!events.includes("ready"));
-  assert.equal(machine.cancel(machine.current.id), false);
-  machine.tick(999, 1);
   assert.equal(machine.phase, "filling");
   assert.equal(machine.ingredientIndex, 1);
+  assert.equal(machine.returnRemainingMs, 10000);
+  const before = machine.mass;
+  machine.tick(1, 10);
+  assert.equal(machine.mass, before + 1, "another pump pours without waiting for return");
   finish(machine);
-  assert.equal(machine.mass, totalMass(machine.recipe));
-  assert.equal(events.filter((type) => type === "ready").length, 1);
+  assert.equal(machine.phase, "ready");
+  assert.ok(machine.returns.length);
+  assert.equal(events.filter(type => type === "ready").length, 1);
+  machine.removeGlass();
+  assert.equal(machine.served, 1);
+  assert.equal(machine.queue.length, 1);
+  assert.ok(machine.returns.length);
+  assert.equal(machine.forwardPump, null);
+  machine.placeGlass();
+  assert.equal(machine.forwardPump, null, "same pump reverses direction safely");
+  machine.tick(1, 49); assert.equal(machine.mass, 0);
+  machine.tick(1, 1); assert.equal(machine.mass, 1);
 });
 
-test("retour du dernier ingrédient : retrait interrompu et redémarrage sans reprise du moteur", () => {
+test("retrait à chaque étape, arrêt, étalonnage et redémarrage", () => {
+  for (let removal = 0; removal < 100; ++removal) {
+    const config = new BarConfiguration();
+    for (const pump of config.pumps) config.setPump(pump.number, { ...pump, returnToBottle: true });
+    const machine = new Dispenser(() => {}, config);
+    machine.add("java", "Alex"); machine.placeGlass();
+    for (let step = 0; step < removal; ++step) machine.tick(3, 100);
+    const completed = machine.phase === "ready";
+    machine.removeGlass();
+    const served = machine.served;
+    for (let step = 0; step < 120; ++step) {
+      machine.tick(999, 100);
+      assert.equal(machine.mass, 0);
+      assert.equal(machine.forwardPump, null);
+      assert.equal(machine.served, served);
+    }
+    assert.equal(served, completed ? 1 : 0);
+    assert.equal(machine.returns.length, 0);
+    const rebooted = new Dispenser(() => {}, new BarConfiguration(config.snapshot()));
+    assert.equal(rebooted.queue.length, 0);
+    assert.equal(rebooted.returns.length, 0);
+  }
   const config = new BarConfiguration();
-  const recipe = { ...config.recipes[0], id: "solo", name: "Dose seule", ingredients: [{ liquid: "orange", grams: 20 }] };
-  config.saveRecipe(recipe);
   config.setPump(1, { ...config.pump(1), returnToBottle: true });
   const machine = new Dispenser(() => {}, config);
-  machine.add("solo", "Alex"); machine.placeGlass(); machine.tick(20);
-  assert.equal(machine.phase, "returning");
-  machine.removeGlass(); machine.tick(999, 20000);
-  assert.equal(machine.phase, "waiting");
-  assert.equal(machine.served, 0);
-  assert.equal(machine.queue.length, 1);
-  assert.equal(machine.returnRemainingMs, 0);
-  machine.placeGlass(); machine.tick(20); machine.tick(0, pumpDirectionPauseMs + pumpReturnDurationMs);
-  assert.equal(machine.phase, "ready");
-  assert.equal(machine.mass, 20);
-  const rebooted = new Dispenser(() => {}, new BarConfiguration(config.snapshot()));
-  assert.equal(rebooted.phase, "waiting");
-  assert.equal(rebooted.returnRemainingMs, 0);
-  assert.equal(rebooted.queue.length, 0);
+  config.saveRecipe({ ...config.recipes[0], id: "solo", name: "Dose seule", ingredients: [{liquid:"orange",grams:3}] });
+  machine.add("solo", "Alex"); machine.placeGlass(); machine.tick(); machine.removeGlass();
+  assert.throws(() => machine.startCalibration());
+  machine.stop();
+  machine.tick(999, 30000);
+  assert.equal(machine.forwardPump, null);
+  assert.equal(machine.returns.length, 0);
+  assert.equal(machine.placeGlass(), false);
+});
+
+test("enchaînements de recettes : toutes les paires de pompes configurées", () => {
+  const config = new BarConfiguration();
+  const liquidsByPump = Object.entries(config.liquids).filter(([, liquid]) => liquid.pump);
+  for (const pump of config.pumps) config.setPump(pump.number, { ...pump, returnToBottle: true });
+  for (const [first, a] of liquidsByPump) for (const [second, b] of liquidsByPump) {
+    config.saveRecipe({ ...config.recipes[0], id:"pair", name:"Paire test", ingredients:first === second ? [{liquid:first,grams:2}] : [{liquid:first,grams:1},{liquid:second,grams:1}] });
+    const machine = new Dispenser(() => {}, config);
+    machine.add("pair", "Alex"); machine.add("pair", "Sam"); machine.placeGlass();
+    machine.tick(1, 10);
+    assert.equal(machine.phase, "filling");
+    machine.tick(1, 10);
+    assert.equal(machine.phase, "ready");
+    assert.equal(machine.mass, 2);
+    machine.removeGlass();
+    assert.ok(machine.returns.length);
+    assert.equal(machine.cancel(machine.current.id), true);
+    for (let i=0;i<110;++i) { machine.tick(100,100); assert.equal(machine.forwardPump,null); }
+    assert.equal(machine.returns.length,0);
+  }
+});
+
+test("arrêt pendant un dosage : le retrait ne réarme pas les moteurs", () => {
+  const machine = new Dispenser();
+  machine.add("java", "Alex"); machine.placeGlass(); machine.tick();
+  machine.stop(); machine.removeGlass();
+  assert.equal(machine.phase, "fault");
+  assert.equal(machine.placeGlass(), false);
+  machine.tick(999, 30000);
+  assert.equal(machine.mass, 0);
+  assert.equal(machine.forwardPump, null);
 });

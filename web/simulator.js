@@ -21,7 +21,9 @@ export class Dispenser {
     this.mass = 0;
     this.ingredientIndex = 0;
     this.ingredientMass = 0;
-    this.returnElapsedMs = 0;
+    this.clockMs = 0;
+    this.returnJobs = new Map();
+    this.forwardAfter = new Map();
     this.served = 0;
     this.calibrating = false;
     this.referenceMass = 0;
@@ -35,9 +37,24 @@ export class Dispenser {
   get recipe() {
     return this.current?.recipe;
   }
-  get returnRemainingMs() {
-    return this.phase === "returning" ? Math.max(0, pumpReturnDurationMs - Math.max(0, this.returnElapsedMs - pumpDirectionPauseMs)) : 0;
+  get returns() {
+    return [...this.returnJobs].map(([pump, start]) => ({ pump, remainingMs: Math.max(0, pumpReturnDurationMs - Math.max(0, this.clockMs - start - pumpDirectionPauseMs)) })).filter(job => job.remainingMs > 0);
   }
+  get returnRemainingMs() { return Math.max(0, ...this.returns.map(job => job.remainingMs)); }
+  get forwardPump() {
+    if (!this.glass || this.phase !== "filling") return null;
+    const item = this.recipe.ingredients[this.ingredientIndex];
+    const pump = this.configuration.liquids[item.liquid].pump;
+    return this.clockMs >= (this.forwardAfter.get(pump) || 0) ? pump : null;
+  }
+  prepareIngredient() {
+    const pump = this.configuration.liquids[this.recipe.ingredients[this.ingredientIndex].liquid].pump;
+    if (this.returnJobs.has(pump)) {
+      this.returnJobs.delete(pump);
+      this.forwardAfter.set(pump, this.clockMs + pumpDirectionPauseMs);
+    }
+  }
+  stop() { this.returnJobs.clear(); this.forwardAfter.clear(); this.phase = "fault"; }
   get rawMeasurement() {
     return simulateRaw(this.calibrating ? this.referenceMass : this.mass);
   }
@@ -45,7 +62,7 @@ export class Dispenser {
     return readMass(this.rawMeasurement, this.configuration.calibration);
   }
   startCalibration(referenceGrams = this.configuration.calibration.referenceGrams) {
-    if (this.glass || this.phase !== "waiting") throw new Error("Retirez d’abord le verre de la station.");
+    if (this.glass || this.phase !== "waiting" || this.returns.length) throw new Error("Libérez le plateau et attendez la fin des retours bouteille.");
     this.calibrating = true;
     this.referenceMass = 0;
     this.calibrationSession = new TwoPointCalibration(referenceGrams);
@@ -101,7 +118,7 @@ export class Dispenser {
   }
 
   placeGlass() {
-    if (this.glass || !this.current || this.calibrating) return false;
+    if (this.glass || !this.current || this.calibrating || this.phase !== "waiting") return false;
     if (this.configuration.unavailable(this.recipe).length)
       throw new Error("Un ingrédient de cette commande n’a plus de pompe. Vérifiez Ingrédients & pompes.");
     this.glass = true;
@@ -109,6 +126,7 @@ export class Dispenser {
     this.ingredientIndex = 0;
     this.ingredientMass = 0;
     this.phase = "filling";
+    this.prepareIngredient();
     this.onEvent("filling", this.current);
     return true;
   }
@@ -119,31 +137,34 @@ export class Dispenser {
   finishIngredient() {
     this.ingredientIndex++;
     this.ingredientMass = 0;
-    this.returnElapsedMs = 0;
     if (this.ingredientIndex === this.recipe.ingredients.length) {
       this.phase = "ready";
       this.onEvent("ready", this.current);
-    } else this.phase = "filling";
+    } else { this.phase = "filling"; this.prepareIngredient(); }
   }
   tick(grams = 3, elapsedMs = 100) {
-    if (this.phase === "returning" && this.glass) {
-      this.returnElapsedMs += Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
-      if (!this.returnRemainingMs) this.finishIngredient();
-      return;
+    this.clockMs += Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+    for (const [pump, start] of this.returnJobs) {
+      if (this.clockMs - start >= pumpReturnDurationMs + pumpDirectionPauseMs) {
+        this.returnJobs.delete(pump);
+        this.forwardAfter.set(pump, this.clockMs + pumpDirectionPauseMs);
+      }
     }
-    if (this.phase !== "filling" || !this.glass) return;
+    if (!this.forwardPump) return;
     const item = this.recipe.ingredients[this.ingredientIndex];
-    const dose = Math.max(0, Math.min(grams, item.grams - this.ingredientMass));
+    const dose = Math.max(0, Math.min(Number.isFinite(grams) ? grams : 0, item.grams - this.ingredientMass));
     this.ingredientMass += dose;
     this.mass += dose;
     if (this.ingredientMass >= item.grams) {
-      if (this.configuration.pump(this.configuration.liquids[item.liquid].pump)?.returnToBottle) { this.phase = "returning"; this.returnElapsedMs = 0; }
-      else this.finishIngredient();
+      const pump = this.configuration.liquids[item.liquid].pump;
+      if (this.configuration.pump(pump)?.returnToBottle) this.returnJobs.set(pump, this.clockMs);
+      this.finishIngredient();
     }
   }
 
   removeGlass() {
     if (!this.glass) return false;
+    const stopped = this.phase === "fault";
     const completed = this.phase === "ready";
     this.glass = false;
     if (this.phase === "ready") {
@@ -153,13 +174,14 @@ export class Dispenser {
     } else {
       // L'interruption ne valide pas la boisson. Un verre VIDE est requis
       // pour recommencer la même commande depuis zéro.
+      this.returnJobs.clear();
+      this.forwardAfter.clear();
       this.onEvent("interrupted", this.current);
     }
-    this.phase = "waiting";
+    this.phase = stopped ? "fault" : "waiting";
     this.mass = 0;
     this.ingredientIndex = 0;
     this.ingredientMass = 0;
-    this.returnElapsedMs = 0;
     if (completed && this.current) this.onEvent("turn", this.current);
     return true;
   }

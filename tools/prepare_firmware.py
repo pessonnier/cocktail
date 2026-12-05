@@ -9,6 +9,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 CHECK = "--check" in sys.argv
 wiring = json.loads((ROOT / "hardware/wiring.json").read_text(encoding="utf-8"))
+if wiring["driverControl"].get("maxForwardPumps") != 1 or not wiring["driverControl"].get("parallelReturns") or not wiring["driverControl"].get("preemptReturnForDose"):
+    raise SystemExit("Ordonnancement des moteurs incompatible avec le firmware.")
 power = wiring["power"]
 if power["connectorView24"] != "mating-face-latch-up" or power["switchType"] != "maintained-SPST":
     raise SystemExit("Vue du connecteur ou type d’interrupteur non pris en charge.")
@@ -105,7 +107,7 @@ for index, pump in enumerate(wiring["pumps"]):
     text(1548, y+61, f'M{pump["number"]}', "head")
     wire(f'1500,{y+41} 1539,{y+41}'); wire(f'1500,{y+69} 1539,{y+69}')
 text(1110, 940, f'OUT1 / OUT2 → moteur réversible · retour {wiring["driverControl"]["returnDurationMs"] // 1000} s')
-text(1110, 967, "Dosage : PWM IN1 / IN2=0 · Retour : IN1=0 / PWM IN2", "small")
+text(1110, 967, "Un versement + retours parallèles · pause de sens 50 ms", "small")
 text(1110, 993, "VM/GND : 100 nF + ≥100 µF · IN1/IN2 : rappels 10 kΩ", "small")
 text(1110, 1019, f'Pause {wiring["driverControl"]["directionPauseMs"]} ms entre les sens · ILIM selon le moteur', "small")
 text(610, 680, f'HX711 : DT GPIO{wiring["scale"]["data"]}, SCK GPIO{wiring["scale"]["clock"]}')
@@ -159,7 +161,7 @@ Supprimer une pompe dans l’interface ne renumérote aucune autre sortie.
 - HX711 DOUT : GPIO{wiring["scale"]["data"]} ; SCK : GPIO{wiring["scale"]["clock"]}.
 - HX711 VCC/VDD : 3,3 V ; GND : COM ; RATE bas : 10 mesures/s.
 - Arrêt NC : GPIO{wiring["emergencyStop"]["pin"]}, rappel externe 10 kΩ vers 3V3, contact vers GND.
-- PWM : {wiring["pwmHz"]} Hz, 8 bits, deux canaux par pompe, une seule pompe active.
+- PWM : {wiring["pwmHz"]} Hz, 8 bits, deux canaux par pompe, un seul versement, retours indépendants en parallèle.
 - Retour bouteille optionnel : {wiring["driverControl"]["returnDurationMs"] // 1000} s après chaque dose ; pause de {wiring["driverControl"]["directionPauseMs"]} ms avant inversion.
 - ATX : +12 V moteurs, +5 V vers 5V ESP32 ; masse COM commune.
 - S1 maintenu : PS_ON (broche {power["psOnPin24"]}, vert habituel) vers COM (broche {power["comPin24"]}, noir habituel).

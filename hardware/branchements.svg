@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1660" height="1480" viewBox="0 0 1660 1480"><rect width="1660" height="1480" fill="#f7fafb"/><style>text{font-family:Arial,sans-serif;fill:#203442;font-size:17px}.title{font-size:30px;font-weight:bold}.head{font-size:21px;font-weight:bold}.small{font-size:15px}.wire{fill:none;stroke-width:3;stroke-linejoin:round}.box{fill:white;stroke:#9aafb9;stroke-width:2}</style>
-<text x="42" y="48" class="title">Code &amp; Cocktails — branchements, révision 4</text>
+<text x="42" y="48" class="title">Code &amp; Cocktails — branchements, révision 5</text>
 <text x="42" y="78" class="">ATX 12 V / 5 V · ESP32-DevKitC V4 · 4 à 6 × DRV8871 (emplacements 5 et 6 optionnels) · HX711 + cellule de charge</text>
 <rect class="box" x="40" y="120" width="350" height="330" rx="12"/>
 <text x="58" y="152" class="head">Alimentation PC / ATX</text>
@@ -94,7 +94,7 @@
 <polyline class="wire" stroke="#2478aa" points="1500,821 1539,821"/>
 <polyline class="wire" stroke="#2478aa" points="1500,849 1539,849"/>
 <text x="1110" y="940" class="">OUT1 / OUT2 → moteur réversible · retour 10 s</text>
-<text x="1110" y="967" class="small">Dosage : PWM IN1 / IN2=0 · Retour : IN1=0 / PWM IN2</text>
+<text x="1110" y="967" class="small">Un versement + retours parallèles · pause de sens 50 ms</text>
 <text x="1110" y="993" class="small">VM/GND : 100 nF + ≥100 µF · IN1/IN2 : rappels 10 kΩ</text>
 <text x="1110" y="1019" class="small">Pause 50 ms entre les sens · ILIM selon le moteur</text>
 <text x="610" y="680" class="">HX711 : DT GPIO32, SCK GPIO33</text>

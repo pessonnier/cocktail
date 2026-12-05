@@ -56,11 +56,11 @@ bool stableWeight() { return sensorReady() && rawRange() / fabs(configuration["c
 bool stableRaw() { return sensorReady() && rawRange() < 2000; }
 bool emergencyActive() { return digitalRead(hw::EMERGENCY_PIN) != LOW; }
 void allOff() { for (int channel = 0; channel < hw::PUMP_SLOTS * 2; channel++) ledcWrite(channel, 0); }
-void drivePump(int number, uint8_t pwm, bool reverse = false) {
+void applyPumpOutputs(int number, uint8_t pwm) {
   PumpDuty outputs[hw::PUMP_SLOTS] = {};
   for (int i = 0; i < hw::PUMP_SLOTS; i++) {
-    outputs[i] = pumpDuty(i + 1, number, pwm, reverse);
-    // Couper les autres pompes et le sens opposé avant d’activer une sortie.
+    outputs[i] = pumpReturn.output(i + 1, millis(), pumpSettings(configuration["pumps"], i + 1)["pwm"].as<uint8_t>(), number, pwm, glass && sensorReady() && phase == "filling");
+    // Couper les sorties inactives et le sens opposé avant toute activation.
     if (!outputs[i].in1) ledcWrite(i * 2, 0);
     if (!outputs[i].in2) ledcWrite(i * 2 + 1, 0);
   }
@@ -77,13 +77,14 @@ bool recipeAvailable(JsonObjectConst recipe) {
 void beginIngredient() {
   JsonObjectConst item = queue.front().recipe["ingredients"][ingredientIndex];
   int pump = configuration["liquids"][item["liquid"].as<String>()]["pump"];
+  pumpReturn.prepareForward(pump, millis());
   ingredientStart = grossMass;
   const bool needsPriming = pumpSettings(configuration["pumps"], pump)["returnToBottle"] == true;
   dose.begin(item["grams"].as<float>(), millis(), pumpSettings(configuration["pumps"], pump)["pwm"], pumpSettings(configuration["pumps"], pump)["flowMlMin"], needsPriming ? hw::PUMP_RETURN_MS + 5000 : 0);
   phase = "filling";
 }
 void finishIngredient() {
-  allOff(); ingredientIndex++;
+  ingredientIndex++;
   if (ingredientIndex >= static_cast<int>(queue.front().recipe["ingredients"].size())) phase = "ready";
   else beginIngredient();
 }
@@ -110,6 +111,9 @@ void controlTask(void*) {
           netMass = glass ? grossMass - glassTare : grossMass;
         }
       }
+      int forwardPump = 0;
+      uint8_t forwardPwm = 0;
+      if (pumpReturn.busy(millis()) && !sensorReady()) failStation("Mesure de balance indisponible.");
       if (phase == "filling" || phase == "settling") {
         if (queue.empty()) failStation("Commande indisponible.");
         else {
@@ -118,29 +122,14 @@ void controlTask(void*) {
           const auto decision = dose.update(grossMass - ingredientStart, millis(), millis() - lastSampleAt, grossMass >= glassTare - 8 && grossMass <= 1200, emergencyActive());
           if (decision.fault) failStation(decision.fault);
           else if (decision.done) {
-            allOff();
-            if (pumpSettings(configuration["pumps"], pump)["returnToBottle"] == true) { pumpReturn.begin(millis(), grossMass); phase = "returning"; }
-            else finishIngredient();
-          } else { drivePump(pump, decision.pwm); phase = dose.settling() ? "settling" : "filling"; }
-        }
-      } else if (phase == "returning") {
-        if (queue.empty()) failStation("Commande indisponible.");
-        else {
-          const auto decision = pumpReturn.update(grossMass, millis(), millis() - lastSampleAt, grossMass >= glassTare - 8 && grossMass <= 1200, emergencyActive());
-          if (decision.fault) failStation(decision.fault);
-          else if (decision.done) finishIngredient();
-          else {
-            JsonObjectConst item = queue.front().recipe["ingredients"][ingredientIndex];
-            int pump = configuration["liquids"][item["liquid"].as<String>()]["pump"];
-            drivePump(pump, decision.reverse ? pumpSettings(configuration["pumps"], pump)["pwm"].as<uint8_t>() : 0, true);
-          }
+            if (pumpSettings(configuration["pumps"], pump)["returnToBottle"] == true) pumpReturn.begin(pump, millis());
+            finishIngredient();
+          } else { forwardPump = pump; forwardPwm = decision.pwm; phase = dose.settling() ? "settling" : "filling"; }
         }
       } else if (phase == "ready") {
-        allOff();
         if (!sensorReady()) failStation("Mesure de balance indisponible.");
         else if (grossMass < 5) { queue.pop_front(); served++; glass = false; phase = "waiting"; netMass = 0; stableSince = 0; }
       } else if (phase == "waiting" || phase == "stabilizing") {
-        allOff();
         if (!calibrating && calibrated() && sensorReady() && !queue.empty() && recipeAvailable(queue.front().recipe.as<JsonObjectConst>()) && !emergencyActive()) {
           if (grossMass >= 15 && grossMass <= 500) {
             phase = "stabilizing"; glass = true;
@@ -149,7 +138,9 @@ void controlTask(void*) {
             else if (millis() - stableSince >= 1000) { glassTare = rawToGrams(averageRaw()); netMass = 0; ingredientIndex = 0; beginIngredient(); }
           } else { glass = false; phase = "waiting"; stableSince = 0; }
         } else { glass = sensorReady() && calibrated() && grossMass >= 15; stableSince = 0; phase = "waiting"; }
-      } else allOff();
+      }
+      if (phase == "fault") allOff();
+      else applyPumpOutputs(forwardPump, forwardPwm);
     }
     vTaskDelay(pdMS_TO_TICKS(10));
   }
@@ -161,7 +152,15 @@ void appendOrder(JsonObject object, const Order& order) {
 }
 void appendState(JsonObject object) {
   object["phase"] = phase;
-  object["returnRemainingMs"] = phase == "returning" ? pumpReturn.remaining(millis()) : 0;
+  JsonArray returns = object["returns"].to<JsonArray>();
+  uint32_t remaining = 0;
+  for (int p = 1; p <= hw::PUMP_SLOTS; ++p) {
+    uint32_t ms = pumpReturn.remaining(p, millis());
+    if (!ms) continue;
+    JsonObject job = returns.add<JsonObject>(); job["pump"] = p; job["remainingMs"] = ms;
+    remaining = std::max(remaining, ms);
+  }
+  object["returnRemainingMs"] = remaining;
   object["priming"] = phase == "filling" && dose.priming();
   if (calibrated()) {
     object["mass"] = netMass; object["measuredMass"] = calibrating ? grossMass : netMass; object["grossMass"] = grossMass;
@@ -196,7 +195,7 @@ void configureApi() {
   server.on("/api/config", HTTP_PUT, [] {
     Guard guard; JsonDocument next; const char* reason = nullptr;
     if (!readBody(next, guard)) return;
-    if (glass || calibrating || phase != "waiting") { sendError(guard, 409, "Libérez le plateau avant d’enregistrer les réglages."); return; }
+    if (glass || calibrating || phase != "waiting" || pumpReturn.busy(millis())) { sendError(guard, 409, "Libérez le plateau et attendez la fin des retours avant d’enregistrer les réglages."); return; }
     if (!validateConfig(next, reason)) { sendError(guard, 400, reason); return; }
     if (next["revision"] != configuration["revision"]) { sendError(guard, 409, "Les réglages ont été modifiés. Rechargez-les avant d’enregistrer."); return; }
     if (!pendingIngredientsExist(next)) { sendError(guard, 409, "Un ingrédient est encore utilisé par une commande."); return; }
@@ -228,7 +227,7 @@ void configureApi() {
   });
   server.on("/api/calibration/start", HTTP_POST, [] {
     Guard guard; JsonDocument request; if (!readBody(request, guard)) return;
-    if (glass || calibrating || phase != "waiting" || emergencyActive() || !number(request["referenceGrams"], 10, 2000)) { sendError(guard, 409, "Libérez le plateau et choisissez une référence entre 10 et 2 000 g."); return; }
+    if (glass || calibrating || phase != "waiting" || pumpReturn.busy(millis()) || emergencyActive() || !number(request["referenceGrams"], 10, 2000)) { sendError(guard, 409, "Libérez le plateau et choisissez une référence entre 10 et 2 000 g."); return; }
     allOff(); calibrating = true; zeroCaptured = calibrationComplete = false; calibrationReference = request["referenceGrams"].as<double>(); phase = "calibrating"; sendState(guard);
   });
   server.on("/api/calibration/zero", HTTP_POST, [] {

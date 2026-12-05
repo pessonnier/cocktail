@@ -1,37 +1,47 @@
 #pragma once
-#include <cmath>
 #include <cstdint>
 #include "HardwarePins.hpp"
 
 namespace cocktail {
-struct ReturnDecision { bool reverse = false, done = false; const char* fault = nullptr; };
-/** Retour temporisé non bloquant. Le poids du verre continue d’être surveillé. */
+struct PumpDuty { uint8_t in1 = 0, in2 = 0; };
+/** Independent reverse jobs; a new dose preempts only its own pump. */
 class PumpReturnControl {
  public:
-  void begin(uint32_t now, float mass) { start_ = now; mass_ = mass; active_ = true; }
-  void cancel() { active_ = false; }
-  uint32_t remaining(uint32_t now) const {
-    if (!active_) return 0;
-    const uint32_t elapsed = now - start_;
-    const uint32_t running = elapsed > hw::DIRECTION_PAUSE_MS ? elapsed - hw::DIRECTION_PAUSE_MS : 0;
-    return running >= hw::PUMP_RETURN_MS ? 0 : hw::PUMP_RETURN_MS - running;
+  void begin(int pump, uint32_t now) {
+    if (!valid(pump)) return;
+    auto& job = jobs_[pump - 1]; job = {now, true, false};
   }
-  ReturnDecision update(float mass, uint32_t now, uint32_t sensorAge, bool glassPresent, bool emergency) {
-    if (!active_) return {};
-    const char* fault = emergency ? "Arrêt d’urgence" : sensorAge > 500 || !std::isfinite(mass) ? "Mesure de balance indisponible" : !glassPresent || mass < mass_ - 8 ? "Verre retiré ou poids en baisse pendant le retour. Videz-le avant de recommencer." : nullptr;
-    if (fault) { cancel(); return {false, false, fault}; }
-    if (now - start_ < hw::DIRECTION_PAUSE_MS) return {};
-    if (!remaining(now)) { cancel(); return {false, true, nullptr}; }
-    return {true, false, nullptr};
+  void prepareForward(int pump, uint32_t now) {
+    if (!valid(pump)) return;
+    auto& job = jobs_[pump - 1];
+    // Even an expired job may still have been driven until this control tick.
+    if (job.active) job = {now, false, true};
+  }
+  bool forwardReady(int pump, uint32_t now) const {
+    return valid(pump) && !jobs_[pump - 1].active && (!jobs_[pump - 1].pause || now - jobs_[pump - 1].start >= hw::DIRECTION_PAUSE_MS);
+  }
+  void cancel() { for (auto& job : jobs_) job = {}; }
+  uint32_t remaining(int pump, uint32_t now) const {
+    if (!valid(pump) || !jobs_[pump - 1].active) return 0;
+    const uint32_t elapsed = now - jobs_[pump - 1].start;
+    return elapsed >= hw::PUMP_RETURN_MS + hw::DIRECTION_PAUSE_MS ? 0 :
+      hw::PUMP_RETURN_MS - (elapsed > hw::DIRECTION_PAUSE_MS ? elapsed - hw::DIRECTION_PAUSE_MS : 0);
+  }
+  bool busy(uint32_t now) const {
+    for (int p = 1; p <= hw::PUMP_SLOTS; ++p) if (remaining(p, now)) return true;
+    return false;
+  }
+  PumpDuty output(int pump, uint32_t now, uint8_t reversePwm, int forwardPump, uint8_t forwardPwm, bool glassSafe) {
+    if (!valid(pump)) return {};
+    auto& job = jobs_[pump - 1];
+    if (job.active && !remaining(pump, now)) job = {now, false, true};
+    if (job.pause && now - job.start >= hw::DIRECTION_PAUSE_MS) job.pause = false;
+    if (pump == forwardPump) return {static_cast<uint8_t>(glassSafe && forwardReady(pump, now) ? forwardPwm : 0), 0};
+    return {0, static_cast<uint8_t>(job.active && now - job.start >= hw::DIRECTION_PAUSE_MS ? reversePwm : 0)};
   }
  private:
-  uint32_t start_ = 0;
-  float mass_ = 0;
-  bool active_ = false;
+  struct Job { uint32_t start = 0; bool active = false, pause = false; };
+  Job jobs_[hw::PUMP_SLOTS] = {};
+  static bool valid(int pump) { return pump >= 1 && pump <= hw::PUMP_SLOTS; }
 };
-struct PumpDuty { uint8_t in1 = 0, in2 = 0; };
-inline PumpDuty pumpDuty(int slot, int selected, uint8_t pwm, bool reverse) {
-  if (slot != selected) return {};
-  return reverse ? PumpDuty{0, pwm} : PumpDuty{pwm, 0};
-}
 }

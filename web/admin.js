@@ -8,7 +8,7 @@ export function setupAdmin({ machine, configuration, saveConfiguration, reloadCo
   let pendingDelete, recipeDoses = [], saving = false;
   function feedback(selector, message, error = false) { $(selector).textContent = message; $(selector).classList.toggle("error", error); }
   function ensureIdle() {
-    if (machine.glass || machine.calibrating) throw new Error("Libérez le plateau et terminez l’étalonnage avant de modifier les réglages.");
+    if (machine.glass || machine.calibrating || machine.returns?.length) throw new Error("Libérez le plateau, terminez l’étalonnage et attendez la fin des retours avant de modifier les réglages.");
   }
   async function commit(change, selector, message) {
     if (saving) throw new Error("Un enregistrement est déjà en cours.");
@@ -60,9 +60,9 @@ export function setupAdmin({ machine, configuration, saveConfiguration, reloadCo
     const active = machine.calibrating;
     const reference = active ? machine.calibrationReference || machine.calibrationSession?.referenceGrams || 200 : Number($("#calibration-reference").value);
     $("#admin-mass").textContent = `${formatMass(machine.measuredMass)} g`;
-    $("#admin-busy").hidden = !machine.glass && !active;
+    $("#admin-busy").hidden = !machine.glass && !active && !machine.returns?.length;
     $("#start-calibration").hidden = active;
-    $("#start-calibration").disabled = machine.glass || (machine.remote && !machine.connected);
+    $("#start-calibration").disabled = machine.glass || Boolean(machine.returns?.length) || (machine.remote && !machine.connected);
     $("#calibration-reference").disabled = active;
     $("#reference-label").textContent = reference;
     $("#cancel-calibration").hidden = !active;

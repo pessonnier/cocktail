@@ -104,9 +104,10 @@ function renderStation() {
   $("#progress-track").setAttribute("aria-valuemax", target || 500);
   $("#progress-track").setAttribute("aria-valuenow", Math.min(target || 500, Math.max(0, Math.round(machine.mass))));
   const ingredient = recipe?.ingredients[machine.ingredientIndex];
-  $("#pump-status").textContent = machine.calibrating ? "Service suspendu · étalonnage" : phase === "returning" && ingredient ? `Pompe ${configuration.liquids[ingredient.liquid]?.pump} · retour bouteille · ${returnSeconds} s` : phase === "filling" && ingredient ? `Pompe ${configuration.liquids[ingredient.liquid]?.pump} · ${machine.priming ? "amorçage du tuyau" : configuration.liquids[ingredient.liquid]?.name}` : phase === "ready" ? "Pompes arrêtées · boisson prête" : phase === "fault" ? "Toutes les pompes sont arrêtées" : recipe && configuration.unavailable(recipe).length ? "Vérifiez les affectations des ingrédients" : "Pompes arrêtées";
+  $("#pump-status").textContent = machine.calibrating ? "Service suspendu · étalonnage" : phase === "returning" && ingredient ? `Pompe ${configuration.liquids[ingredient.liquid]?.pump} · retour bouteille · ${returnSeconds} s` : phase === "filling" && ingredient ? `Pompe ${configuration.liquids[ingredient.liquid]?.pump} · ${machine.priming ? "amorçage du tuyau" : configuration.liquids[ingredient.liquid]?.name}` : phase === "ready" ? "Boisson prête · vous pouvez retirer le verre" : phase === "fault" ? "Toutes les pompes sont arrêtées" : recipe && configuration.unavailable(recipe).length ? "Vérifiez les affectations des ingrédients" : machine.returns?.length ? "Aucun versement en cours" : "Pompes arrêtées";
   $("#place-glass").disabled = machine.glass || !machine.current || machine.calibrating || Boolean(recipe && configuration.unavailable(recipe).length);
   $("#remove-glass").disabled = !machine.glass;
+  if (machine.returns?.length && phase !== "fault") $("#pump-status").textContent += " · Retours bouteille : " + machine.returns.map(job => `P${job.pump} (${Math.ceil(job.remainingMs / 1000)} s)`).join(", ");
   $("#remove-glass").textContent = ["filling", "settling", "returning", "stabilizing"].includes(phase) ? "Retirer / interrompre" : "Retirer le verre";
   $("#reset-demo").disabled = machine.calibrating;
   $("#reset-fault").hidden = phase !== "fault";
@@ -165,7 +166,7 @@ setInterval(async () => {
       if (machine.configRevision !== configuration.revision && $("#admin-main").hidden) { await reloadConfiguration(); page = 0; renderRecipes(); }
     } catch { /* Le dernier poids reste affiché avec l’état de déconnexion. */ }
     finally { polling = false; render(); }
-  } else if (["filling", "returning"].includes(machine.phase)) { machine.tick(); render(); }
+  } else { machine.tick(); render(); }
 }, machine.remote ? 250 : 100);
 renderRecipes();
 if (!machine.remote) seedDemo(); else render();

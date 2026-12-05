@@ -80,17 +80,22 @@ L’ESP32 crée son réseau local ; il ne fournit pas de connexion Internet.
 ## Pilotage et stockage
 
 La tâche `dosage`, prioritaire et indépendante du serveur web, lit le HX711,
-contrôle la présence du verre et actionne une seule pompe PWM. Elle coupe les
+contrôle la présence du verre et autorise un seul versement PWM en parallèle des retours indépendants. Elle coupe les
 sorties sur perte de mesure >500 ms, baisse de poids >8 g, masse excessive,
 absence de progression >5 s, durée maximale ou arrêt d’urgence. La mise au point
 mécanique doit confirmer les seuils et le ralentissement final.
 
 Une pompe peut activer `returnToBottle`. Après la dose et sa stabilisation,
 `PumpReturnControl` coupe les sorties 50 ms puis autorise le sens inverse pendant
-10 s au PWM configuré. Cette phase `returning` n’attend aucun gain de poids.
-La balance reste surveillée : perte de mesure, baisse de poids supérieure à 8 g,
-retrait du verre et arrêt d’urgence interrompent le retour et verrouillent la
-station. L’ingrédient suivant et l’annonce de boisson prête attendent sa fin.
+10 s au PWM configuré, en arrière-plan, sans phase `returning`.
+La balance reste surveillée : perte de mesure et
+arrêt d’urgence interrompent tous les retours et verrouillent la station.
+Le retrait pendant un versement fait de même. Le retrait d’une boisson prête
+valide la commande et laisse les retours se terminer. La dose suivante démarre
+sans attendre un autre retour ; si sa pompe est concernée, elle interrompt ce
+retour avec 50 ms de pause avant inversion. Les retours seuls n’exigent pas de
+verre, mais tout nouveau versement exige la présence d’un verre stable après
+retrait du précédent. Configuration et étalonnage attendent la fin des retours.
 Un redémarrage ne reprend jamais un retour interrompu. La configuration NVS
 existante est complétée avec l’option désactivée sans modifier les doses ni la
 calibration. Les conditions mécaniques sont décrites dans la notice de montage.

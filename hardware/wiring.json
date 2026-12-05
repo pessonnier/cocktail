@@ -1,5 +1,5 @@
 {
-  "revision": 4,
+  "revision": 5,
   "board": "ESP32-DevKitC V4 / ESP32-WROOM-32, flash 4 Mo",
   "wifiSsid": "Code-Cocktails",
   "pwmHz": 20000,
@@ -9,6 +9,9 @@
     "reversePwmInput": "IN2",
     "inactiveInputLevel": 0,
     "returnDurationMs": 10000,
+    "parallelReturns": true,
+    "maxForwardPumps": 1,
+    "preemptReturnForDose": true,
     "directionPauseMs": 50
   },
   "pumps": [

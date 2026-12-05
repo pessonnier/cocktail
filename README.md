@@ -59,8 +59,11 @@ téléphone, avec des cibles tactiles de 48 px au minimum.
   documentées dans le schéma révision 4 ; P6 utilise GPIO16/17 sur WROOM-32.
 - **Retour bouteille** : option par pompe, désactivée par défaut et sauvegardée
   avec ses réglages. Après la vérification d’une dose, le moteur s’arrête 50 ms
-  puis tourne en sens inverse pendant 10 s avant l’ingrédient suivant ou l’état
-  « Boisson prête ». Le live affiche le décompte et la masse mesurée. Pompe
+  puis tourne en sens inverse pendant 10 s en arrière-plan. L’ingrédient suivant
+  démarre sans attendre ; la dernière dose vérifiée rend la boisson prête à retirer.
+  La boisson suivante peut commencer pendant les retours, après changement de verre.
+  Réutiliser une pompe interrompt son retour avec 50 ms de pause entre les sens.
+  Le live affiche les retours par pompe et la masse mesurée. Pompe
   réversible requise ; garder la sortie hors du liquide dans le verre.
 - **Recettes** : choisir les ingrédients dans la liste, ajouter des lignes et
   définir les masses. Les ingrédients absents du référentiel peuvent être créés

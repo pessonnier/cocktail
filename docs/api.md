@@ -29,8 +29,8 @@ au badge « Vous », pas à un contrôle de droits.
 L’état comporte notamment `phase`, `mass`, `measuredMass`, `grossMass`, `glass`,
 `queue`, `ingredientIndex`, `served`, `sensorReady`, `calibrationRequired`,
 `calibrating`, `zeroCaptured`, `calibrationComplete`, `calibrationReference`,
-`fault`, `priming`, `returnRemainingMs` et `configRevision`. Chaque commande inclut sa copie `recipe`.
-Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `returning`, `ready`,
+`fault`, `priming`, `returnRemainingMs`, `returns` et `configRevision`. Chaque commande inclut sa copie `recipe`.
+Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
 `calibrating` et `fault`. L’interface ne déduit pas la masse du temps écoulé.
 
 ## Nouveaux champs v3
@@ -43,9 +43,15 @@ Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `returning`, `r
 - Chaque pompe peut aussi contenir `returnToBottle: true|false`. Une valeur
   absente dans les réglages existants est migrée vers `false`. L’option est
   sauvegardée en NVS et concerne toutes les doses utilisant cette pompe.
-  Quand elle est activée, la phase `returning` suit la stabilisation de chaque
-  dose. `returnRemainingMs` indique le temps de rotation inverse restant,
-  initialement 10 000 ms et nul hors de cette phase. Le verre reste sur le plateau.
+  Chaque dose terminée lance un retour indépendant en arrière-plan, sans phase
+  `returning`. `returns` contient `{pump, remainingMs}` pour chaque retour actif ;
+  `returnRemainingMs` est leur maximum, ou zéro. Les 10 000 ms de rotation
+  commencent après une pause de 50 ms. Le service passe immédiatement à la dose
+  suivante ou à `ready`. Le retrait est alors normal et les retours continuent.
+  Une nouvelle dose peut interrompre le retour de sa pompe ; une pause de 50 ms
+  sépare les sens. Les autres retours continuent. L’étalonnage et l’écriture de
+  configuration sont refusés tant qu’un retour est actif. Un arrêt/défaut annule
+  tous les retours, sans reprise automatique.
   `priming: true` signale le remplissage initial du tuyau au dosage suivant ;
   l’amorçage dispose de 15 s avant l’arrivée du liquide.
 - Une recette contient `illustration`, choisi parmi les 28 identifiants de
