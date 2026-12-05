@@ -50,7 +50,7 @@ function onMachineEvent(type, order) {
 }
 const machine = api ? new RemoteDispenser(api, configuration, clientId, onMachineEvent) : new Dispenser(onMachineEvent, configuration);
 if (api) await machine.refresh();
-const admin = setupAdmin({ machine, configuration, saveConfiguration, reloadConfiguration, onChange: () => { renderRecipes(); render(); }, escapeHtml, showToast, formatMass });
+const admin = setupAdmin({ machine, configuration, saveConfiguration, reloadConfiguration, onChange: () => { page = 0; renderRecipes(); render(); }, escapeHtml, showToast, formatMass });
 $(".demo-badge").textContent = api ? "ESP32 connecté" : "Démo";
 $("#simulation-controls").hidden = Boolean(api); $("#demo-note").hidden = Boolean(api);
 $("#reset-demo").hidden = Boolean(api); $("#hardware-controls").hidden = !api;
@@ -60,7 +60,8 @@ function renderRecipes() {
   $("#catalog-category").innerHTML = '<option value="all">Toutes les catégories</option>' + configuration.categories.map((item) => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join("");
   $("#catalog-category").value = configuration.categories.some((item) => item.id === filter) ? filter : "all";
   const query = $("#catalog-search").value.trim().toLocaleLowerCase("fr");
-  const list = configuration.recipes.filter((recipe) => ($("#catalog-category").value === "all" || recipe.family === $("#catalog-category").value) && recipe.name.toLocaleLowerCase("fr").includes(query));
+  const list = configuration.recipes.filter((recipe) => ($("#catalog-category").value === "all" || recipe.family === $("#catalog-category").value) && recipe.name.toLocaleLowerCase("fr").includes(query))
+    .sort((a, b) => Number(configuration.unavailable(a).length > 0) - Number(configuration.unavailable(b).length > 0));
   const pages = Math.max(1, Math.ceil(list.length / 6)); page = Math.min(page, pages - 1);
   $("#recipe-count").textContent = `${list.length} recettes`;
   $("#recipe-grid").innerHTML = list.slice(page * 6, page * 6 + 6).map((recipe) => {
@@ -161,7 +162,7 @@ setInterval(async () => {
     if (polling) return; polling = true;
     try {
       await machine.refresh();
-      if (machine.configRevision !== configuration.revision && $("#admin-main").hidden) { await reloadConfiguration(); renderRecipes(); }
+      if (machine.configRevision !== configuration.revision && $("#admin-main").hidden) { await reloadConfiguration(); page = 0; renderRecipes(); }
     } catch { /* Le dernier poids reste affiché avec l’état de déconnexion. */ }
     finally { polling = false; render(); }
   } else if (["filling", "returning"].includes(machine.phase)) { machine.tick(); render(); }

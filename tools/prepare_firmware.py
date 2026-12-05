@@ -9,6 +9,32 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 CHECK = "--check" in sys.argv
 wiring = json.loads((ROOT / "hardware/wiring.json").read_text())
+power = wiring["power"]
+if power["connectorView24"] != "mating-face-latch-up" or power["switchType"] != "maintained-SPST":
+    raise SystemExit("Vue du connecteur ou type d’interrupteur non pris en charge.")
+rows24 = power["connectorRows24"]
+if len(rows24) != 2 or any(len(row) != 12 for row in rows24) or sorted(pin for row in rows24 for pin in row) != list(range(1, 25)):
+    raise SystemExit("Repérage ATX 24 broches invalide.")
+
+def atx_connector(x, y, pitch, cell, font, roles=False):
+    """Vue de face des alvéoles, rangée près du clip en premier."""
+    parts, positions = [], {}
+    width = 11 * pitch + cell
+    parts.append(f'<rect x="{x-10}" y="{y-12}" width="{width+20}" height="{pitch+cell+24}" rx="12" fill="#eef2f5" stroke="#718b9b" stroke-width="2"/>')
+    parts.append(f'<rect x="{x+width/2-36}" y="{y-30}" width="72" height="18" rx="4" fill="#d5dfe6" stroke="#718b9b" stroke-width="2"/>')
+    for row_index, row in enumerate(rows24):
+        for column, pin in enumerate(row):
+            cx, cy = x + column * pitch, y + row_index * pitch
+            signal = "PS_ON#" if pin == power["psOnPin24"] else "COM" if pin == power["comPin24"] else "other"
+            fill = "#bfe4c8" if signal == "PS_ON#" else "#d2d7dd" if signal == "COM" else "#fff"
+            stroke = "#286d3d" if signal == "PS_ON#" else "#354454" if signal == "COM" else "#b5c3cb"
+            parts.append(f'<rect data-atx-pin="{pin}" data-signal="{signal}" x="{cx}" y="{cy}" width="{cell}" height="{cell}" rx="4" fill="{fill}" stroke="{stroke}" stroke-width="{3 if signal != "other" else 1.3}"/>')
+            number_y = cy + (cell * .43 if roles and signal != "other" else cell / 2 + font * .34)
+            parts.append(f'<text x="{cx+cell/2}" y="{number_y}" text-anchor="middle" style="font-size:{font}px;font-weight:{700 if signal != "other" else 400}">{pin}</text>')
+            if roles and signal != "other":
+                parts.append(f'<text x="{cx+cell/2}" y="{cy+cell*.8}" text-anchor="middle" style="font-size:{font*.53}px">{signal}</text>')
+            positions[pin] = (cx + cell / 2, cy)
+    return parts, positions
 
 def output(path, content):
     path = ROOT / path
@@ -55,7 +81,7 @@ def wire(points, color="#2478aa"):
 text(42, 48, f'Code & Cocktails — branchements, révision {wiring["revision"]}', "title")
 text(42, 78, "ATX 12 V / 5 V · ESP32-DevKitC V4 · 4 à 6 × DRV8871 (emplacements 5 et 6 optionnels) · HX711 + cellule de charge")
 box(40, 120, 350, 330, "Alimentation PC / ATX")
-for y, value in [(185, "+12 V — jaune → fusibles moteurs"), (225, "+5 V — rouge → F-ESP (1 A)"), (265, "COM — noir → masse commune"), (305, "PS_ON — vert, broche 16 / 24"), (410, "S1 fermé : alimentation allumée")]: text(60, y, value)
+for y, value in [(185, "+12 V — jaune → fusibles moteurs"), (225, "+5 V — rouge → F-ESP (1 A)"), (265, "COM — noir → masse commune"), (305, f'PS_ON — vert, broche {power["psOnPin24"]} / 24'), (410, "S1 fermé : rails principaux actifs")]: text(60, y, value)
 wire("390,300 455,300 455,350 390,350", "#427b4c")
 svg.append('<circle cx="390" cy="350" r="5" fill="white" stroke="#427b4c" stroke-width="2"/><circle cx="390" cy="380" r="5" fill="white" stroke="#427b4c" stroke-width="2"/>')
 wire("390,380 455,380 455,420 420,420 420,265 390,265", "#384853")
@@ -90,6 +116,13 @@ text(60, 585, "+5 V → fusible F-ESP 1 A → broche 5V ESP32")
 text(60, 621, "COM → tous les GND, en étoile côté ATX")
 text(60, 657, "F1…F6 : selon le courant de chaque pompe")
 text(60, 698, "Ne jamais relier 12 V à l’ESP32 ou au HX711.", "small")
+box(40, 755, 470, 260, "S1 · prise ATX 24 broches")
+text(60, 811, "Face des alvéoles, côté carte mère · clip en haut", "small")
+connector, _ = atx_connector(62, 854, 35, 29, 14)
+svg.extend(connector)
+text(60, 953, f'{power["psOnPin24"]} = PS_ON# (vert) · {power["comPin24"]} = COM (noir)', "small")
+text(60, 979, "S1 maintenu entre ces deux alvéoles · ON/OFF", "small")
+text(60, 1003, "Vue agrandie : interrupteur-atx.svg", "small")
 box(40, 1050, 470, 250, "Arrêt pompes / contact auxiliaire NC")
 text(60, 1108, "3V3 → 10 kΩ → GPIO34 → contact NC → GND")
 text(60, 1149, "Fermé : 0 V, fonctionnement autorisé")
@@ -129,8 +162,41 @@ Supprimer une pompe dans l’interface ne renumérote aucune autre sortie.
 - PWM : {wiring["pwmHz"]} Hz, 8 bits, deux canaux par pompe, une seule pompe active.
 - Retour bouteille optionnel : {wiring["driverControl"]["returnDurationMs"] // 1000} s après chaque dose ; pause de {wiring["driverControl"]["directionPauseMs"]} ms avant inversion.
 - ATX : +12 V moteurs, +5 V vers 5V ESP32 ; masse COM commune.
-- S1 : PS_ON (vert, broche 16 du connecteur ATX 24 broches) vers COM (noir).
+- S1 maintenu : PS_ON (broche {power["psOnPin24"]}, vert habituel) vers COM (broche {power["comPin24"]}, noir habituel).
+- ATX : vue des alvéoles côté carte mère, clip en haut ; 4e et 5e positions de la rangée supérieure. Voir [le détail S1](interrupteur-atx.svg).
 ''')
+
+detail = ['<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="850" viewBox="0 0 1100 850"><rect width="1100" height="850" fill="#f7fafb"/><style>text{font-family:Arial,sans-serif;fill:#203442;font-size:18px}.title{font-size:30px;font-weight:bold}.small{font-size:15px}</style>']
+def note(x, y, value, cls=""):
+    detail.append(f'<text x="{x}" y="{y}" class="{cls}">{html.escape(value)}</text>')
+note(40, 52, "S1 — interrupteur sur prise ATX 24 broches", "title")
+note(40, 91, "Extrémité du faisceau côté carte mère · vue des alvéoles · fils derrière")
+note(40, 127, "Sur un connecteur 20+4, réunir les 4 broches détachables avant le repérage.", "small")
+note(40, 169, "Câbler alimentation coupée et débranchée du secteur.")
+connector, positions = atx_connector(95, 330, 76, 62, 24, roles=True)
+detail.extend(connector)
+ps_x, ps_y = positions[power["psOnPin24"]]
+com_x, com_y = positions[power["comPin24"]]
+detail.append(f'<path d="M{ps_x} {ps_y}V220" fill="none" stroke="#286d3d" stroke-width="4"/>')
+detail.append(f'<path d="M{com_x} {com_y}V220" fill="none" stroke="#354454" stroke-width="4"/>')
+for x in [ps_x, com_x]: detail.append(f'<circle cx="{x}" cy="220" r="6" fill="white" stroke="#354454" stroke-width="2"/>')
+detail.append(f'<path d="M{ps_x} 220L{com_x-15} 193" fill="none" stroke="#354454" stroke-width="4" stroke-linecap="round"/>')
+note(477, 209, "S1 : interrupteur maintenu à 2 bornes")
+note(477, 238, "Contact fermé = ON · contact ouvert = OFF", "small")
+note(652, 281, "Clip de verrouillage")
+detail.append('<path d="M640 285L589 308" fill="none" stroke="#718b9b" stroke-width="2"/>')
+note(40, 528, "Rangée côté clip : 4e alvéole = 16 (PS_ON#), 5e alvéole = 17 (COM).")
+note(40, 582, "PS_ON# : vert habituel · COM : noir habituel. Compter les positions, même si tous les fils sont noirs.")
+note(40, 632, "ON fermé : S1 relie PS_ON# à COM ; les rails +12 V et +5 V principaux sont activés.")
+note(40, 666, "OFF ouvert : rails principaux coupés ; le +5VSB reste présent tant que le secteur est branché.")
+note(40, 716, "Montage durable : rallonge/adaptateur ATX avec raccordements isolés. Le courant moteur ne traverse pas S1.", "small")
+note(40, 750, "Ce repérage ne s’applique pas aux prises modulaires côté bloc, dont le brochage dépend du fabricant.", "small")
+detail.append('<a href="https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/how-to-test-a-psu-power-supply-unit/">')
+note(40, 808, "Repérage officiel : Corsair", "small")
+detail.append('</a>')
+note(400, 808, f'Généré depuis hardware/wiring.json · révision {wiring["revision"]}', "small")
+detail.append('</svg>')
+output("hardware/interrupteur-atx.svg", "\n".join(detail)+"\n")
 subprocess.run(["node", str(ROOT / "tools/export_illustrations.mjs"), *(["--check"] if CHECK else [])], cwd=ROOT, check=True)
 if not CHECK:
     data = ROOT / "firmware/data"

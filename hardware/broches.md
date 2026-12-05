@@ -1,5 +1,5 @@
 <!-- Généré depuis wiring.json ; ne pas modifier à la main. -->
-# Affectation des broches — révision 3
+# Affectation des broches — révision 4
 
 | Driver | IN1 (PWM dosage, bas au retour) | IN2 (bas au dosage, PWM retour) |
 | --- | --- | --- |
@@ -20,4 +20,5 @@ Supprimer une pompe dans l’interface ne renumérote aucune autre sortie.
 - PWM : 20000 Hz, 8 bits, deux canaux par pompe, une seule pompe active.
 - Retour bouteille optionnel : 10 s après chaque dose ; pause de 50 ms avant inversion.
 - ATX : +12 V moteurs, +5 V vers 5V ESP32 ; masse COM commune.
-- S1 : PS_ON (vert, broche 16 du connecteur ATX 24 broches) vers COM (noir).
+- S1 maintenu : PS_ON (broche 16, vert habituel) vers COM (broche 17, noir habituel).
+- ATX : vue des alvéoles côté carte mère, clip en haut ; 4e et 5e positions de la rangée supérieure. Voir [le détail S1](interrupteur-atx.svg).

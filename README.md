@@ -38,7 +38,9 @@ téléphone, avec des cibles tactiles de 48 px au minimum.
   également visible. Sur téléphone portrait : carte, file, puis live.
 - **Catalogue** : quatre recettes originales, **Python Colada** dans
   **Pétillantes** et **32 classiques dans « BdD »**,
-  avec recherche, catégories et pagination de six recettes. Les fiches indiquent
+  avec recherche, catégories et pagination de six recettes. Les boissons dont
+  tous les ingrédients sont raccordés à une pompe passent en premier, avant
+  pagination, y compris dans les catégories et la recherche. Les fiches indiquent
   les gestes manuels utiles (glace, shaker, mélange). Les masses sont des bases
   modifiables, pas des conversions certifiées de recettes IBA. Toucher l’image
   d’une recette disponible l’ajoute directement à la file avec le prénom saisi.
@@ -54,7 +56,7 @@ téléphone, avec des cibles tactiles de 48 px au minimum.
   au départ. Le numéro identifie une sortie physique : supprimer P2 ne change
   ni P3, ni P4. Les ingrédients de la pompe supprimée deviennent sans pompe,
   et leur disponibilité dans le placard est conservée. Les sorties P5/P6 sont
-  documentées dans le schéma révision 3 ; P6 utilise GPIO16/17 sur WROOM-32.
+  documentées dans le schéma révision 4 ; P6 utilise GPIO16/17 sur WROOM-32.
 - **Retour bouteille** : option par pompe, désactivée par défaut et sauvegardée
   avec ses réglages. Après la vérification d’une dose, le moteur s’arrête 50 ms
   puis tourne en sens inverse pendant 10 s avant l’ingrédient suivant ou l’état

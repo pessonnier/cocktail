@@ -3,6 +3,7 @@
 ![Schéma des branchements](branchements.svg)
 
 Le [schéma SVG](branchements.svg) est zoomable. [Broches détaillées](broches.md).
+Le [détail de l’interrupteur ATX](interrupteur-atx.svg) montre la prise et ses alvéoles.
 Le montage retenu est un ESP32-DevKitC V4 avec module ESP32-WROOM-32 et flash 4 Mo.
 Les GPIO choisis évitent la flash et les broches de démarrage. Quatre pompes
 sont configurées au départ, avec deux emplacements supplémentaires : P5 sur
@@ -11,7 +12,7 @@ sont utilisés par la PSRAM de certains WROVER. Vérifier le marquage de la cart
 L’ajout/suppression dans l’administration active ou retire une pompe sans
 changer le numéro ni le câblage des autres sorties.
 
-## Alimentation ATX et interrupteur général
+## Alimentation ATX et interrupteur S1
 
 Utiliser les sorties basse tension du faisceau ATX, sans ouvrir l’alimentation.
 
@@ -31,7 +32,35 @@ Utiliser les sorties basse tension du faisceau ATX, sans ouvrir l’alimentation
    la carte ESP32 ou le câble de la cellule de charge.
 
 S1 commute un signal logique de l’ATX ; le courant des moteurs ne passe pas par
-ce petit interrupteur. Le débit de 200 ml/min ne permet pas de déduire le courant.
+ce petit interrupteur. L’interrupteur arrière du bloc doit être sur **I** pour
+que S1 puisse commander les rails principaux. Quand S1 est ouvert, le +5VSB
+violet reste présent tant que le secteur est branché ; S1 ne coupe pas le secteur.
+Voir le [guide Intel, signal PS_ON#](https://www.intel.com/content/dam/www/public/us/en/documents/design-guides/resellers-power-supply-design-guide-changes.pdf).
+
+### Repérage sur la prise côté carte mère
+
+![Branchement de S1 sur la prise ATX 24 broches](interrupteur-atx.svg)
+
+Alimentation débranchée du secteur, prendre le gros connecteur **24 broches**
+du faisceau, ou le **20+4 assemblé**. Regarder la **face des alvéoles**, avec
+le **clip de verrouillage en haut** ; les fils partent derrière le connecteur.
+Sur la rangée supérieure, du côté du clip, compter depuis la gauche :
+
+| Position dans cette vue | Broche ATX | Signal | Raccordement |
+| --- | --- | --- | --- |
+| 4e alvéole | 16 | PS_ON#, vert habituel | Une borne de S1 |
+| 5e alvéole | 17 | COM, noir habituel | L’autre borne de S1 |
+
+Employer un interrupteur simple à **deux bornes et deux positions stables ON/OFF**.
+L’ordre des deux bornes de ce contact n’a pas d’importance. Pour un montage durable,
+utiliser une rallonge ou un adaptateur ATX avec raccordements isolés. Le repérage
+reste basé sur les numéros même si tous les fils sont noirs.
+Ce dessin concerne le connecteur côté carte mère ; les prises modulaires côté
+bloc d’alimentation dépendent du fabricant.
+Repère confirmé par [Corsair](https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/how-to-test-a-psu-power-supply-unit/)
+et [NZXT](https://nzxt.com/en-intl/blogs/news/psu-paperclip-test).
+
+Le débit de 200 ml/min ne permet pas de déduire le courant.
 Les fusibles F1…F6, la section des fils, le contact d’arrêt 12 V et le réglage de
 courant des drivers restent à dimensionner selon le courant nominal/de blocage
 réel de chaque pompe. Une ATX peut fournir un courant de court-circuit élevé.
