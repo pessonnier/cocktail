@@ -15,12 +15,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - run: npm test && npm run test:ui
       - run: npm run prepare:firmware && python3 tools/prepare_firmware.py --check
-      - run: python3 -m unittest discover -s tests -p '*_test.py'
-      - run: pip install -r tools/requirements-firmware.txt
+      - run: pip install -r tools/requirements-firmware.txt -r tools/requirements-quality.txt
       - run: pio pkg install --project-dir firmware --environment esp32dev --environment esp32s3
-      - run: npm run test:firmware
+      - run: npm run check
       - run: pio run --project-dir firmware --environment esp32dev
       - run: pio run --project-dir firmware --environment esp32dev --target buildfs
       - run: pio run --project-dir firmware --environment esp32s3

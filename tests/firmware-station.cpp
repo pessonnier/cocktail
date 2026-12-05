@@ -1,0 +1,330 @@
+#include <cassert>
+#include <deque>
+#include <iostream>
+
+#include "StationControl.hpp"
+
+using namespace cocktail;
+
+namespace {
+RecipePlan recipe(std::initializer_list<int> pumps, bool returnToBottle = true) {
+  RecipePlan plan;
+  for (int pump : pumps) {
+    plan.ingredients[plan.count++] = {pump, 2, 255, 200, returnToBottle};
+  }
+  return plan;
+}
+void stopped(const PumpOutputs& outputs) {
+  for (const auto& out : outputs) {
+    assert(!out.in1 && !out.in2);
+  }
+}
+void noPour(const PumpOutputs& outputs) {
+  for (const auto& out : outputs) {
+    assert(!out.in1);
+  }
+}
+
+// Ce banc fournit les observations et la file, comme l'adaptateur ESP32.
+// Il ne reproduit aucune transition interne du contrôleur.
+struct Bench {
+  StationControl station;
+  ScaleObservation scale{0, 0, 0, 0, true, true, true, false};
+  std::deque<RecipePlan> orders;
+  StationControl::TickResult result;
+
+  const PumpOutputs& tick(uint32_t elapsed = 10) {
+    scale.now += elapsed;
+    scale.stableMass = scale.grossMass;
+    result = station.update(scale, orders.empty() ? nullptr : &orders.front());
+    if (result.collected) {
+      orders.pop_front();
+    }
+    return result.outputs;
+  }
+  void place() {
+    scale.grossMass = 60;
+    tick();
+    assert(station.phase() == ServicePhase::Stabilizing);
+    noPour(tick(limits::GLASS_STABLE_MS));
+    assert(station.phase() == ServicePhase::Filling);
+  }
+  void completeDose() {
+    scale.grossMass += 2;
+    noPour(tick());
+    assert(station.phase() == ServicePhase::Settling);
+    noPour(tick(limits::DOSE_SETTLE_MS - 1));
+    noPour(tick(1));
+  }
+};
+
+void testGlassAndQueueLifecycle() {
+  Bench bench;
+  bench.orders = {recipe({1, 2}), recipe({3})};
+  for (int i = 0; i < 100; ++i) {
+    stopped(bench.tick());
+  }
+  bench.scale.calibrated = false;
+  bench.scale.grossMass = 60;
+  stopped(bench.tick(2000));
+  assert(bench.station.phase() == ServicePhase::Waiting);
+  bench.scale.calibrated = true;
+  bench.scale.stable = false;
+  stopped(bench.tick(2000));
+  assert(bench.station.phase() == ServicePhase::Stabilizing);
+  bench.scale.stable = true;
+  bench.place();
+  assert(bench.tick()[0].in1);
+  bench.completeDose();
+  assert(bench.station.ingredientIndex() == 1);
+  assert(bench.station.returnRemaining(1, bench.scale.now) == 10000);
+  assert(bench.tick()[1].in1);  // Pas d'attente de retour pour une autre pompe.
+  const auto& overlap = bench.tick(40);
+  assert(overlap[0].in2 && overlap[1].in1);
+  bench.completeDose();
+  assert(bench.station.phase() == ServicePhase::Ready);
+  assert(bench.station.returnRemaining(2, bench.scale.now) == 10000);
+
+  // Le verre servi reste sur place : aucun second service ne doit commencer.
+  noPour(bench.tick(3000));
+  assert(bench.station.served() == 0 && bench.orders.size() == 2);
+  bench.scale.grossMass = 0;
+  noPour(bench.tick());
+  assert(bench.result.collected && bench.station.served() == 1 && bench.orders.size() == 1);
+  assert(!bench.station.canConfigure());
+  assert(!bench.station.startCalibration(bench.scale));
+  bench.place();
+  const auto& next = bench.tick();
+  assert(next[2].in1 && next[1].in2);  // Nouvelle boisson pendant le retour précédent.
+}
+
+void testEveryPumpPair() {
+  for (int first = 1; first <= hw::PUMP_SLOTS; ++first) {
+    for (int next = 1; next <= hw::PUMP_SLOTS; ++next) {
+      Bench bench;
+      bench.orders = {recipe({first}), recipe({next})};
+      bench.place();
+      bench.completeDose();
+      bench.scale.grossMass = 0;
+      noPour(bench.tick());
+      bench.place();
+      if (first == next) {
+        noPour(bench.tick(hw::DIRECTION_PAUSE_MS - 1));
+        assert(bench.tick(1)[next - 1].in1);
+        assert(!bench.result.outputs[next - 1].in2);
+      } else {
+        const auto& outputs = bench.tick();
+        assert(outputs[first - 1].in2 && outputs[next - 1].in1);
+      }
+    }
+  }
+}
+
+void testSixParallelReturns() {
+  Bench bench;
+  bench.orders = {recipe({1, 2, 3, 4, 5, 6}), recipe({1})};
+  bench.place();
+  for (int pump = 1; pump <= hw::PUMP_SLOTS; ++pump) {
+    assert(bench.tick()[pump - 1].in1);
+    bench.completeDose();
+  }
+  assert(bench.station.phase() == ServicePhase::Ready);
+  bench.scale.grossMass = 0;
+  noPour(bench.tick(50));
+  assert(bench.station.served() == 1);
+  for (const auto& out : bench.result.outputs) {
+    assert(out.in2);
+  }
+  bench.scale.emergency = true;
+  stopped(bench.tick());
+  assert(bench.station.phase() == ServicePhase::Fault);
+  for (int pump = 1; pump <= hw::PUMP_SLOTS; ++pump) {
+    assert(!bench.station.returnRemaining(pump, bench.scale.now));
+  }
+}
+
+void testSettingsFaultAndReboot() {
+  Bench bench;
+  bench.orders = {recipe({1}), recipe({2})};
+  bench.place();
+  bench.completeDose();
+  bench.scale.grossMass = 0;
+  bench.tick();
+  bench.orders.pop_back();  // Annuler la commande suivante n'annule pas les retours.
+  assert(bench.tick(50)[0].in2);
+  bench.scale.now += 20000;  // Le serveur peut s'exécuter juste avant la tâche moteur.
+  assert(bench.station.returnRemaining(1, bench.scale.now) == 0);
+  assert(!bench.station.canConfigure());
+  assert(!bench.station.startCalibration(bench.scale));
+  stopped(bench.tick());
+  assert(bench.station.canConfigure());
+  assert(bench.station.startCalibration(bench.scale));
+  bench.orders.push_back(recipe({2}));
+  bench.scale.grossMass = 200;
+  stopped(bench.tick(2000));
+  assert(bench.station.phase() == ServicePhase::Calibrating);
+  bench.station.fail("Arrêt demandé");
+  stopped(bench.tick());
+  assert(!bench.station.resetFault(bench.scale));
+  bench.scale.grossMass = 0;
+  assert(bench.station.resetFault(bench.scale));
+  assert(bench.station.phase() == ServicePhase::Calibrating);
+  assert(bench.station.finishCalibration());
+  stopped(bench.tick(2000));
+  assert(bench.station.phase() == ServicePhase::Waiting);
+
+  bench.place();
+  bench.scale.grossMass = 0;
+  stopped(bench.tick());
+  assert(bench.station.phase() == ServicePhase::Fault);
+  stopped(bench.tick(20000));
+  assert(bench.station.served() == 1);  // L'interruption ne valide pas la nouvelle commande.
+  StationControl rebooted;
+  assert(rebooted.canConfigure() && rebooted.served() == 0);
+  stopped(rebooted.update(bench.scale, nullptr).outputs);
+
+  Bench rollover;
+  rollover.orders.push_back(recipe({1}));
+  rollover.scale.now = UINT32_MAX - 500;
+  rollover.place();
+  assert(rollover.tick()[0].in1);
+}
+
+void testInvalidInputs() {
+  for (int invalid = 0; invalid < 7; ++invalid) {
+    Bench bench;
+    auto plan = recipe({1});
+    switch (invalid) {
+      case 0:
+        plan.count = 0;
+        break;
+      case 1:
+        plan.count = limits::MAX_INGREDIENTS + 1;
+        break;
+      case 2:
+        plan.ingredients[0].pump = 7;
+        break;
+      case 3:
+        plan.ingredients[0].grams = NAN;
+        break;
+      case 4:
+        plan.ingredients[0].flowMlMin = 0;
+        break;
+      case 5:
+        plan.ingredients[0].pwm = 0;
+        break;
+      case 6:
+        plan.ingredients[0].grams = 501;
+        break;
+    }
+    bench.orders.push_back(plan);
+    bench.scale.grossMass = 60;
+    stopped(bench.tick());
+    stopped(bench.tick(2000));
+    assert(bench.station.phase() == ServicePhase::Waiting);
+  }
+  Bench missing;
+  missing.orders.push_back(recipe({1}));
+  missing.place();
+  missing.orders.clear();
+  stopped(missing.tick());
+  assert(missing.station.phase() == ServicePhase::Fault);
+}
+
+// Modèle hydraulique : 200 ml/min, échantillonnage HX711 à 10 Hz, historique
+// de 16 mesures pour la stabilité. Seul StationControl décide du séquencement.
+void simulatePhysicalService(int failure, uint32_t injectAt) {
+  StationControl station;
+  std::deque<RecipePlan> orders{recipe({1, 2}), recipe({1, 3})};
+  ScaleObservation scale{0, 0, 60, 60, true, true, true, false};
+  std::array<float, 16> samples;
+  samples.fill(60);
+  size_t cursor = 0;
+  float physicalMass = 60;
+  bool faultLatched = false;
+  bool secondStarted = false;
+  uint32_t newGlassAt = UINT32_MAX;
+  uint32_t lastSampleAt = 0;
+  for (uint32_t now = 0; now <= 24000; now += 10) {
+    const bool injected = failure >= 0 && now >= injectAt;
+    if (now == newGlassAt && !injected) {
+      physicalMass = 60;
+    }
+    if (injected && failure == 0) {
+      physicalMass = 0;
+    }
+    if (now % 100 == 0 && !(injected && failure == 1)) {
+      scale.grossMass = physicalMass;
+      lastSampleAt = now;
+      samples[cursor++ % samples.size()] = physicalMass;
+    }
+    const auto range = std::minmax_element(samples.begin(), samples.end());
+    scale.stable = *range.second - *range.first < 1.5f;
+    float average = 0;
+    for (float mass : samples) {
+      average += mass;
+    }
+    scale.stableMass = average / samples.size();
+    scale.now = now;
+    scale.sensorAge = now - lastSampleAt;
+    scale.sensorReady = scale.sensorAge <= limits::SENSOR_TIMEOUT_MS;
+    scale.emergency = injected && failure == 2;
+    const auto previous = station.phase();
+    const auto result = station.update(scale, orders.empty() ? nullptr : &orders.front());
+    if (station.phase() == ServicePhase::Fault) {
+      faultLatched = true;
+    }
+    if (faultLatched) {
+      assert(station.phase() == ServicePhase::Fault);
+      stopped(result.outputs);
+    }
+    int forwardCount = 0;
+    for (const auto& out : result.outputs) {
+      assert(!(out.in1 && out.in2));
+      if (out.in1) {
+        ++forwardCount;
+        assert(scale.usable() && scale.grossMass >= limits::MIN_GLASS_G && !scale.emergency);
+        physicalMass += (200.0f / 60) * (out.in1 / 255.0f) * .01f;
+      }
+    }
+    assert(forwardCount <= 1);
+    if (injected && failure == 0 && now >= injectAt + 100) {
+      noPour(result.outputs);
+    }
+    if (injected && failure == 1 && now >= injectAt + 510) {
+      stopped(result.outputs);
+    }
+    if (station.served() == 1 && previous == ServicePhase::Stabilizing &&
+        station.phase() == ServicePhase::Filling) {
+      secondStarted = true;
+      assert(station.returnRemaining(2, now) > 0);
+    }
+    if (station.phase() == ServicePhase::Ready && !injected) {
+      physicalMass = 0;
+    }
+    if (result.collected) {
+      orders.pop_front();
+      newGlassAt = now + 1000;
+    }
+  }
+  if (failure < 0) {
+    assert(station.served() == 2 && secondStarted && !faultLatched);
+  }
+}
+}  // namespace
+
+int main() {
+  testGlassAndQueueLifecycle();
+  testEveryPumpPair();
+  testSixParallelReturns();
+  testSettingsFaultAndReboot();
+  testInvalidInputs();
+  simulatePhysicalService(-1, 0);
+  for (int fault = 0; fault < 3; ++fault) {
+    for (uint32_t now = 0; now <= 12000; now += 37) {
+      simulatePhysicalService(fault, now);
+    }
+  }
+  std::cout << "PASS: vrai StationControl, 36 paires de pompes, cycle du verre, 975 défauts "
+               "injectés, deux boissons sans attente des retours.\n";
+}

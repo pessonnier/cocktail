@@ -1,22 +1,45 @@
 /** Adaptateur HTTP de la station ; toutes les décisions de dosage restent dans l’ESP32. */
 export async function connectStation() {
-  if (document.documentElement.dataset.dispenserMode === "demo" || location.protocol === "file:") return null;
-  const response = await fetch("/api/info", { signal: AbortSignal.timeout(2500), cache: "no-store" });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error("La station ne répond pas. Rechargez la page.");
+  if (document.documentElement.dataset.dispenserMode === "demo" || location.protocol === "file:") {
+    return null;
+  }
+  const response = await fetch("/api/info", {
+    signal: AbortSignal.timeout(2500),
+    cache: "no-store",
+  });
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error("La station ne répond pas. Rechargez la page.");
+  }
   const info = await response.json();
-  if (info.device !== "code-cocktails-esp32") throw new Error("Station inconnue.");
+  if (info.device !== "code-cocktails-esp32") {
+    throw new Error("Station inconnue.");
+  }
   return new StationApi();
 }
 export class StationApi {
   async request(path, body, method = body === undefined ? "GET" : "POST") {
-    const response = await fetch(`/api/${path}`, { method, cache: "no-store", signal: AbortSignal.timeout(5000), headers: body === undefined ? {} : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await fetch(`/api/${path}`, {
+      method,
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
     const value = await response.json();
-    if (!response.ok) throw new Error(value.error || "La station n’a pas pu enregistrer cette action.");
+    if (!response.ok) {
+      throw new Error(value.error || "La station n’a pas pu enregistrer cette action.");
+    }
     return value;
   }
-  loadConfiguration() { return this.request("config"); }
-  saveConfiguration(value) { return this.request("config", value, "PUT"); }
+  loadConfiguration() {
+    return this.request("config");
+  }
+  saveConfiguration(value) {
+    return this.request("config", value, "PUT");
+  }
 }
 export class RemoteDispenser {
   constructor(api, configuration, clientId, onEvent) {
@@ -35,18 +58,28 @@ export class RemoteDispenser {
     this.glass = this.calibrating = this.zeroCaptured = this.calibrationComplete = false;
     this.connected = true;
     this.sequence = 0;
+    this.acceptedSequence = 0;
   }
-  get current() { return this.queue[0]; }
-  get recipe() { return this.current?.recipe; }
+  get current() {
+    return this.queue[0];
+  }
+  get recipe() {
+    return this.current?.recipe;
+  }
   async command(path, body = {}) {
     const sequence = ++this.sequence;
     const result = await this.api.request(path, body);
-    if (result.configuration) this.configuration.replace(result.configuration);
+    // Une réponse retardée ne doit pas restaurer un ancien étalonnage.
+    if (sequence >= this.acceptedSequence && result.configuration) {
+      this.configuration.replace(result.configuration);
+    }
     this.accept(result.state || result, sequence);
     return result;
   }
   accept(state, sequence) {
-    if (sequence < this.acceptedSequence) return;
+    if (sequence < this.acceptedSequence) {
+      return;
+    }
     this.acceptedSequence = sequence;
     const previousId = this.current?.id;
     const previousPhase = this.phase;
@@ -56,23 +89,54 @@ export class RemoteDispenser {
     this.queue = state.queue.map((order) => ({ ...order, mine: order.clientId === this.clientId }));
     this.connected = true;
     if (this.initialized) {
-      if (this.current && this.current.id !== previousId && !this.calibrating) this.onEvent("turn", this.current);
-      if (this.phase === "ready" && previousPhase !== "ready") this.onEvent("ready", this.current);
-      if (this.phase === "fault" && previousPhase !== "fault") this.onEvent("fault", this.current);
+      if (this.current && this.current.id !== previousId && !this.calibrating) {
+        this.onEvent("turn", this.current);
+      }
+      if (
+        this.phase === "ready" &&
+        (previousPhase !== "ready" || this.current?.id !== previousId)
+      ) {
+        this.onEvent("ready", this.current);
+      }
+      if (this.phase === "fault" && previousPhase !== "fault") {
+        this.onEvent("fault", this.current);
+      }
     }
     this.initialized = true;
   }
   async refresh() {
     const sequence = ++this.sequence;
-    try { this.accept(await this.api.request("state"), sequence); }
-    catch (error) { this.connected = false; throw error; }
+    try {
+      this.accept(await this.api.request("state"), sequence);
+    } catch (error) {
+      if (sequence >= this.acceptedSequence) {
+        this.connected = false;
+      }
+      throw error;
+    }
   }
-  async add(recipeId, name) { return (await this.command("orders", { recipeId, name, clientId: this.clientId })).order; }
-  async cancel(id) { return (await this.command(`orders/${id}/cancel`)).cancelled; }
-  startCalibration(referenceGrams) { return this.command("calibration/start", { referenceGrams }); }
-  captureZero() { return this.command("calibration/zero"); }
-  captureReference() { return this.command("calibration/reference", { calibratedAt: new Date().toISOString() }); }
-  stopCalibration() { return this.command("calibration/finish"); }
-  emergencyStop() { return this.command("stop"); }
-  resetFault() { return this.command("reset-fault"); }
+  async add(recipeId, name) {
+    return (await this.command("orders", { recipeId, name, clientId: this.clientId })).order;
+  }
+  async cancel(id) {
+    return (await this.command(`orders/${id}/cancel`)).cancelled;
+  }
+  startCalibration(referenceGrams) {
+    return this.command("calibration/start", { referenceGrams });
+  }
+  captureZero() {
+    return this.command("calibration/zero");
+  }
+  captureReference() {
+    return this.command("calibration/reference", { calibratedAt: new Date().toISOString() });
+  }
+  stopCalibration() {
+    return this.command("calibration/finish");
+  }
+  emergencyStop() {
+    return this.command("stop");
+  }
+  resetFault() {
+    return this.command("reset-fault");
+  }
 }

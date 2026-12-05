@@ -29,7 +29,7 @@ au badge « Vous », pas à un contrôle de droits.
 L’état comporte notamment `phase`, `mass`, `measuredMass`, `grossMass`, `glass`,
 `queue`, `ingredientIndex`, `served`, `sensorReady`, `calibrationRequired`,
 `calibrating`, `zeroCaptured`, `calibrationComplete`, `calibrationReference`,
-`fault`, `priming`, `returnRemainingMs`, `returns` et `configRevision`. Chaque commande inclut sa copie `recipe`.
+`fault`, `priming`, `returnRemainingMs`, `returns`, `configurationAllowed` et `configRevision`. Chaque commande inclut sa copie `recipe`.
 Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
 `calibrating` et `fault`. L’interface ne déduit pas la masse du temps écoulé.
 
@@ -50,8 +50,10 @@ Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
   suivante ou à `ready`. Le retrait est alors normal et les retours continuent.
   Une nouvelle dose peut interrompre le retour de sa pompe ; une pause de 50 ms
   sépare les sens. Les autres retours continuent. L’étalonnage et l’écriture de
-  configuration sont refusés tant qu’un retour est actif. Un arrêt/défaut annule
-  tous les retours, sans reprise automatique.
+  configuration sont refusés tant qu’un retour est actif. `configurationAllowed`
+  indique que les sorties ont effectivement été arrêtées et que la station peut
+  accepter les réglages, y compris au cycle exact d’expiration d’un retour.
+  Un arrêt/défaut annule tous les retours, sans reprise automatique.
   `priming: true` signale le remplissage initial du tuyau au dosage suivant ;
   l’amorçage dispose de 15 s avant l’arrivée du liquide.
 - Une recette contient `illustration`, choisi parmi les 28 identifiants de

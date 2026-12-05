@@ -1,0 +1,7 @@
+# Sources générées : utiliser tools/prepare_firmware.py.
+web/hardware.js
+firmware/data/
+dist/
+node_modules/
+.platformio/
+.venv/

@@ -133,3 +133,27 @@ même fichier, puis copie l’interface et le catalogue vers le projet firmware.
 Les changements futurs de pompes, drivers ou capteur doivent faire évoluer
 cette référence et la notice. Les fusibles et ILIM nécessitent encore le courant
 réel des moteurs ; aucune valeur n’est déduite du débit volumique.
+
+## Organisation du contrôle et des vues
+
+`StationControl.hpp` est la machine d’états du service. Elle reçoit une observation
+horodatée de la balance et la prochaine recette, puis rend les douze commandes
+PWM et un événement de retrait. Le firmware et les tests natifs compilent ce
+même contrôleur. Il utilise un `enum class` pour les phases ; `phaseName()` traduit
+l’état vers le contrat HTTP. `ControlLimits.hpp` nomme les seuils communs sans
+modifier le brochage ni les temporisations électriques du manifeste matériel.
+
+`RecipePlanning.hpp` prépare les plans de dose à la commande et après une nouvelle
+affectation. La tâche moteur ne relit pas le JSON et n’alloue aucune chaîne pour
+choisir une pompe à chaque cycle.
+
+`main.cpp` adapte les périphériques, la file, la persistance et HTTP : acquisition
+HX711 non bloquante, mise à zéro des sens opposés avant activation, événements
+sous verrou et réponses réseau après libération du verrou. Chaque route possède
+un gestionnaire nommé. Aucun HTTP n’est nécessaire au déroulement d’un service.
+
+Dans le navigateur, `pump-returns.js` sépare les retours du simulateur de sa file
+et du verre ; `station-state.js` regroupe les préconditions de l’interface et
+`station-view.js` produit les textes du live sans effets de bord. `api.js` rejette
+les réponses trop anciennes avant de remplacer l’état ou l’étalonnage. Les
+modules restent utilisables sur l’ESP32 et dans l’export HTML autonome.

@@ -56,7 +56,7 @@ téléphone, avec des cibles tactiles de 48 px au minimum.
   au départ. Le numéro identifie une sortie physique : supprimer P2 ne change
   ni P3, ni P4. Les ingrédients de la pompe supprimée deviennent sans pompe,
   et leur disponibilité dans le placard est conservée. Les sorties P5/P6 sont
-  documentées dans le schéma révision 4 ; P6 utilise GPIO16/17 sur WROOM-32.
+  documentées dans le schéma révision 5 ; P6 utilise GPIO16/17 sur WROOM-32.
 - **Retour bouteille** : option par pompe, désactivée par défaut et sauvegardée
   avec ses réglages. Après la vérification d’une dose, le moteur s’arrête 50 ms
   puis tourne en sens inverse pendant 10 s en arrière-plan. L’ingrédient suivant
@@ -151,6 +151,17 @@ npm run test:ui
 Ces vérifications ne remplacent ni un contrôle visuel sur les appareils cibles,
 ni les essais de câblage, les mesures électriques et le dosage sur le montage.
 La compilation ESP32 se fait séparément avec PlatformIO, voir `firmware/README.md`.
+
+La vérification complète du code et des séquences est également disponible :
+
+```sh
+python3 -m pip install -r tools/requirements-quality.txt
+npm run check
+```
+
+Les conventions et les commandes de formatage sont décrites dans
+[le guide de contribution](CONTRIBUTING.md). Le [rapport de validation des retours](docs/validation-retours.md)
+détaille les changements de verre, les chevauchements et les défauts simulés.
 
 ## Sources
 

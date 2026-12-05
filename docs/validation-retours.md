@@ -1,4 +1,4 @@
-# Retours bouteille parallèles — validation 0.7.0
+# Retours bouteille parallèles — validation 0.7.1
 
 Le service se termine après la vérification de la dernière dose par la balance.
 Les retours de 10 s continuent indépendamment ; ils ne prolongent pas le service.
@@ -11,11 +11,14 @@ Une pompe réutilisée interrompt son retour et respecte 50 ms entre les sens.
   retrait à 100 étapes successives, retrait final, file vide, annulation d’une
   commande en attente, nouvelle boisson, étalonnage refusé pendant les retours,
   arrêt et redémarrage sans reprise.
-- `npm run test:firmware` : vrais contrôleurs C++ de dose et de retours, les
+- `npm run test:firmware` : le vrai `StationControl`, compilé aussi dans le
+  firmware, et ses contrôleurs de dose et de retours :
   36 paires de sorties, verre présent/absent, limites 0/49/50 ms et fin des 10 s,
   six retours simultanés, réutilisation avant/pendant/après un retour et
-  débordement de `millis()`. Le modèle physique à 200 ml/min échantillonne la
-  balance à 10 Hz ; les retraits, pertes de mesure et arrêts sont injectés
+  débordement de `millis()` et instant d’expiration d’un retour avant coupure
+  physique de sa sortie. Le modèle physique à 200 ml/min échantillonne la
+  balance à 10 Hz avec les 16 mesures d’historique utilisées pour la stabilité.
+  Les retraits, pertes de mesure et arrêts sont injectés
   toutes les 37 ms sur une fenêtre de 12 s pendant deux boissons successives.
   Cela couvre 975 injections de défaut et un enchaînement sans défaut.
   Les sorties sont vérifiées : un seul sens par moteur, un seul versement,
@@ -24,6 +27,14 @@ Une pompe réutilisée interrompt son retour et respecte 50 ms entre les sens.
 - `npm run test:ui` : export autonome, masse live conservée, état prête avec
   compteurs de retours, retrait normal, compteurs continuant sur file vide,
   affichage distant des retours et amorçage.
+- `npm run check` : vérification ESLint, formatage Prettier/clang-format,
+  tests JavaScript, interface exportée, C++ natif et export Python UTF-8.
+  Les tests HTTP couvrent aussi les réponses retardées, les notifications après
+  reconnexion et la priorité de l’arrêt sur l’affichage d’étalonnage.
+- Vérification mémoire native avec AddressSanitizer et UndefinedBehaviorSanitizer.
+- Parcours Chromium à 320, 390, 768 et 1280 px : deux boissons sur la même pompe
+  pendant les retours, retrait anticipé, masse live, protection de l’étalonnage,
+  absence de débordement horizontal et d’erreur JavaScript.
 - Compilation ESP32 DevKit V4, image LittleFS et compilation de vérification S3.
 
 ## Limites du modèle et contrôle sur montage

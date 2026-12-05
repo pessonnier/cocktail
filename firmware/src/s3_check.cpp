@@ -1,10 +1,11 @@
 // Cible de préparation ESP32-S3 : aucun GPIO de pompe ou de balance configuré.
 #include <Arduino.h>
 #include <ArduinoJson.h>
-#include <WiFi.h>
-#include <WebServer.h>
 #include <LittleFS.h>
 #include <Preferences.h>
+#include <WebServer.h>
+#include <WiFi.h>
+
 #include "Hx711Reader.hpp"
 
 #if !CONFIG_IDF_TARGET_ESP32S3
@@ -21,4 +22,6 @@ void setup() {
   Serial.println("\nProfil ESP32-S3 prêt ; brochage des pompes non configuré.");
 }
 
-void loop() { delay(1000); }
+void loop() {
+  delay(1000);
+}
