@@ -3,7 +3,7 @@ import csv
 from pathlib import Path
 
 def align_flash_images(images, partition_file):
-    with Path(partition_file).open(newline="") as stream:
+    with Path(partition_file).open(newline="", encoding="utf-8") as stream:
         rows = [row for row in csv.reader(stream) if row and not row[0].lstrip().startswith("#")]
     ota = next((row for row in rows if len(row) >= 5 and row[1].strip() == "data" and row[2].strip() == "ota"), None)
     if not ota:

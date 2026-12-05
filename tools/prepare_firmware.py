@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECK = "--check" in sys.argv
-wiring = json.loads((ROOT / "hardware/wiring.json").read_text())
+wiring = json.loads((ROOT / "hardware/wiring.json").read_text(encoding="utf-8"))
 power = wiring["power"]
 if power["connectorView24"] != "mating-face-latch-up" or power["switchType"] != "maintained-SPST":
     raise SystemExit("Vue du connecteur ou type d’interrupteur non pris en charge.")
@@ -39,11 +39,11 @@ def atx_connector(x, y, pitch, cell, font, roles=False):
 def output(path, content):
     path = ROOT / path
     if CHECK:
-        if not path.exists() or path.read_text() != content:
+        if not path.exists() or path.read_text(encoding="utf-8") != content:
             raise SystemExit(f"Fichier généré à actualiser : {path}")
     else:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
+        path.write_text(content, encoding="utf-8")
 
 pins = "// Généré par tools/prepare_firmware.py depuis hardware/wiring.json.\n#pragma once\n#include <cstdint>\nnamespace hw {\n"
 pins += f'constexpr const char* WIFI_SSID = "{wiring["wifiSsid"]}";\n'
@@ -55,7 +55,7 @@ for label, key in [("PUMP_IN1", "in1"), ("PUMP_IN2", "in2")]:
 pins += f'constexpr uint8_t SCALE_DATA = {wiring["scale"]["data"]}, SCALE_CLOCK = {wiring["scale"]["clock"]}, EMERGENCY_PIN = {wiring["emergencyStop"]["pin"]};\n}}\n'
 output("firmware/include/HardwarePins.hpp", pins)
 output("web/hardware.js", '// Généré depuis hardware/wiring.json par tools/prepare_firmware.py.\nexport const pumpSlots = ' + json.dumps(wiring["pumps"], ensure_ascii=False, separators=(",", ":")) + ';\n' + f'export const pumpReturnDurationMs = {wiring["driverControl"]["returnDurationMs"]};\nexport const pumpDirectionPauseMs = {wiring["driverControl"]["directionPauseMs"]};\n')
-result = subprocess.run(["node", "--input-type=module", "-e", 'import {BarConfiguration} from "./web/configuration.js"; import {illustrations} from "./web/illustrations.js"; import {recipes,liquids,LIBRARY_REVISION,PYTHON_COLADA_ID} from "./web/recipes.js"; const recipe=recipes.find(item=>item.id===PYTHON_COLADA_ID); console.log(JSON.stringify({configuration:new BarConfiguration().snapshot(),illustrations,library:{revision:LIBRARY_REVISION,recipe,ingredients:Object.fromEntries(recipe.ingredients.map(dose=>[dose.liquid,liquids[dose.liquid]]))}}));'], cwd=ROOT, check=True, capture_output=True, text=True)
+result = subprocess.run(["node", "--input-type=module", "-e", 'import {BarConfiguration} from "./web/configuration.js"; import {illustrations} from "./web/illustrations.js"; import {recipes,liquids,LIBRARY_REVISION,PYTHON_COLADA_ID} from "./web/recipes.js"; const recipe=recipes.find(item=>item.id===PYTHON_COLADA_ID); console.log(JSON.stringify({configuration:new BarConfiguration().snapshot(),illustrations,library:{revision:LIBRARY_REVISION,recipe,ingredients:Object.fromEntries(recipe.ingredients.map(dose=>[dose.liquid,liquids[dose.liquid]]))}}));'], cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8")
 catalog = json.loads(result.stdout)
 config_json = json.dumps(catalog["configuration"], ensure_ascii=False, separators=(",", ":"))
 illustration_header = '#pragma once\n#include <cstring>\nnamespace cocktail {\n'

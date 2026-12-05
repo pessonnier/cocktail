@@ -25,7 +25,7 @@ class FlashLayoutTests(unittest.TestCase):
     def test_missing_ota_partition_stops_configuration(self):
         with tempfile.TemporaryDirectory() as temporary:
             partitions = Path(temporary) / "partitions.csv"
-            partitions.write_text("nvs,data,nvs,0x9000,0x20000,\n")
+            partitions.write_text("nvs,data,nvs,0x9000,0x20000,\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "OTA absente"):
                 layout.align_flash_images([], partitions)
 

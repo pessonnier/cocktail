@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class AtxConnectorTests(unittest.TestCase):
     def test_selected_contacts_match_the_mating_face_reference(self):
-        power = json.loads((ROOT / "hardware/wiring.json").read_text())["power"]
+        power = json.loads((ROOT / "hardware/wiring.json").read_text(encoding="utf-8"))["power"]
         self.assertEqual(power["connectorView24"], "mating-face-latch-up")
         self.assertEqual(power["psOnPin24"], 16)
         self.assertEqual(power["comPin24"], 17)

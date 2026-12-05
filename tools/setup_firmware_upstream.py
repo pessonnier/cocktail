@@ -53,7 +53,7 @@ def archive_package(item):
         partial.replace(archive)
     destination = SOURCES / name
     marker = destination / ".upstream-sha256"
-    if not marker.exists() or marker.read_text() != expected:
+    if not marker.exists() or marker.read_text(encoding="utf-8") != expected:
         with tempfile.TemporaryDirectory(dir=SOURCES) as temporary:
             unpacked = Path(temporary)
             if zipfile.is_zipfile(archive):
@@ -70,8 +70,8 @@ def archive_package(item):
             if destination.exists():
                 shutil.rmtree(destination)
             shutil.copytree(source, destination, symlinks=True)
-        marker.write_text(expected)
-    (destination / "package.json").write_text(json.dumps({"name": name, "version": version, "system": "linux_x86_64", "description": "Distribution officielle adaptée en paquet local pour PlatformIO", "upstream_url": url, "sha256": expected}, indent=2) + "\n")
+        marker.write_text(expected, encoding="utf-8")
+    (destination / "package.json").write_text(json.dumps({"name": name, "version": version, "system": "linux_x86_64", "description": "Distribution officielle adaptée en paquet local pour PlatformIO", "upstream_url": url, "sha256": expected}, indent=2) + "\n", encoding="utf-8")
     print(f"Archive officielle vérifiée : {name}", flush=True)
     return name, owner, destination
 
@@ -82,7 +82,7 @@ def repository(name, url, tag, commit):
     destination = SOURCES / name
     if not destination.exists():
         subprocess.run(["git", "clone", "--quiet", "--depth", "1", "--branch", tag, url, str(destination)], check=True)
-    actual = subprocess.check_output(["git", "-C", str(destination), "rev-parse", "HEAD"], text=True).strip()
+    actual = subprocess.check_output(["git", "-C", str(destination), "rev-parse", "HEAD"], text=True, encoding="utf-8").strip()
     if actual != commit:
         sys.exit(f"Révision inattendue de {name} : {actual}")
     return destination
@@ -97,8 +97,8 @@ for name, version, script_name, script in [
 ]:
     destination = SOURCES / name
     destination.mkdir(exist_ok=True)
-    (destination / "package.json").write_text(json.dumps({"name": name, "version": version, "description": "Adaptateur local de la distribution PyPI épinglée"}) + "\n")
-    (destination / script_name).write_text(script)
+    (destination / "package.json").write_text(json.dumps({"name": name, "version": version, "description": "Adaptateur local de la distribution PyPI épinglée"}) + "\n", encoding="utf-8")
+    (destination / script_name).write_text(script, encoding="utf-8")
     packages.append((name, "platformio", destination))
 
 from platformio.package.manager.library import LibraryPackageManager
