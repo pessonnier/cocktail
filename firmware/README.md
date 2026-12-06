@@ -78,6 +78,9 @@ le vrai `PersistentStore` avec une implémentation NVS simulée sur ordinateur.
    auxiliaire NC de l’arrêt d’urgence.
 2. Alimenter la carte, se connecter au Wi-Fi **Code-Cocktails**, sans mot de passe,
    et ouvrir `http://192.168.4.1`. La file est initialement vide.
+   L’affiche de connexion pour téléphone contient les QR codes du Wi-Fi et de la
+   carte. [PDF A4 à imprimer](../docs/affiches/affiche-wifi-code-cocktails-a4.pdf) ·
+   [PNG à partager](../docs/affiches/affiche-wifi-code-cocktails.png)
 3. Dans **Balance**, choisir une masse de référence connue, valider le zéro sur
    plateau vide, poser la référence, attendre la stabilisation, puis enregistrer.
    Retirer la masse et reprendre le service. Sans étalonnage, aucune pompe ne démarre.
