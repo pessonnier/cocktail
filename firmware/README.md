@@ -90,6 +90,38 @@ le vrai `PersistentStore` avec une implémentation NVS simulée sur ordinateur.
 7. Éteindre avec S1, rallumer et vérifier que recettes, ingrédients, catégories,
    affectations et étalonnage sont revenus. La file ne doit pas être restaurée.
 
+### Si la page ne s’affiche pas
+
+Rester connecté à **Code-Cocktails** si le système signale l’absence d’Internet.
+Après avoir rejoint le réseau, saisir `http://192.168.4.1/` dans la barre
+d’adresse du navigateur.
+
+Sur Windows, vérifier la réponse de la station et celle de sa page depuis
+PowerShell.
+
+```powershell
+curl.exe --noproxy 192.168.4.1 -i --max-time 8 http://192.168.4.1/api/info
+curl.exe --noproxy 192.168.4.1 -i --max-time 8 http://192.168.4.1/
+```
+
+- Si `/api/info` renvoie `200 OK` et `code-cocktails-esp32`, la liaison HTTP avec
+  l’ESP32 fonctionne. Si `/` affiche « Fichier absent », téléverser l’interface
+  LittleFS. Fermer le moniteur série et remplacer `COM7` par le port de la carte.
+
+  ```powershell
+  python3 tools/pio.py run --project-dir firmware --target uploadfs --upload-port COM7
+  ```
+
+- Si les deux URL renvoient `200 OK`, recharger la page avec `Ctrl+F5`.
+- Si `/api/info` ne répond pas, vérifier que le PC est encore connecté à
+  **Code-Cocktails**, puis relancer le test.
+
+`request handler not found` peut apparaître pendant le service normal des
+fichiers web. Le serveur Arduino journalise ce message avant d’appeler le
+gestionnaire qui sert la page. `Connection reset by peer` indique que le client
+a interrompu la connexion. Les réponses HTTP ci-dessus permettent de savoir si
+la station et sa page sont accessibles.
+
 Tout client connecté au réseau ouvert peut consulter et modifier la station.
 L’ESP32 crée son réseau local ; il ne fournit pas de connexion Internet.
 
