@@ -46,7 +46,7 @@ struct Bench {
     scale.grossMass = 60;
     tick();
     assert(station.phase() == ServicePhase::Stabilizing);
-    noPour(tick(limits::GLASS_STABLE_MS));
+    noPour(tick(limits::GLASS_DETECTION_MS));
     assert(station.phase() == ServicePhase::Filling);
     assert(station.tareCaptured() && station.glassTare() == 60);
   }
@@ -58,6 +58,63 @@ struct Bench {
     noPour(tick(1));
   }
 };
+
+void testGlassDetectionAndTare() {
+  StationControl station;
+  ScaleObservation scale{0, 0, 20, 20, true, true, true, false};
+  auto observe = [&](uint32_t now, const RecipePlan* plan = nullptr) {
+    scale.now = now;
+    return station.update(scale, plan).outputs;
+  };
+  auto plan = recipe({1, 2}, false);
+
+  stopped(observe(0, &plan));
+  stopped(observe(1500, &plan));
+  assert(!station.glass() && !station.tareCaptured());
+  assert(!station.canConfigure());  // Le plateau est chargé, même sans verre reconnu.
+
+  scale.grossMass = scale.stableMass = 21;
+  stopped(observe(1600, &plan));
+  stopped(observe(2599, &plan));
+  assert(!station.glass());
+  scale.grossMass = 20;
+  stopped(observe(2600, &plan));
+  scale.grossMass = 31.7f;
+  scale.stableMass = 31;
+  stopped(observe(2700));
+  scale.sensorAge = 100;
+  stopped(observe(3700));  // L'échantillon date de 3600, donc seulement 900 ms.
+  assert(!station.glass());
+  scale.sensorAge = 0;
+  stopped(observe(3700));  // Verre reconnu même sans commande.
+  assert(station.glass() && station.tareCaptured() && station.glassTare() == 31);
+  assert(station.phase() == ServicePhase::Waiting && !station.canConfigure());
+  assert(StationControl{}.netMass(31) == 31 && station.netMass(31) == 0);
+
+  stopped(observe(3710, &plan));
+  assert(observe(3720, &plan)[0].in1);
+  scale.grossMass = 33;
+  stopped(observe(3730, &plan));  // 2 g depuis la tare de 31 g, pas depuis 31,7 g.
+  assert(station.phase() == ServicePhase::Settling && station.netMass(33) == 2);
+  scale.stable = false;
+  stopped(observe(4730, &plan));
+  assert(station.phase() == ServicePhase::Settling && station.ingredientIndex() == 0);
+  scale.stable = true;
+  scale.grossMass = 33.15f;
+  scale.stableMass = 33;
+  stopped(observe(4740, &plan));
+  assert(observe(4750, &plan)[1].in1);  // La seconde dose part de la moyenne stable de 33 g.
+  scale.grossMass = 34.7f;
+  stopped(observe(4760, &plan));
+  assert(station.phase() == ServicePhase::Settling);
+  scale.grossMass = 35;
+  scale.stableMass = 35;
+  stopped(observe(5760, &plan));
+  assert(station.phase() == ServicePhase::Ready && station.netMass(35) == 4);
+  scale.grossMass = 0;
+  stopped(observe(5770, &plan));
+  assert(!station.glass() && !station.tareCaptured());
+}
 
 void testGlassAndQueueLifecycle() {
   Bench bench;
@@ -74,6 +131,9 @@ void testGlassAndQueueLifecycle() {
   bench.scale.stable = false;
   stopped(bench.tick(2000));
   assert(bench.station.phase() == ServicePhase::Stabilizing);
+  assert(!bench.station.glass());
+  bench.scale.grossMass = 0;
+  stopped(bench.tick());
   bench.scale.stable = true;
   bench.place();
   assert(bench.tick()[0].in1);
@@ -262,7 +322,7 @@ void simulatePhysicalService(int failure, uint32_t injectAt) {
       samples[cursor++ % samples.size()] = physicalMass;
     }
     const auto range = std::minmax_element(samples.begin(), samples.end());
-    scale.stable = *range.second - *range.first < 1.5f;
+    scale.stable = *range.second - *range.first < limits::MASS_STABILITY_RANGE_G;
     float average = 0;
     for (float mass : samples) {
       average += mass;
@@ -286,7 +346,7 @@ void simulatePhysicalService(int failure, uint32_t injectAt) {
       assert(!(out.in1 && out.in2));
       if (out.in1) {
         ++forwardCount;
-        assert(scale.usable() && scale.grossMass >= limits::MIN_GLASS_G && !scale.emergency);
+        assert(scale.usable() && scale.grossMass > limits::MIN_GLASS_G && !scale.emergency);
         physicalMass += (200.0f / 60) * (out.in1 / 255.0f) * .01f;
       }
     }
@@ -317,6 +377,7 @@ void simulatePhysicalService(int failure, uint32_t injectAt) {
 }  // namespace
 
 int main() {
+  testGlassDetectionAndTare();
   testGlassAndQueueLifecycle();
   testEveryPumpPair();
   testSixParallelReturns();

@@ -248,7 +248,7 @@ inline bool upgradeConfig(JsonDocument& doc) {
   if (doc["version"] == 3 && doc["pumps"].is<JsonArray>()) {
     for (JsonObject pump : doc["pumps"].as<JsonArray>()) {
       if (pump["returnToBottle"].isUnbound()) {
-        pump["returnToBottle"] = false;
+        pump["returnToBottle"] = true;
         changed = true;
       }
     }

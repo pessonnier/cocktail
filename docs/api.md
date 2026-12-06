@@ -41,7 +41,7 @@ Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
   désigner une pompe absente. En supprimant une pompe, mettre ses affectations à
   `null` dans le même instantané PUT.
 - Chaque pompe peut aussi contenir `returnToBottle: true|false`. Une valeur
-  absente dans les réglages existants est migrée vers `false`. L’option est
+  absente dans les réglages existants est migrée vers `true`. L’option est
   sauvegardée en NVS et concerne toutes les doses utilisant cette pompe.
   Chaque dose terminée lance un retour indépendant en arrière-plan, sans phase
   `returning`. `returns` contient `{pump, remainingMs}` pour chaque retour actif ;
@@ -67,8 +67,12 @@ configurations NVS v2 sont migrées au démarrage avant de reprendre le service.
 
 ## Circuit animé et tare (0.8.0)
 
-`GET /api/state` ajoute `glassTare` (grammes du verre capturés après stabilisation,
-ou `null` avant capture et après retrait) et `motorStates`, une liste de six
+`GET /api/state` expose `glassTare` (grammes du verre capturés après une seconde
+au-dessus de 20 g et stabilisation, ou `null` avant capture et après retrait).
+La tare et la confirmation de chaque dose utilisent la moyenne d’un historique
+de mesures dont l’écart entre le minimum et le maximum est inférieur à 0,2 g.
+Lorsque cette tare est disponible, `mass` et `measuredMass` correspondent à
+`grossMass - glassTare`. L’état expose aussi `motorStates`, une liste de six
 objets `{pump, direction, pwm}`. `direction` vaut `forward`, `reverse` ou `stopped` ;
 `pwm` est la consigne effectivement écrite dans les canaux LEDC, entre 0 et 255.
 L’arrêt logiciel remet également cet instantané à zéro. Les pauses de sens de

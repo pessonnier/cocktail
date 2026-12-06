@@ -41,8 +41,10 @@ Une pompe réutilisée interrompt son retour et respecte 50 ms entre les sens.
 
 Ces simulations vérifient les décisions logicielles ; elles ne reproduisent pas
 les vibrations de plusieurs moteurs, les gouttes résiduelles, les bulles, le
-siphonnage ou le temps d’amorçage réel. La vérification finale du poids conserve
-sa seconde de stabilisation ; ce délai ne correspond pas au retour bouteille.
+siphonnage ou le temps d’amorçage réel. La pompe attend au moins une seconde à
+l’arrêt avant la vérification finale. Une dose est validée lorsque l’écart des
+mesures est inférieur à 0,2 g et que leur moyenne atteint la cible à la tolérance
+de dosage près. Après cinq secondes sans stabilisation, la station signale un défaut.
 
 À 10 Hz, le retrait est connu à la prochaine mesure, normalement sous 100 ms,
 plus le cycle de contrôle de 10 ms. Une mesure perdue provoque un arrêt au-delà

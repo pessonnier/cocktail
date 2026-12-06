@@ -350,27 +350,27 @@ test("mise à jour de catalogue réutilise les ingrédients et la catégorie dé
   assert.equal(Object.keys(config.liquids).length, 72);
 });
 
-test("retour bouteille : option par pompe, désactivée sur les réglages existants et conservée au rechargement", () => {
+test("retour bouteille : actif par défaut, désactivation conservée au rechargement", () => {
   const saved = new BarConfiguration().snapshot();
-  for (const pump of saved.pumps) {
-    delete pump.returnToBottle;
-  }
+  assert.ok(saved.pumps.every((pump) => pump.returnToBottle === true));
+  delete saved.pumps[0].returnToBottle;
+  saved.pumps[1].returnToBottle = false;
   const config = new BarConfiguration(saved);
-  assert.ok(config.pumps.every((pump) => pump.returnToBottle === false));
-  config.setPump(3, { pwm: 190, flowMlMin: 180, returnToBottle: true });
+  assert.equal(config.pump(1).returnToBottle, true);
+  config.setPump(3, { pwm: 190, flowMlMin: 180, returnToBottle: false });
   const restored = new BarConfiguration(config.snapshot());
-  assert.equal(restored.pump(3).returnToBottle, true);
+  assert.equal(restored.pump(3).returnToBottle, false);
   assert.equal(restored.pump(2).returnToBottle, false);
   restored.setPump(3, { pwm: 180, flowMlMin: 170 });
-  assert.equal(restored.pump(3).returnToBottle, true);
+  assert.equal(restored.pump(3).returnToBottle, false);
   assert.throws(
     () => restored.setPump(3, { pwm: 180, flowMlMin: 170, returnToBottle: "oui" }),
     /retour bouteille/,
   );
-  assert.equal(restored.pump(3).returnToBottle, true);
+  assert.equal(restored.pump(3).returnToBottle, false);
   restored.removePump(3);
   restored.addPump(3);
-  assert.equal(restored.pump(3).returnToBottle, false);
+  assert.equal(restored.pump(3).returnToBottle, true);
 });
 
 test("un catalogue plein conserve toutes les données et signale l’ajout en attente", () => {

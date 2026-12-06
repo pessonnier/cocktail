@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 
 #include "ControlLimits.hpp"
 
@@ -28,9 +29,10 @@ class DoseControl {
         static_cast<uint32_t>(target / (flowMlMin / 60.0f) * 4000 + 10000) + primingAllowanceMs);
     settling_ = false;
     settlingSince_ = 0;
+    topUpSampleAt_.reset();
   }
   DoseDecision update(float mass, uint32_t now, uint32_t sensorAge, bool glassPresent,
-                      bool emergency) {
+                      bool emergency, std::optional<float> stableMass) {
     if (emergency) {
       return {0, false, "Arrêt d’urgence"};
     }
@@ -54,21 +56,32 @@ class DoseControl {
       lastMass_ = mass;
       lastProgress_ = now;
     }
-    if (mass >= target_ - limits::STOP_MARGIN_G) {
-      if (!settling_) {
-        settling_ = true;
-        settlingSince_ = now;
-      }
+    const uint32_t sampleAt = now - sensorAge;
+    if (!settling_ && mass >= target_ - limits::STOP_MARGIN_G && topUpSampleAt_ != sampleAt) {
+      settling_ = true;
+      settlingSince_ = now;
     }
     // Laisser tomber les dernières gouttes et confirmer le poids avant la dose suivante.
     if (settling_) {
-      if (now - settlingSince_ < limits::DOSE_SETTLE_MS) {
+      const uint32_t elapsed = now - settlingSince_;
+      if (elapsed < limits::DOSE_SETTLE_MS) {
         return {};
       }
-      if (mass >= target_ - limits::FINAL_TOLERANCE_G) {
+      if (!stableMass || !std::isfinite(*stableMass)) {
+        if (elapsed >= limits::MAX_DOSE_SETTLE_MS) {
+          return {0, false, "Poids instable après l’arrêt de la pompe."};
+        }
+        return {};
+      }
+      if (*stableMass > target_ + limits::OVERSHOOT_G) {
+        return {0, false, "Masse dépassée. Vérifiez le dosage."};
+      }
+      if (*stableMass >= target_ - limits::FINAL_TOLERANCE_G) {
         return {0, true, nullptr};
       }
       settling_ = false;
+      // L'appoint doit obtenir une nouvelle mesure avant de pouvoir s'arrêter à nouveau.
+      topUpSampleAt_ = sampleAt;
     }
     if ((!primed_ && now - start_ > primingAllowance_) ||
         (primed_ && now - lastProgress_ > limits::NO_PROGRESS_MS)) {
@@ -88,6 +101,7 @@ class DoseControl {
  private:
   float target_ = 0, lastMass_ = 0, peak_ = 0;
   uint32_t start_ = 0, lastProgress_ = 0, deadline_ = 0, settlingSince_ = 0, primingAllowance_ = 0;
+  std::optional<uint32_t> topUpSampleAt_;
   uint8_t pwm_ = 0;
   bool settling_ = false;
   bool primed_ = true;

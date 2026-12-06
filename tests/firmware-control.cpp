@@ -1,7 +1,9 @@
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstring>
 #include <iostream>
+#include <numeric>
 #include <vector>
 
 #include "DoseControl.hpp"
@@ -15,12 +17,21 @@ int main() {
   float physical = 0, measured = 0;
   bool completed = false;
   uint32_t lastMeasurement = 0, elapsed = 0;
+  std::array<float, 16> samples{};
+  size_t cursor = 0;
+  std::optional<float> stableMass = 0;
   for (uint32_t now = 10; now < 180000; now += 10) {
     if (now % 100 == 0) {
       measured = physical;
       lastMeasurement = now;
+      samples[cursor++ % samples.size()] = measured;
+      const auto [low, high] = std::minmax_element(samples.begin(), samples.end());
+      stableMass.reset();
+      if (*high - *low < limits::MASS_STABILITY_RANGE_G) {
+        stableMass = std::accumulate(samples.begin(), samples.end(), 0.0f) / samples.size();
+      }
     }
-    auto result = control.update(measured, now, now - lastMeasurement, true, false);
+    auto result = control.update(measured, now, now - lastMeasurement, true, false, stableMass);
     assert(!result.fault);
     physical += 200.0f / 60 * (result.pwm / 255.0f) * .01f;
     if (result.done) {
@@ -31,21 +42,35 @@ int main() {
   }
   assert(completed && physical >= 179.5f && physical <= 180.5f);
   assert(elapsed > 54000);  // Débit 200 ml/min environ, pas une simulation accélérée.
+  control.begin(10, 0, 255, 200);
+  assert(control.update(9.8f, 100, 0, true, false, std::nullopt).pwm == 0);
+  const auto unstable = control.update(9.8f, 1100, 0, true, false, std::nullopt);
+  assert(!unstable.done && !unstable.pwm && !unstable.fault);
+  assert(control.update(9.6f, 1200, 0, true, false, 9.49f).pwm > 0);
+  assert(control.update(9.6f, 1210, 10, true, false, 9.49f).pwm > 0);
+  assert(!control.update(10, 1300, 0, true, false, std::nullopt).pwm);
+  assert(control.update(10, 2300, 0, true, false, 10).done);
+  control.begin(10, 0, 255, 200);
+  assert(!control.update(10, 100, 0, true, false, std::nullopt).pwm);
+  const auto timeout =
+      control.update(10, 100 + limits::MAX_DOSE_SETTLE_MS, 0, true, false, std::nullopt);
+  assert(timeout.fault && !timeout.done && !timeout.pwm);
   control.begin(180, 0, 255, 200);
-  assert(control.update(10, 1000, 0, true, true).pwm == 0);
-  assert(control.update(10, 1000, 501, true, false).fault);
-  assert(control.update(10, 1000, 0, false, false).fault);
-  assert(control.update(NAN, 1000, 0, true, false).fault);
-  assert(control.update(184, 1000, 0, true, false).fault);
+  assert(control.update(10, 1000, 0, true, true, std::nullopt).pwm == 0);
+  assert(control.update(10, 1000, 501, true, false, std::nullopt).fault);
+  assert(control.update(10, 1000, 0, false, false, std::nullopt).fault);
+  assert(control.update(NAN, 1000, 0, true, false, std::nullopt).fault);
+  assert(control.update(184, 1000, 0, true, false, std::nullopt).fault);
   control.begin(180, 0, 255, 200);
-  assert(control.update(20, 1000, 0, true, false).pwm > 0);
-  assert(control.update(10, 1100, 0, true, false).fault);  // Verre soulevé.
+  assert(control.update(20, 1000, 0, true, false, std::nullopt).pwm > 0);
+  assert(control.update(10, 1100, 0, true, false, std::nullopt).fault);  // Verre soulevé.
   control.begin(180, 0, 255, 200);
-  assert(control.update(0, 5001, 0, true, false).fault);  // Réservoir vide ou moteur bloqué.
+  assert(control.update(0, 5001, 0, true, false, std::nullopt)
+             .fault);  // Réservoir vide ou moteur bloqué.
   control.begin(180, 0, 255, 200);
-  assert(control.update(100, 180001, 0, true, false).fault);
+  assert(control.update(100, 180001, 0, true, false, std::nullopt).fault);
   control.begin(180, UINT32_MAX - 1000, 255, 200);
-  assert(!control.update(1, 50, 0, true, false).fault);  // Débordement millis().
+  assert(!control.update(1, 50, 0, true, false, std::nullopt).fault);  // Débordement millis().
 
   const uint32_t end = hw::DIRECTION_PAUSE_MS + hw::PUMP_RETURN_MS;
   // Every pump pairing, glass state, and timer boundary: only the requested
@@ -107,17 +132,18 @@ int main() {
   // Une ligne vidée par le retour doit pouvoir se remplir avant les premières gouttes.
   control.begin(180, 0, 255, 200, hw::PUMP_RETURN_MS + 5000);
   assert(control.priming());
-  assert(!control.update(0, 11000, 0, true, false).fault);
-  assert(control.update(0, 15001, 0, true, false).fault);
+  assert(!control.update(0, 11000, 0, true, false, std::nullopt).fault);
+  assert(control.update(0, 15001, 0, true, false, std::nullopt).fault);
   control.begin(180, 0, 255, 200, hw::PUMP_RETURN_MS + 5000);
-  assert(!control.update(1.1f, 11000, 0, true, false).fault);
+  assert(!control.update(1.1f, 11000, 0, true, false, std::nullopt).fault);
   assert(!control.priming());
-  assert(control.update(1.1f, 16001, 0, true, false).fault);  // Le délai normal de 5 s reprend.
+  assert(control.update(1.1f, 16001, 0, true, false, std::nullopt)
+             .fault);  // Le délai normal de 5 s reprend.
   control.begin(1, 0, 255, 200, hw::PUMP_RETURN_MS + 5000);
-  assert(control.update(0, 11000, 0, true, false).pwm ==
+  assert(control.update(0, 11000, 0, true, false, std::nullopt).pwm ==
          255);  // Pleine puissance réglée pour amorcer, même petite dose.
-  assert(!control.update(.7f, 11050, 0, true, false).fault);
-  assert(control.update(.7f, 12050, 0, true, false).done);
+  assert(!control.update(.7f, 11050, 0, true, false, std::nullopt).fault);
+  assert(control.update(.7f, 12050, 0, true, false, .7f).done);
 
   const char* reference = "123456789";
   assert(crc32(reinterpret_cast<const uint8_t*>(reference), 9) == 0xCBF43926);

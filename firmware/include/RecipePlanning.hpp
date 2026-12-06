@@ -21,8 +21,7 @@ inline RecipePlan buildRecipePlan(JsonObjectConst configuration, JsonObjectConst
       return {};
     }
     plan.ingredients[plan.count++] = {number, item["grams"].as<float>(), pump["pwm"].as<uint8_t>(),
-                                      pump["flowMlMin"].as<float>(),
-                                      pump["returnToBottle"] == true};
+                                      pump["flowMlMin"].as<float>(), pump["returnToBottle"] | true};
   }
   return plan;
 }

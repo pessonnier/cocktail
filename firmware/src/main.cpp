@@ -21,7 +21,6 @@ namespace {
 constexpr size_t SAMPLE_WINDOW = 16;
 constexpr size_t MIN_READY_SAMPLES = 12;
 constexpr size_t MAX_ORDERS = 12;
-constexpr float STABLE_RANGE_G = 1.5f;
 constexpr long STABLE_RAW_RANGE = 2000;
 constexpr long SATURATION_RAW = 8388500;
 
@@ -96,7 +95,7 @@ double rawToGrams(double raw) {
 bool stableWeight(uint32_t now = millis()) {
   return sensorReady(now) &&
          rawRange() / std::fabs(configuration["calibration"]["countsPerGram"].as<double>()) <
-             STABLE_RANGE_G;
+             limits::MASS_STABILITY_RANGE_G;
 }
 bool stableRaw() {
   return sensorReady() && rawRange() < STABLE_RAW_RANGE;

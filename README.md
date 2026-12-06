@@ -68,7 +68,7 @@ que l’intervalle entre deux lectures peuvent ne pas apparaître.
   ni P3, ni P4. Les ingrédients de la pompe supprimée deviennent sans pompe,
   et leur disponibilité dans le placard est conservée. Les sorties P5/P6 sont
   documentées dans le schéma révision 5 ; P6 utilise GPIO16/17 sur WROOM-32.
-- **Retour bouteille** : option par pompe, désactivée par défaut et sauvegardée
+- **Retour bouteille** : option par pompe, activée par défaut et sauvegardée
   avec ses réglages. Après la vérification d’une dose, le moteur s’arrête 50 ms
   puis tourne en sens inverse pendant 10 s en arrière-plan. L’ingrédient suivant
   démarre sans attendre ; la dernière dose vérifiée rend la boisson prête à retirer.

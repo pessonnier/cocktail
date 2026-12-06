@@ -260,7 +260,7 @@ export class BarConfiguration {
   pump(number) {
     return this.pumps.find((pump) => pump.number === number);
   }
-  validatePump(number, { pwm, flowMlMin, returnToBottle = false }) {
+  validatePump(number, { pwm, flowMlMin, returnToBottle = true }) {
     if (typeof returnToBottle !== "boolean") {
       throw new Error("Le retour bouteille doit être activé ou désactivé.");
     }
@@ -292,7 +292,7 @@ export class BarConfiguration {
       number,
       pwm: settings.pwm,
       flowMlMin: settings.flowMlMin,
-      returnToBottle: settings.returnToBottle ?? false,
+      returnToBottle: settings.returnToBottle ?? true,
     });
     this.pumps.sort((a, b) => a.number - b.number);
     return number;

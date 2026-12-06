@@ -434,7 +434,7 @@ async function open({
   device.fill("#drink-existing", "Sauvegarde ESP32");
   device.change("#drink-pump", "1");
   await device.click("#drink-in-cupboard");
-  await device.click("#drink-return-to-bottle");
+  assert.equal(device.$("#drink-return-to-bottle").checked, true);
   await device.submit("#drink-form");
   assert.equal(writes, 1);
   assert.ok(

@@ -87,9 +87,10 @@ plein reste intact. Le modèle d’ajout C++ est généré depuis les données w
 ```mermaid
 stateDiagram-v2
   [*] --> Attente
-  Attente --> Stabilisation: commande + verre présent
-  Stabilisation --> Attente: verre retiré
-  Stabilisation --> Dosage: poids stable + tare
+  Attente --> Stabilisation: mesure supérieure à 20 g
+  Stabilisation --> Attente: seuil reperdu ou verre confirmé sans commande
+  Stabilisation --> Dosage: une seconde au-dessus du seuil, poids stable et commande
+  Attente --> Dosage: verre déjà confirmé et commande reçue
   Dosage --> Vérification: cible proche, pompe arrêtée
   Vérification --> Dosage: appoint ou ingrédient suivant
   Vérification --> Prête: dernière dose terminée
@@ -121,7 +122,9 @@ verrou du contrôle moteur.
 La référence de calibration est libre entre 10 et 2 000 g :
 `facteur = (brut_reference − brut_zero) / masse_reference`.
 Les coefficients ne sont remplacés qu’après les deux captures stables et une
-sauvegarde confirmée. La tare de chaque verre est ensuite propre à la commande.
+sauvegarde confirmée. La masse stable du verre est capturée à sa détection et
+actualisée au début de la commande. Pendant le dosage, la tare reste fixe
+et la masse nette est la masse mesurée moins la tare du verre.
 Un HX711 ne peut pas savoir si ce verre contient déjà du liquide : cette limite
 est indiquée dans la procédure de montage et d’interruption.
 

@@ -117,9 +117,10 @@ class StationControl {
         } else if (scale.empty()) {
           ++served_;
           glass_ = false;
+          plateLoaded_ = false;
           tareCaptured_ = false;
           phase_ = ServicePhase::Waiting;
-          timingStable_ = false;
+          timingGlass_ = false;
           result.collected = true;
         }
         break;
@@ -148,7 +149,7 @@ class StationControl {
     returns_.cancel();
     phase_ = ServicePhase::Fault;
     fault_ = message;
-    timingStable_ = false;
+    timingGlass_ = false;
   }
 
   bool resetFault(const ScaleObservation& scale) {
@@ -159,14 +160,15 @@ class StationControl {
     fault_ = "";
     phase_ = calibrating_ ? ServicePhase::Calibrating : ServicePhase::Waiting;
     glass_ = false;
+    plateLoaded_ = false;
     tareCaptured_ = false;
-    timingStable_ = false;
+    timingGlass_ = false;
     return true;
   }
 
   // active() inclut le retour échu dont la sortie n'a pas encore été coupée par update().
   bool canConfigure() const {
-    return phase_ == ServicePhase::Waiting && !glass_ && !calibrating_ && !returns_.active();
+    return phase_ == ServicePhase::Waiting && !plateLoaded_ && !calibrating_ && !returns_.active();
   }
   bool startCalibration(const ScaleObservation& scale) {
     if (!canConfigure() || scale.emergency) {
@@ -183,9 +185,10 @@ class StationControl {
     }
     calibrating_ = false;
     glass_ = false;
+    plateLoaded_ = false;
     tareCaptured_ = false;
     phase_ = ServicePhase::Waiting;
-    timingStable_ = false;
+    timingGlass_ = false;
     return true;
   }
 
@@ -208,7 +211,7 @@ class StationControl {
     return served_;
   }
   float netMass(float grossMass) const {
-    return glass_ ? grossMass - glassTare_ : grossMass;
+    return tareCaptured_ ? grossMass - glassTare_ : grossMass;
   }
   bool tareCaptured() const {
     return tareCaptured_;
@@ -225,35 +228,51 @@ class StationControl {
 
  private:
   void updateWaiting(const ScaleObservation& scale, const RecipePlan* pendingRecipe) {
-    glass_ = scale.calibrated && scale.usable() && scale.grossMass >= limits::MIN_GLASS_G;
-    if (!glass_ || scale.grossMass > limits::MAX_GLASS_G || !pendingRecipe ||
-        !pendingRecipe->valid()) {
+    plateLoaded_ =
+        scale.calibrated && scale.usable() && scale.grossMass >= limits::CONFIGURATION_PLATE_LOAD_G;
+    if (!plateLoaded_ || scale.grossMass <= limits::MIN_GLASS_G ||
+        scale.grossMass > limits::MAX_GLASS_G) {
       phase_ = ServicePhase::Waiting;
-      timingStable_ = false;
+      timingGlass_ = false;
+      glass_ = false;
+      tareCaptured_ = false;
       return;
     }
-    phase_ = ServicePhase::Stabilizing;
-    if (!scale.stable || !std::isfinite(scale.stableMass)) {
-      timingStable_ = false;
-    } else if (!timingStable_) {
-      stableSince_ = scale.now;
-      timingStable_ = true;
-    } else if (scale.now - stableSince_ >= limits::GLASS_STABLE_MS) {
-      recipe_ = *pendingRecipe;
-      glassTare_ = scale.stableMass;
-      tareCaptured_ = true;
-      ingredientIndex_ = 0;
-      beginIngredient(scale);
+    // Horodater les échantillons, pas les cycles qui réutilisent une ancienne mesure.
+    const uint32_t sampleAt = scale.now - scale.sensorAge;
+    if (!timingGlass_) {
+      glassSince_ = sampleAt;
+      timingGlass_ = true;
     }
+    const bool stableGlass = scale.stable && scale.stableMass > limits::MIN_GLASS_G &&
+                             scale.stableMass <= limits::MAX_GLASS_G;
+    if (sampleAt - glassSince_ < limits::GLASS_DETECTION_MS || !stableGlass) {
+      phase_ = ServicePhase::Stabilizing;
+      glass_ = false;
+      tareCaptured_ = false;
+      return;
+    }
+    const bool readyToServe = pendingRecipe && pendingRecipe->valid();
+    if (!tareCaptured_ || readyToServe) {
+      glassTare_ = scale.stableMass;
+    }
+    glass_ = tareCaptured_ = true;
+    if (!readyToServe) {
+      phase_ = ServicePhase::Waiting;
+      return;
+    }
+    recipe_ = *pendingRecipe;
+    ingredientIndex_ = 0;
+    beginIngredient(scale.now, 0);
   }
 
-  void beginIngredient(const ScaleObservation& scale) {
+  void beginIngredient(uint32_t now, float startNetMass) {
     const auto& item = recipe_.ingredients[ingredientIndex_];
-    returns_.prepareForward(item.pump, scale.now);
-    ingredientStart_ = scale.grossMass;
+    returns_.prepareForward(item.pump, now);
+    ingredientStart_ = startNetMass;
     const uint32_t primingAllowance =
         item.returnToBottle ? hw::PUMP_RETURN_MS + limits::NO_PROGRESS_MS : 0;
-    dose_.begin(item.grams, scale.now, item.pwm, item.flowMlMin, primingAllowance);
+    dose_.begin(item.grams, now, item.pwm, item.flowMlMin, primingAllowance);
     phase_ = ServicePhase::Filling;
   }
 
@@ -270,8 +289,12 @@ class StationControl {
     const auto& item = recipe_.ingredients[ingredientIndex_];
     const bool glassPresent = scale.grossMass >= glassTare_ - limits::MASS_DROP_G &&
                               scale.grossMass <= limits::MAX_GROSS_G;
-    const auto decision = dose_.update(scale.grossMass - ingredientStart_, scale.now,
-                                       scale.sensorAge, glassPresent, scale.emergency);
+    const float stableNetMass = netMass(scale.stableMass);
+    const std::optional<float> stableDoseMass =
+        scale.stable ? std::optional{stableNetMass - ingredientStart_} : std::nullopt;
+    const auto decision =
+        dose_.update(netMass(scale.grossMass) - ingredientStart_, scale.now, scale.sensorAge,
+                     glassPresent, scale.emergency, stableDoseMass);
     if (decision.fault) {
       fail(decision.fault);
       return;
@@ -292,17 +315,18 @@ class StationControl {
     if (++ingredientIndex_ == recipe_.count) {
       phase_ = ServicePhase::Ready;
     } else {
-      beginIngredient(scale);
+      beginIngredient(scale.now, stableNetMass);
     }
   }
 
   ServicePhase phase_ = ServicePhase::Waiting;
   const char* fault_ = "";
   bool glass_ = false;
+  bool plateLoaded_ = false;
   bool tareCaptured_ = false;
   bool calibrating_ = false;
-  bool timingStable_ = false;
-  uint32_t stableSince_ = 0;
+  bool timingGlass_ = false;
+  uint32_t glassSince_ = 0;
   uint32_t served_ = 0;
   float glassTare_ = 0;
   float ingredientStart_ = 0;

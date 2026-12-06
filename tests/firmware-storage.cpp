@@ -48,8 +48,8 @@ int main() {
   assert(loaded["revision"] == 7 && loaded["version"] == 3);
   assert(loaded["calibration"]["referenceGrams"] == 500);
   assert(loaded["pumps"][2]["number"] == 3);
-  assert(loaded["pumps"][0]["returnToBottle"] == false);
-  loaded["pumps"][0]["returnToBottle"] = true;
+  assert(loaded["pumps"][0]["returnToBottle"] == true);
+  loaded["pumps"][0]["returnToBottle"] = false;
   assert(loaded["libraryRevision"] == 1);
   assert(loaded["recipes"][4]["id"] == "python-colada");
   assert(loaded["recipes"][4]["illustration"] == "cola-mint");
@@ -62,7 +62,7 @@ int main() {
   assert(reboot.load(afterReboot));
   assert(!reboot.needsMigration());
   assert(afterReboot["revision"] == 8);
-  assert(afterReboot["pumps"][0]["returnToBottle"] == true);
+  assert(afterReboot["pumps"][0]["returnToBottle"] == false);
   assert(afterReboot["recipes"][4]["id"] == "python-colada");
   assert(afterReboot["liquids"].size() == 72);
   loaded["liquids"]["ananas"]["inCupboard"] = true;

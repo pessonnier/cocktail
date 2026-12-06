@@ -17,7 +17,7 @@ int main() {
   assert(value["liquids"].size() == 72);
   assert(value["recipes"].size() == 37);
   // Le plan de commande fige les doses ; une nouvelle affectation exige un nouveau plan.
-  value["pumps"][0]["returnToBottle"] = true;
+  assert(value["pumps"][0]["returnToBottle"] == true);
   value["pumps"][0]["pwm"] = 180;
   const auto plan = buildRecipePlan(value.as<JsonObjectConst>(), value["recipes"][0]);
   assert(plan.valid() && plan.ingredients[0].pump == 1);
@@ -27,8 +27,13 @@ int main() {
   assert(plan.valid() && plan.ingredients[0].pump == 1);
   value = defaults();
   value["pumps"][0].remove("returnToBottle");
+  value["pumps"][1]["returnToBottle"] = false;
+  assert(buildRecipePlan(value.as<JsonObjectConst>(), value["recipes"][0])
+             .ingredients[0]
+             .returnToBottle);
   assert(upgradeConfig(value));
-  assert(value["pumps"][0]["returnToBottle"] == false);
+  assert(value["pumps"][0]["returnToBottle"] == true);
+  assert(value["pumps"][1]["returnToBottle"] == false);
   assert(!upgradeConfig(value));
   value["pumps"][0]["returnToBottle"] = "oui";
   assert(!validateConfig(value, reason));

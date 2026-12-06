@@ -86,8 +86,12 @@ le vrai `PersistentStore` avec une implémentation NVS simulée sur ordinateur.
    Retirer la masse et reprendre le service. Sans étalonnage, aucune pompe ne démarre.
 4. Dans **Ingrédients & pompes**, choisir les ingrédients réellement raccordés,
    commencer avec une puissance adaptée aux moteurs, et vérifier les réservoirs.
-5. Tester une petite recette avec de l’eau et un verre vide. Le firmware attend
-   un verre de 15 à 500 g et sa stabilité avant de tarer puis démarrer.
+5. Tester une petite recette avec de l’eau et un verre vide. Le firmware détecte
+   le verre lorsque les mesures restent strictement au-dessus de 20 g et au plus
+   à 500 g pendant au moins une seconde et que l’écart entre le minimum et le
+   maximum des dernières mesures est inférieur à 0,2 g. Il prend
+   la masse stable du verre comme tare et la soustrait à la masse brute pour
+   mesurer le liquide versé. Le dosage démarre si une commande est en attente.
 6. Tester l’arrêt d’urgence, le retrait du verre, une balance débranchée et
    l’absence de débit. Retirer / vider le verre avant de réarmer après une faute.
 7. Éteindre avec S1, rallumer et vérifier que recettes, ingrédients, catégories,
@@ -150,7 +154,12 @@ sorties sur perte de mesure >500 ms, baisse de poids >8 g, masse excessive,
 absence de progression >5 s, durée maximale ou arrêt d’urgence. La mise au point
 mécanique doit confirmer les seuils et le ralentissement final.
 
-Une pompe peut activer `returnToBottle`. Après la dose et sa stabilisation,
+Près de la cible, la pompe s’arrête le temps de vérifier la masse. Après au moins
+une seconde d’arrêt, la dose est évaluée sur la moyenne des mesures dont l’écart
+maximum est inférieur à 0,2 g. Sans mesure stable au bout de cinq secondes,
+la station signale un défaut.
+
+L’option `returnToBottle` est activée par défaut. Après validation de la dose,
 `PumpReturnControl` coupe les sorties 50 ms puis autorise le sens inverse pendant
 10 s au PWM configuré, en arrière-plan, sans phase `returning`.
 La balance reste surveillée : perte de mesure et
@@ -162,7 +171,7 @@ retour avec 50 ms de pause avant inversion. Les retours seuls n’exigent pas de
 verre, mais tout nouveau versement exige la présence d’un verre stable après
 retrait du précédent. Configuration et étalonnage attendent la fin des retours.
 Un redémarrage ne reprend jamais un retour interrompu. La configuration NVS
-existante est complétée avec l’option désactivée sans modifier les doses ni la
+existante est complétée avec l’option activée si elle est absente, sans modifier les doses ni la
 calibration. Les conditions mécaniques sont décrites dans la notice de montage.
 Au dosage suivant avec cette option, l’amorçage dispose de 15 s avant l’arrivée
 du liquide ; il utilise le PWM réglé, puis le ralentissement final reprend.
