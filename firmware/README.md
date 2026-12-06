@@ -122,6 +122,20 @@ gestionnaire qui sert la page. `Connection reset by peer` indique que le client
 a interrompu la connexion. Les réponses HTTP ci-dessus permettent de savoir si
 la station et sa page sont accessibles.
 
+#### Si la page fonctionne sur PC mais pas sur Android
+
+1. Couper temporairement les données mobiles, puis vérifier que le téléphone
+   est bien connecté à **Code-Cocktails**. Si Android demande de confirmer la
+   connexion à ce réseau sans Internet, choisir de rester connecté.
+2. Saisir `http://192.168.4.1/api/info` dans Firefox, avec `http://` au début.
+   Si la réponse contient `code-cocktails-esp32`, ouvrir `http://192.168.4.1/`.
+3. En cas de délai dépassé, regarder l’adresse IP du téléphone dans les détails
+   du réseau Wi-Fi. Elle doit être de la forme `192.168.4.x`. Si elle est absente
+   ou dans une autre plage, oublier **Code-Cocktails** et se reconnecter pour
+   renouveler l’adresse.
+4. Si l’adresse IP est correcte, essayer `/api/info` dans Chrome. Si Chrome
+   affiche la réponse, vérifier si Firefox force HTTPS pour cette adresse locale.
+
 Tout client connecté au réseau ouvert peut consulter et modifier la station.
 L’ESP32 crée son réseau local ; il ne fournit pas de connexion Internet.
 
