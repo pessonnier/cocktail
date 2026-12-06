@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f5f0" />
+    <meta
+      name="description"
+      content="Code & Cocktails : choisissez une recette, suivez la file et le dosage de votre boisson."
+    />
+    <title>Code & Cocktails — Le bar qui compile</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect rx='16' width='64' height='64' fill='%23c65b36'/%3E%3Ctext x='8' y='44' font-size='38' fill='white'%3E%7B%7D%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Code et Cocktails, accueil"
+        ><span class="brand-icon">{<span>∕</span>}</span
+        ><span
+          >code<span class="brand-amp">&</span>cocktails<small
+            >LE BAR QUI COMPILE.</small
+          ></span
+        ></a
+      >
+      <nav aria-label="Navigation principale">
+        <a href="#menu" class="nav-active">La carte</a
+        ><a href="#queue"
+          >La file <span id="nav-count" class="count">2</span></a
+        >
+        <a href="#logs">Logs</a>
+      </nav>
+      <div class="header-actions">
+        <span class="demo-badge"><i></i> Mode démo</span
+        ><button
+          id="notification-toggle"
+          class="icon-button"
+          aria-label="Notifications"
+          aria-expanded="false"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            aria-hidden="true"
+          >
+            <path
+              d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"
+            /></svg
+          ><span id="notification-dot" hidden></span>
+        </button>
+      </div>
+      <section
+        id="notification-panel"
+        class="notification-panel"
+        aria-label="Historique des notifications"
+        hidden
+      >
+        <div class="panel-title">
+          <strong>Notifications de la station</strong
+          ><button id="notification-close" class="text-button">Fermer</button>
+        </div>
+        <p class="subtle">Avertissements dans cette page, à garder ouverte.</p>
+        <ul id="notification-list">
+          <li>Aucun avertissement pour le moment.</li>
+        </ul>
+      </section>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy">
+          <div class="eyebrow">
+            <span class="small-square"></span> MIXOLOGY MEETS TECHNOLOGY
+          </div>
+          <h1>Du code au cocktail.<br /><span>À vous de compiler.</span></h1>
+          <p>
+            Une recette, quelques lignes de code, votre prochaine boisson.<br
+              class="desktop-break"
+            />
+            Choisissez. On s’occupe du mélange.
+          </p>
+          <div class="hero-tags">
+            <span><i class="status-dot"></i> Station disponible</span
+            ><span>100 % sans alcool</span>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orbit orbit-one"></div>
+          <div class="orbit orbit-two"></div>
+          <span class="art-label label-one">drink.compile();</span>
+          <div class="hero-glass">
+            <div class="hero-straw"></div>
+            <div class="hero-citrus"></div>
+            <div class="hero-vessel">
+              <div class="hero-liquid"></div>
+              <i class="ice ice-one"></i><i class="ice ice-two"></i
+              ><i class="ice ice-three"></i>
+            </div>
+            <div class="glass-shadow"></div>
+          </div>
+          <span class="art-label label-two"
+            ><span>✓</span> good vibes returned</span
+          ><span class="spark spark-one">✳</span
+          ><span class="spark spark-two">+</span>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <section id="menu" class="catalog" aria-labelledby="menu-title">
+          <div class="section-heading">
+            <div>
+              <div class="eyebrow muted">01 / CHOISIR SA RECETTE</div>
+              <h2 id="menu-title">La carte<span class="orange-dot">.</span></h2>
+            </div>
+            <span class="recipe-count">4 recettes, 4 langages</span>
+          </div>
+          <div class="catalog-toolbar">
+            <div class="filters" role="group" aria-label="Filtrer les recettes">
+              <button data-filter="all" class="selected" aria-pressed="true">
+                Toutes</button
+              ><button data-filter="fruit" aria-pressed="false">Fruitées</button
+              ><button data-filter="fizz" aria-pressed="false">
+                Pétillantes
+              </button>
+            </div>
+            <label class="name-field"
+              >Votre prénom
+              <input
+                id="customer-name"
+                value="Moi"
+                maxlength="24"
+                autocomplete="given-name"
+                aria-label="Votre prénom pour la commande"
+            /></label>
+          </div>
+          <div id="recipe-grid" class="recipe-grid"></div>
+          <p class="catalog-note">
+            // Pas de millilitres ici : chaque ingrédient a sa propre cible en
+            grammes.
+          </p>
+          <div class="how-it-works">
+            <div>
+              <span>01</span>
+              <p><strong>Choisissez</strong>Ajoutez votre boisson à la file.</p>
+            </div>
+            <div>
+              <span>02</span>
+              <p><strong>Posez votre verre</strong>Quand c’est à votre tour.</p>
+            </div>
+            <div>
+              <span>03</span>
+              <p>
+                <strong>Savourez</strong>On vous prévient dès que c’est prêt.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="logs" class="logs-panel" aria-labelledby="logs-title" hidden>
+          <div class="section-heading">
+            <div>
+              <h2 id="logs-title" tabindex="-1">Logs<span class="orange-dot">.</span></h2>
+              <p>Événements de la station simulée, du plus récent au plus ancien.</p>
+            </div>
+          </div>
+          <div class="logs-card">
+            <div class="logs-toolbar">
+              <label><input id="logs-incidents" type="checkbox" /> Incidents uniquement</label>
+            </div>
+            <p id="logs-empty" class="logs-empty" hidden>Aucun incident enregistré.</p>
+            <ol id="logs-list" aria-label="Événements horodatés" tabindex="0"></ol>
+          </div>
+        </section>
+
+        <aside class="station-column">
+          <section class="station-card" aria-labelledby="station-title">
+            <div class="station-heading">
+              <div class="eyebrow">LIVE / LA STATION</div>
+              <span id="station-led" class="station-state"
+                ><i></i> En attente</span
+              >
+            </div>
+            <h2 id="station-title">Un verre, puis la magie.</h2>
+            <p id="station-description">
+              Alex, c’est à vous ! Posez un verre vide sur le plateau.
+            </p>
+            <div class="scale-visual" aria-hidden="true">
+              <div id="scale-glass" class="scale-glass">
+                <div id="scale-liquid"></div>
+                <span></span>
+              </div>
+              <div class="scale-platform"></div>
+              <div class="scale-base">
+                <i></i><span id="scale-display">0 g</span><b>●</b>
+              </div>
+            </div>
+            <div class="weight-row">
+              <span
+                >Masse de liquide
+                <small>verre taré automatiquement</small></span
+              ><strong
+                ><span id="current-mass">0</span
+                ><small> / <span id="target-mass">180</span> g</small></strong
+              >
+            </div>
+            <div
+              id="progress-track"
+              class="progress-track"
+              role="progressbar"
+              aria-label="Remplissage du verre"
+              aria-valuemin="0"
+              aria-valuemax="180"
+              aria-valuenow="0"
+            >
+              <div id="progress-fill"></div>
+            </div>
+            <p id="pump-status" class="pump-status">// en attente d’un verre</p>
+            <div class="simulation-controls">
+              <span>SIMULER LE PLATEAU</span>
+              <div>
+                <button id="place-glass" class="station-button">
+                  ＋ Poser un verre</button
+                ><button
+                  id="remove-glass"
+                  class="station-button secondary"
+                  disabled
+                >
+                  Retirer le verre
+                </button>
+              </div>
+            </div>
+            <p id="interruption-message" class="interruption-message" hidden>
+              Remplissage interrompu. Videz le verre avant de le reposer : la
+              recette recommencera à zéro.
+            </p>
+          </section>
+
+          <section id="queue" class="queue-card" aria-labelledby="queue-title">
+            <div class="queue-heading">
+              <h2 id="queue-title">
+                La file d’attente <span id="queue-count" class="count">2</span>
+              </h2>
+              <span class="queue-order">premier arrivé, premier servi</span>
+            </div>
+            <ol id="queue-list"></ol>
+            <div class="queue-footer">
+              <span
+                ><i class="status-dot"></i>
+                <span id="served-count">0 boisson servie</span></span
+              ><button id="reset-demo" class="text-button">
+                Réinitialiser la démo
+              </button>
+            </div>
+          </section>
+          <div class="demo-note">
+            <span>⌘</span>
+            <p>
+              <strong>Un petit labo, pour l’instant.</strong>Pompes et balance
+              simulées. Deux commandes d’exemple vous attendent. Vos ajouts
+              portent le badge « Vous ».
+            </p>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <footer>
+      <span class="footer-brand"
+        >{∕} &nbsp; Fait de code et de bonnes choses.</span
+      ><span>PROTOTYPE 01 <i>·</i> ESP32 DEVKIT V4</span>
+    </footer>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <dialog id="recipe-dialog" aria-labelledby="dialog-title">
+      <button
+        id="dialog-close"
+        class="dialog-close icon-button"
+        aria-label="Fermer la recette"
+      >
+        ×
+      </button>
+      <div class="eyebrow">LE RÉFÉRENTIEL / RECETTE D’EXEMPLE</div>
+      <h2 id="dialog-title"></h2>
+      <p class="subtle">
+        Dosage séquentiel : une pompe à la fois, mesure après tare du verre.
+      </p>
+      <ul id="dialog-ingredients"></ul>
+      <div class="dialog-total">
+        <span>Masse totale de liquide</span><strong id="dialog-total"></strong>
+      </div>
+      <p class="subtle">
+        Ces masses sont des exemples pour la maquette. La précision réelle
+        dépendra de l’étalonnage.
+      </p>
+      <button id="dialog-add" class="primary-button">
+        Ajouter à la file <span>＋</span>
+      </button>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
