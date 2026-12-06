@@ -9,10 +9,14 @@ export function setupStationLogs(configuration, formatMass) {
     let visible = 0;
     for (const entry of entries) {
       entry.hidden = filter.checked && !entry.classList.contains("log-incident");
-      if (!entry.hidden) visible++;
+      if (!entry.hidden) {
+        visible++;
+      }
     }
     empty.hidden = visible > 0;
-    empty.textContent = filter.checked ? "Aucun incident enregistré." : "Aucun événement enregistré.";
+    empty.textContent = filter.checked
+      ? "Aucun incident enregistré."
+      : "Aucun événement enregistré.";
     list.hidden = visible === 0;
   }
   filter.addEventListener("change", applyFilter);
@@ -29,11 +33,15 @@ export function setupStationLogs(configuration, formatMass) {
     level.className = "log-level";
     level.textContent = incident ? "Incident" : "Info";
     const text = document.createElement("span");
-    text.textContent = order ? `Commande #${order.id} · ${order.recipe.name} · ${message}` : message;
+    text.textContent = order
+      ? `Commande #${order.id} · ${order.recipe.name} · ${message}`
+      : message;
     row.append(time, level, text);
     entries.unshift(row);
     list.prepend(row);
-    if (entries.length > 200) entries.pop().remove();
+    if (entries.length > 200) {
+      entries.pop().remove();
+    }
     applyFilter();
   }
 
@@ -43,33 +51,86 @@ export function setupStationLogs(configuration, formatMass) {
   }
 
   function observeStation(order, { previous, state }) {
-    if (!previous?.connected) write(previous ? "Connexion à l’ESP32 rétablie." : "Connexion à l’ESP32 établie.");
-    if (state.phase === "fault" && (previous?.phase !== "fault" || previous.fault !== state.fault)) {
+    if (!previous?.connected) {
+      write(previous ? "Connexion à l’ESP32 rétablie." : "Connexion à l’ESP32 établie.");
+    }
+    if (
+      state.phase === "fault" &&
+      (previous?.phase !== "fault" || previous.fault !== state.fault)
+    ) {
       write(state.fault || "Préparation arrêtée par la station.", order, true);
     }
-    if (previous?.phase === "fault" && state.phase !== "fault") write("Station réarmée.");
-    if (previous?.sensorReady && !state.sensorReady && state.phase !== "fault") write("Mesure de balance indisponible.", order, true);
-    if (state.sensorReady && !previous?.sensorReady) write("Mesure de balance disponible.");
-    if (state.calibrating && !previous?.calibrating) write("Étalonnage de la balance en cours.");
-    if (previous?.calibrating && !state.calibrating) write("Étalonnage de la balance terminé.");
-    if (state.glass && !previous?.glass) write("Verre détecté sur la balance.", order);
-    if (!state.glass && previous?.glass) write("Verre retiré du plateau.", previous.order);
-    const newDose = previous?.order?.id !== order?.id || previous?.ingredientIndex !== state.ingredientIndex;
+    if (previous?.phase === "fault" && state.phase !== "fault") {
+      write("Station réarmée.");
+    }
+    if (previous?.sensorReady && !state.sensorReady && state.phase !== "fault") {
+      write("Mesure de balance indisponible.", order, true);
+    }
+    if (state.sensorReady && !previous?.sensorReady) {
+      write("Mesure de balance disponible.");
+    }
+    if (state.calibrating && !previous?.calibrating) {
+      write("Étalonnage de la balance en cours.");
+    }
+    if (previous?.calibrating && !state.calibrating) {
+      write("Étalonnage de la balance terminé.");
+    }
+    if (state.glass && !previous?.glass) {
+      write("Verre détecté sur la balance.", order);
+    }
+    if (!state.glass && previous?.glass) {
+      write("Verre retiré du plateau.", previous.order);
+    }
+    if (Number.isFinite(state.glassTare) && !Number.isFinite(previous?.glassTare)) {
+      write(`Tare du verre effectuée · ${formatMass(state.glassTare)} g.`, order);
+    }
+    if (Array.isArray(state.motorStates)) {
+      const previousDirections = new Map(
+        previous?.motorStates?.map(({ pump, direction }) => [pump, direction]),
+      );
+      for (const { pump, direction } of state.motorStates) {
+        const before = previousDirections.get(pump);
+        if (before === direction) {
+          continue;
+        }
+        if (direction === "forward") {
+          write(`Pompe ${pump} · commande de dosage active.`, order);
+        }
+        if (direction === "reverse") {
+          write(`Pompe ${pump} · commande de retour bouteille active.`);
+        }
+        if (direction === "stopped" && before && before !== "stopped") {
+          write(`Pompe ${pump} · commande arrêtée.`, before === "forward" ? previous.order : null);
+        }
+      }
+    }
+    const newDose =
+      previous?.order?.id !== order?.id || previous?.ingredientIndex !== state.ingredientIndex;
     if (state.phase === "filling" && (previous?.phase !== "filling" || newDose)) {
-      if (previous?.phase === "stabilizing") write("Tare du verre effectuée.", order);
+      if (!("glassTare" in state) && previous?.phase === "stabilizing") {
+        write("Tare du verre effectuée.", order);
+      }
       const item = order?.recipe.ingredients[state.ingredientIndex];
-      if (item) write(`${describePump(item)} · dosage en cours, cible ${item.grams} g.`, order);
+      if (item) {
+        write(`${describePump(item)} · dosage en cours, cible ${item.grams} g.`, order);
+      }
     }
     if (state.phase === "settling" && (previous?.phase !== "settling" || newDose)) {
       write(`Vérification du dosage · masse nette ${formatMass(state.mass)} g.`, order);
     }
-    if (state.phase === "ready" && previous?.phase !== "ready") write(`Dosage terminé · ${formatMass(state.mass)} g.`, order);
+    if (state.phase === "ready" && (previous?.phase !== "ready" || newDose)) {
+      write(`Dosage terminé · ${formatMass(state.mass)} g.`, order);
+    }
   }
 
   function onEvent(type, order, details = {}) {
     switch (type) {
-      case "station-state": observeStation(order, details); break;
-      case "station-offline": write("Connexion à l’ESP32 interrompue.", null, true); break;
+      case "station-state":
+        observeStation(order, details);
+        break;
+      case "station-offline":
+        write("Connexion à l’ESP32 interrompue.", null, true);
+        break;
       case "filling":
         write("Verre détecté sur la balance.", order);
         write("Tare de la balance effectuée, masse nette à 0 g.", order);
@@ -78,18 +139,29 @@ export function setupStationLogs(configuration, formatMass) {
         write(`${describePump(details.item)} · démarrage, cible ${details.item.grams} g.`, order);
         break;
       case "pump-stopped":
-        write(`${describePump(details.item)} · arrêt après ${details.grams} g sur ${details.item.grams} g.`, order);
+        write(
+          `${describePump(details.item)} · arrêt après ${details.grams} g sur ${details.item.grams} g.`,
+          order,
+        );
         break;
       case "ready":
-        if (details.grams !== undefined) write(`Dosage terminé · ${details.grams} g.`, order);
+        if (details.grams !== undefined) {
+          write(`Dosage terminé · ${details.grams} g.`, order);
+        }
         break;
       case "interrupted":
-        write(`Verre retiré pendant le dosage à ${details.grams} g. Videz le verre avant de reprendre.`, order, true);
+        write(
+          `Verre retiré pendant le dosage à ${details.grams} g. Videz le verre avant de reprendre.`,
+          order,
+          true,
+        );
         break;
       case "reset-during-dose":
         write(`Dosage interrompu par la réinitialisation à ${details.grams} g.`, order, true);
         break;
-      case "collected": write("Verre retiré du plateau.", order); break;
+      case "collected":
+        write("Verre retiré du plateau.", order);
+        break;
     }
   }
 

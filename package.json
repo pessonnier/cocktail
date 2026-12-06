@@ -1,6 +1,6 @@
 {
   "name": "cocktail-maquette",
-  "version": "0.4.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,10 +11,17 @@
     "test:firmware": "python3 tools/test_firmware.py",
     "prepare:firmware": "python3 tools/prepare_firmware.py",
     "test:ui": "npm run export && node tools/check_ui.cjs",
-    "export:illustrations": "node tools/export_illustrations.mjs"
+    "export:illustrations": "node tools/export_illustrations.mjs",
+    "lint": "eslint web tests/*.test.js tools/*.cjs tools/*.mjs eslint.config.js",
+    "format": "prettier --write \"web/**/*.js\" \"tests/**/*.test.js\" \"tools/*.{cjs,mjs}\" eslint.config.js && python3 tools/format_firmware.py",
+    "format:check": "prettier --check \"web/**/*.js\" \"tests/**/*.test.js\" \"tools/*.{cjs,mjs}\" eslint.config.js && python3 tools/format_firmware.py --check",
+    "check": "npm run lint && npm run format:check && npm test && npm run test:ui && npm run test:firmware && python3 -m unittest discover -s tests -p \"*_test.py\""
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "css-tree": "3.2.1",
-    "jsdom": "31.0.1"
+    "eslint": "10.16.0",
+    "jsdom": "31.0.1",
+    "prettier": "3.7.4"
   }
 }

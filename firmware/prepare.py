@@ -2,5 +2,6 @@
 Import("env")
 from pathlib import Path
 import subprocess
+import sys
 root = Path(env.subst("$PROJECT_DIR")).parent
-subprocess.run(["python3", str(root / "tools" / "prepare_firmware.py")], check=True, cwd=root)
+subprocess.run([sys.executable, str(root / "tools" / "prepare_firmware.py")], check=True, cwd=root)

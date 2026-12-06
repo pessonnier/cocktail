@@ -1,28 +1,40 @@
 # Firmware ESP32-DevKitC V4
 
+Voir [la préparation de l’environnement](../docs/compilation.md) pour installer
+PlatformIO et les dépendances, compiler les deux profils et connaître la portée
+du profil ESP32-S3 de réserve. Le DevKit V4 reste la cible par défaut.
+
 Cible : ESP32-WROOM-32, 4 Mo de flash ; PlatformIO `esp32dev`, plateforme
 `espressif32@6.12.0` et Arduino-ESP32 2.0.17, ArduinoJson 7.4.2.
 Les dépendances sont épinglées ; cette version utilise l’API LEDC d’Arduino 2.x.
+Le dosage utilise le PWM sur IN1 du DRV8871 et le retour sur IN2, avec l’autre
+entrée basse. Deux canaux LEDC sont réservés par pompe sur la cible WROOM-32.
 Le schéma de configuration est v3. Quatre pompes sont configurées au départ,
 avec six sorties physiques possibles. P6 utilise GPIO16/17 et cible WROOM-32,
 pas WROVER. Les numéros ne changent pas après une suppression.
 
 ## Compiler et téléverser
 
-Installer PlatformIO Core et Node.js 24 / Python 3 pour le générateur. Depuis
-la racine du projet :
+Après l’installation des outils, débrancher le +5 V ATX de la carte avant de
+connecter l’USB. Exécuter les commandes depuis la racine du projet.
+Sous Windows, suivre la procédure de détection du port `COM` et d’installation
+du pilote CP210x si nécessaire.
+[Détecter le port USB sous Windows](../docs/compilation.md#détecter-le-port-usb-sous-windows)
 
 ```sh
 python3 tools/prepare_firmware.py
-pio run --project-dir firmware
-pio run --project-dir firmware --target upload
-pio run --project-dir firmware --target uploadfs
-pio device monitor --baud 115200
+python3 tools/pio.py run --project-dir firmware
+python3 tools/pio.py run --project-dir firmware --target buildfs
+python3 tools/pio.py device list
+python3 tools/pio.py run --project-dir firmware --target upload
+python3 tools/pio.py run --project-dir firmware --target uploadfs
+python3 tools/pio.py device monitor --baud 115200
 ```
 
 `upload` téléverse le programme ; `uploadfs` téléverse l’interface LittleFS.
-Si plusieurs ports série existent, ajouter `--upload-port /dev/ttyUSB0` (ou le
-port COM approprié). Débrancher le +5 V ATX de la carte avant de connecter l’USB.
+Si la détection automatique échoue ou si plusieurs ports série existent, ajouter
+`--upload-port /dev/ttyUSB0` (ou le port COM approprié) aux commandes `upload`
+et `uploadfs`.
 Aucun téléversement vers une carte physique n’a été réalisé dans cet environnement.
 
 Le script de précompilation régénère les broches, le schéma et les fichiers web.
@@ -32,6 +44,20 @@ Ne pas modifier `data/`, `include/HardwarePins.hpp` ou `include/DefaultConfig.hp
 nécessite un effacement de flash** : sauvegarder toute donnée préexistante avant
 de lancer volontairement `pio run --project-dir firmware --target erase`.
 Un simple `uploadfs` ne doit pas servir de commande de réinitialisation NVS.
+Le script `flash_layout.py` lit dans `partitions.csv` les deux adresses utilisées
+au téléversement. L’image d’initialisation OTA va à `0x29000` et le firmware à
+`0x30000` dans `app0`. Les deux adresses se trouvent après la partition NVS.
+
+Pour vérifier le démarrage avec la carte seule, l’alimenter par USB et ouvrir le
+moniteur série à 115200 bauds. Après le journal de démarrage, le firmware doit
+afficher `Wi-Fi : Code-Cocktails` et `Interface : http://192.168.4.1`. Une balance
+absente empêche le service, mais la carte doit rester démarrée.
+
+Si `rst:0x3 (SW_RESET)` et les lignes du chargeur d’amorçage se répètent,
+récupérer la dernière version de la branche `work`, fermer le moniteur et
+relancer `upload` avec le port de la carte. Vérifier que la commande se termine
+par `SUCCESS` avant de rouvrir le moniteur. Si la boucle persiste, conserver la
+fin du journal de téléversement et les lignes série qui précèdent un redémarrage.
 
 ## Mise à jour depuis la version précédente
 
@@ -52,6 +78,9 @@ le vrai `PersistentStore` avec une implémentation NVS simulée sur ordinateur.
    auxiliaire NC de l’arrêt d’urgence.
 2. Alimenter la carte, se connecter au Wi-Fi **Code-Cocktails**, sans mot de passe,
    et ouvrir `http://192.168.4.1`. La file est initialement vide.
+   L’affiche de connexion pour téléphone contient les QR codes du Wi-Fi et de la
+   carte. [PDF A4 à imprimer](../docs/affiches/affiche-wifi-code-cocktails-a4.pdf) ·
+   [PNG à partager](../docs/affiches/affiche-wifi-code-cocktails.png)
 3. Dans **Balance**, choisir une masse de référence connue, valider le zéro sur
    plateau vide, poser la référence, attendre la stabilisation, puis enregistrer.
    Retirer la masse et reprendre le service. Sans étalonnage, aucune pompe ne démarre.
@@ -64,16 +93,81 @@ le vrai `PersistentStore` avec une implémentation NVS simulée sur ordinateur.
 7. Éteindre avec S1, rallumer et vérifier que recettes, ingrédients, catégories,
    affectations et étalonnage sont revenus. La file ne doit pas être restaurée.
 
+### Si la page ne s’affiche pas
+
+Rester connecté à **Code-Cocktails** si le système signale l’absence d’Internet.
+Après avoir rejoint le réseau, saisir `http://192.168.4.1/` dans la barre
+d’adresse du navigateur.
+
+Sur Windows, vérifier la réponse de la station et celle de sa page depuis
+PowerShell.
+
+```powershell
+curl.exe --noproxy 192.168.4.1 -i --max-time 8 http://192.168.4.1/api/info
+curl.exe --noproxy 192.168.4.1 -i --max-time 8 http://192.168.4.1/
+```
+
+- Si `/api/info` renvoie `200 OK` et `code-cocktails-esp32`, la liaison HTTP avec
+  l’ESP32 fonctionne. Si `/` affiche « Fichier absent », téléverser l’interface
+  LittleFS. Fermer le moniteur série et remplacer `COM7` par le port de la carte.
+
+  ```powershell
+  python3 tools/pio.py run --project-dir firmware --target uploadfs --upload-port COM7
+  ```
+
+- Si les deux URL renvoient `200 OK`, recharger la page avec `Ctrl+F5`.
+- Si `/api/info` ne répond pas, vérifier que le PC est encore connecté à
+  **Code-Cocktails**, puis relancer le test.
+
+`request handler not found` peut apparaître pendant le service normal des
+fichiers web. Le serveur Arduino journalise ce message avant d’appeler le
+gestionnaire qui sert la page. `Connection reset by peer` indique que le client
+a interrompu la connexion. Les réponses HTTP ci-dessus permettent de savoir si
+la station et sa page sont accessibles.
+
+#### Si la page fonctionne sur PC mais pas sur Android
+
+1. Couper temporairement les données mobiles, puis vérifier que le téléphone
+   est bien connecté à **Code-Cocktails**. Si Android demande de confirmer la
+   connexion à ce réseau sans Internet, choisir de rester connecté.
+2. Saisir `http://192.168.4.1/api/info` dans Firefox, avec `http://` au début.
+   Si la réponse contient `code-cocktails-esp32`, ouvrir `http://192.168.4.1/`.
+3. En cas de délai dépassé, regarder l’adresse IP du téléphone dans les détails
+   du réseau Wi-Fi. Elle doit être de la forme `192.168.4.x`. Si elle est absente
+   ou dans une autre plage, oublier **Code-Cocktails** et se reconnecter pour
+   renouveler l’adresse.
+4. Si l’adresse IP est correcte, essayer `/api/info` dans Chrome. Si Chrome
+   affiche la réponse, vérifier si Firefox force HTTPS pour cette adresse locale.
+
 Tout client connecté au réseau ouvert peut consulter et modifier la station.
 L’ESP32 crée son réseau local ; il ne fournit pas de connexion Internet.
 
 ## Pilotage et stockage
 
 La tâche `dosage`, prioritaire et indépendante du serveur web, lit le HX711,
-contrôle la présence du verre et actionne une seule pompe PWM. Elle coupe les
+contrôle la présence du verre et autorise un seul versement PWM en parallèle des retours indépendants. Elle coupe les
 sorties sur perte de mesure >500 ms, baisse de poids >8 g, masse excessive,
 absence de progression >5 s, durée maximale ou arrêt d’urgence. La mise au point
 mécanique doit confirmer les seuils et le ralentissement final.
+
+Une pompe peut activer `returnToBottle`. Après la dose et sa stabilisation,
+`PumpReturnControl` coupe les sorties 50 ms puis autorise le sens inverse pendant
+10 s au PWM configuré, en arrière-plan, sans phase `returning`.
+La balance reste surveillée : perte de mesure et
+arrêt d’urgence interrompent tous les retours et verrouillent la station.
+Le retrait pendant un versement fait de même. Le retrait d’une boisson prête
+valide la commande et laisse les retours se terminer. La dose suivante démarre
+sans attendre un autre retour ; si sa pompe est concernée, elle interrompt ce
+retour avec 50 ms de pause avant inversion. Les retours seuls n’exigent pas de
+verre, mais tout nouveau versement exige la présence d’un verre stable après
+retrait du précédent. Configuration et étalonnage attendent la fin des retours.
+Un redémarrage ne reprend jamais un retour interrompu. La configuration NVS
+existante est complétée avec l’option désactivée sans modifier les doses ni la
+calibration. Les conditions mécaniques sont décrites dans la notice de montage.
+Au dosage suivant avec cette option, l’amorçage dispose de 15 s avant l’arrivée
+du liquide ; il utilise le PWM réglé, puis le ralentissement final reprend.
+Dès le premier gain de poids confirmé, le contrôle d’absence de progression
+revient à 5 s. La surveillance du capteur et de l’arrêt d’urgence reste continue.
 
 Le contrôle `DoseControl.hpp` est testé sur ordinateur. La lecture HX711 réalise
 25 impulsions bornées et protège l’horloge des interruptions trop longues.
@@ -104,9 +198,8 @@ Les tests C++ natifs compilent les vrais contrôles de dosage, le format CRC et,
 si la dépendance est disponible, la validation ArduinoJson. Ils ne compilent pas
 les pilotes ESP32. Le test d’interface utilise un DOM et une API simulés ; il ne
 valide pas une écriture physique en flash. Le workflow CI compile séparément le
-firmware et LittleFS avec PlatformIO.
+firmware et LittleFS avec PlatformIO, puis le programme de vérification S3.
 
-La compilation croisée locale n’a pas pu être effectuée lors de cette livraison :
-le registre PlatformIO n’était pas accessible dans l’environnement. Aucun binaire
-ESP32 prétendument validé n’est fourni. Faire réussir `pio run` avant téléversement,
-puis effectuer les essais matériels ci-dessus.
+Une compilation réussie ne valide pas le câblage, les seuils de dosage ou le
+fonctionnement du capteur sur une carte physique. Effectuer les essais matériels
+ci-dessus après téléversement.

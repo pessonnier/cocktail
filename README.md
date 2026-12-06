@@ -22,6 +22,12 @@ préparation ne reprend automatiquement après une coupure de courant.
 Voir [le montage](hardware/README.md), [le schéma](hardware/branchements.svg)
 et [la compilation / le téléversement](firmware/README.md).
 
+L’outillage s’installe avec `python3 tools/setup_firmware.py`, sous Windows/PowerShell
+comme sous Linux. Les commandes PlatformIO passent par `python3 tools/pio.py`. Le DevKit V4 reste
+la cible par défaut ; un profil ESP32-S3 séparé vérifie les bibliothèques sans
+commander de pompe. Voir [l’installation et les deux profils](docs/compilation.md),
+y compris l’installation depuis les archives officielles GitHub et PyPI.
+
 ## Carte et réglages
 
 La navigation réunit **La carte**, **La file**, **Live**, **Logs**, **Ingrédients & pompes**,
@@ -36,10 +42,16 @@ que l’intervalle entre deux lectures peuvent ne pas apparaître.
 
 - **Live** : grande masse mesurée, cible, pompe en cours, progression et bandeau
   persistant au défilement. En mode matériel, la masse brute verre + liquide est
-  également visible. Sur téléphone portrait : carte, file, puis live.
+  également visible. Un circuit animé représente les bouteilles, les moteurs et
+  les tuyaux vers un verre commun : rotation et flèches dans le sens du versement
+  ou du retour, pauses immobiles, tare du verre capturée affichée en grammes.
+  Le sens suit les PWM commandés par l’ESP32 ; la circulation est symbolique.
+  Sur téléphone portrait : carte, file, puis live.
 - **Catalogue** : quatre recettes originales, **Python Colada** dans
   **Pétillantes** et **32 classiques dans « BdD »**,
-  avec recherche, catégories et pagination de six recettes. Les fiches indiquent
+  avec recherche, catégories et pagination de six recettes. Les boissons dont
+  tous les ingrédients sont raccordés à une pompe passent en premier, avant
+  pagination, y compris dans les catégories et la recherche. Les fiches indiquent
   les gestes manuels utiles (glace, shaker, mélange). Les masses sont des bases
   modifiables, pas des conversions certifiées de recettes IBA. Toucher l’image
   d’une recette disponible l’ajoute directement à la file avec le prénom saisi.
@@ -55,7 +67,15 @@ que l’intervalle entre deux lectures peuvent ne pas apparaître.
   au départ. Le numéro identifie une sortie physique : supprimer P2 ne change
   ni P3, ni P4. Les ingrédients de la pompe supprimée deviennent sans pompe,
   et leur disponibilité dans le placard est conservée. Les sorties P5/P6 sont
-  documentées dans le schéma révision 2 ; P6 utilise GPIO16/17 sur WROOM-32.
+  documentées dans le schéma révision 5 ; P6 utilise GPIO16/17 sur WROOM-32.
+- **Retour bouteille** : option par pompe, désactivée par défaut et sauvegardée
+  avec ses réglages. Après la vérification d’une dose, le moteur s’arrête 50 ms
+  puis tourne en sens inverse pendant 10 s en arrière-plan. L’ingrédient suivant
+  démarre sans attendre ; la dernière dose vérifiée rend la boisson prête à retirer.
+  La boisson suivante peut commencer pendant les retours, après changement de verre.
+  Réutiliser une pompe interrompt son retour avec 50 ms de pause entre les sens.
+  Le live affiche les retours par pompe et la masse mesurée. Pompe
+  réversible requise ; garder la sortie hors du liquide dans le verre.
 - **Recettes** : choisir les ingrédients dans la liste, ajouter des lignes et
   définir les masses. Les ingrédients absents du référentiel peuvent être créés
   sans quitter la composition. Maximum 16 ingrédients, 500 g par recette et
@@ -101,7 +121,11 @@ npm run export
 ```
 
 `dist/cocktail-demo.html` est autonome et utilisable hors ligne. Cette démonstration
-conserve ses réglages dans le navigateur ; elle n’écrit pas dans un ESP32.
+reste en mode démo lorsqu’elle est affichée par un serveur ou intégrée dans une
+page : elle ne recherche pas de station ESP32 sur le site qui l’héberge. Son
+catalogue s’affiche aussi lorsque les requêtes réseau sont indisponibles.
+La démonstration conserve ses réglages dans le navigateur ; elle n’écrit pas dans
+un ESP32.
 Les réglages v1/v2 sont migrés en conservant les recettes existantes et en ajoutant
 la bibliothèque BdD si nécessaire. Les migrations v2/v3 conservent les pompes,
 les doses et l’étalonnage ; les nouvelles disponibilités sont décochées et
@@ -138,6 +162,17 @@ npm run test:ui
 Ces vérifications ne remplacent ni un contrôle visuel sur les appareils cibles,
 ni les essais de câblage, les mesures électriques et le dosage sur le montage.
 La compilation ESP32 se fait séparément avec PlatformIO, voir `firmware/README.md`.
+
+La vérification complète du code et des séquences est également disponible :
+
+```sh
+python3 -m pip install -r tools/requirements-quality.txt
+npm run check
+```
+
+Les conventions et les commandes de formatage sont décrites dans
+[le guide de contribution](CONTRIBUTING.md). Le [rapport de validation des retours](docs/validation-retours.md)
+détaille les changements de verre, les chevauchements et les défauts simulés.
 
 ## Sources
 

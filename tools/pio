@@ -1,0 +1,6 @@
+#!/usr/bin/env python3
+"""Raccourci Unix ; le lanceur portable est tools/pio.py."""
+from pio import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())

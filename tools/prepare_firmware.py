@@ -8,27 +8,56 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECK = "--check" in sys.argv
-wiring = json.loads((ROOT / "hardware/wiring.json").read_text())
+wiring = json.loads((ROOT / "hardware/wiring.json").read_text(encoding="utf-8"))
+if wiring["driverControl"].get("maxForwardPumps") != 1 or not wiring["driverControl"].get("parallelReturns") or not wiring["driverControl"].get("preemptReturnForDose"):
+    raise SystemExit("Ordonnancement des moteurs incompatible avec le firmware.")
+power = wiring["power"]
+if power["connectorView24"] != "mating-face-latch-up" or power["switchType"] != "maintained-SPST":
+    raise SystemExit("Vue du connecteur ou type d’interrupteur non pris en charge.")
+rows24 = power["connectorRows24"]
+if len(rows24) != 2 or any(len(row) != 12 for row in rows24) or sorted(pin for row in rows24 for pin in row) != list(range(1, 25)):
+    raise SystemExit("Repérage ATX 24 broches invalide.")
+
+def atx_connector(x, y, pitch, cell, font, roles=False):
+    """Vue de face des alvéoles, rangée près du clip en premier."""
+    parts, positions = [], {}
+    width = 11 * pitch + cell
+    parts.append(f'<rect x="{x-10}" y="{y-12}" width="{width+20}" height="{pitch+cell+24}" rx="12" fill="#eef2f5" stroke="#718b9b" stroke-width="2"/>')
+    parts.append(f'<rect x="{x+width/2-36}" y="{y-30}" width="72" height="18" rx="4" fill="#d5dfe6" stroke="#718b9b" stroke-width="2"/>')
+    for row_index, row in enumerate(rows24):
+        for column, pin in enumerate(row):
+            cx, cy = x + column * pitch, y + row_index * pitch
+            signal = "PS_ON#" if pin == power["psOnPin24"] else "COM" if pin == power["comPin24"] else "other"
+            fill = "#bfe4c8" if signal == "PS_ON#" else "#d2d7dd" if signal == "COM" else "#fff"
+            stroke = "#286d3d" if signal == "PS_ON#" else "#354454" if signal == "COM" else "#b5c3cb"
+            parts.append(f'<rect data-atx-pin="{pin}" data-signal="{signal}" x="{cx}" y="{cy}" width="{cell}" height="{cell}" rx="4" fill="{fill}" stroke="{stroke}" stroke-width="{3 if signal != "other" else 1.3}"/>')
+            number_y = cy + (cell * .43 if roles and signal != "other" else cell / 2 + font * .34)
+            parts.append(f'<text x="{cx+cell/2}" y="{number_y}" text-anchor="middle" style="font-size:{font}px;font-weight:{700 if signal != "other" else 400}">{pin}</text>')
+            if roles and signal != "other":
+                parts.append(f'<text x="{cx+cell/2}" y="{cy+cell*.8}" text-anchor="middle" style="font-size:{font*.53}px">{signal}</text>')
+            positions[pin] = (cx + cell / 2, cy)
+    return parts, positions
 
 def output(path, content):
     path = ROOT / path
     if CHECK:
-        if not path.exists() or path.read_text() != content:
+        if not path.exists() or path.read_text(encoding="utf-8") != content:
             raise SystemExit(f"Fichier généré à actualiser : {path}")
     else:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
+        path.write_text(content, encoding="utf-8")
 
 pins = "// Généré par tools/prepare_firmware.py depuis hardware/wiring.json.\n#pragma once\n#include <cstdint>\nnamespace hw {\n"
 pins += f'constexpr const char* WIFI_SSID = "{wiring["wifiSsid"]}";\n'
 pins += f'constexpr uint8_t PUMP_SLOTS = {len(wiring["pumps"])};\n'
 pins += f'constexpr uint32_t PWM_HZ = {wiring["pwmHz"]};\n'
+pins += f'constexpr uint32_t PUMP_RETURN_MS = {wiring["driverControl"]["returnDurationMs"]}, DIRECTION_PAUSE_MS = {wiring["driverControl"]["directionPauseMs"]};\n'
 for label, key in [("PUMP_IN1", "in1"), ("PUMP_IN2", "in2")]:
     pins += f'constexpr uint8_t {label}[PUMP_SLOTS] = {{{", ".join(str(p[key]) for p in wiring["pumps"])}}};\n'
 pins += f'constexpr uint8_t SCALE_DATA = {wiring["scale"]["data"]}, SCALE_CLOCK = {wiring["scale"]["clock"]}, EMERGENCY_PIN = {wiring["emergencyStop"]["pin"]};\n}}\n'
 output("firmware/include/HardwarePins.hpp", pins)
-output("web/hardware.js", '// Généré depuis hardware/wiring.json par tools/prepare_firmware.py.\nexport const pumpSlots = ' + json.dumps(wiring["pumps"], ensure_ascii=False, separators=(",", ":")) + ';\n')
-result = subprocess.run(["node", "--input-type=module", "-e", 'import {BarConfiguration} from "./web/configuration.js"; import {illustrations} from "./web/illustrations.js"; import {recipes,liquids,LIBRARY_REVISION,PYTHON_COLADA_ID} from "./web/recipes.js"; const recipe=recipes.find(item=>item.id===PYTHON_COLADA_ID); console.log(JSON.stringify({configuration:new BarConfiguration().snapshot(),illustrations,library:{revision:LIBRARY_REVISION,recipe,ingredients:Object.fromEntries(recipe.ingredients.map(dose=>[dose.liquid,liquids[dose.liquid]]))}}));'], cwd=ROOT, check=True, capture_output=True, text=True)
+output("web/hardware.js", '// Généré depuis hardware/wiring.json par tools/prepare_firmware.py.\nexport const pumpSlots = ' + json.dumps(wiring["pumps"], ensure_ascii=False, separators=(",", ":")) + ';\n' + f'export const pumpReturnDurationMs = {wiring["driverControl"]["returnDurationMs"]};\nexport const pumpDirectionPauseMs = {wiring["driverControl"]["directionPauseMs"]};\n')
+result = subprocess.run(["node", "--input-type=module", "-e", 'import {BarConfiguration} from "./web/configuration.js"; import {illustrations} from "./web/illustrations.js"; import {recipes,liquids,LIBRARY_REVISION,PYTHON_COLADA_ID} from "./web/recipes.js"; const recipe=recipes.find(item=>item.id===PYTHON_COLADA_ID); console.log(JSON.stringify({configuration:new BarConfiguration().snapshot(),illustrations,library:{revision:LIBRARY_REVISION,recipe,ingredients:Object.fromEntries(recipe.ingredients.map(dose=>[dose.liquid,liquids[dose.liquid]]))}}));'], cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8")
 catalog = json.loads(result.stdout)
 config_json = json.dumps(catalog["configuration"], ensure_ascii=False, separators=(",", ":"))
 illustration_header = '#pragma once\n#include <cstring>\nnamespace cocktail {\n'
@@ -54,7 +83,7 @@ def wire(points, color="#2478aa"):
 text(42, 48, f'Code & Cocktails — branchements, révision {wiring["revision"]}', "title")
 text(42, 78, "ATX 12 V / 5 V · ESP32-DevKitC V4 · 4 à 6 × DRV8871 (emplacements 5 et 6 optionnels) · HX711 + cellule de charge")
 box(40, 120, 350, 330, "Alimentation PC / ATX")
-for y, value in [(185, "+12 V — jaune → fusibles moteurs"), (225, "+5 V — rouge → F-ESP (1 A)"), (265, "COM — noir → masse commune"), (305, "PS_ON — vert, broche 16 / 24"), (410, "S1 fermé : alimentation allumée")]: text(60, y, value)
+for y, value in [(185, "+12 V — jaune → fusibles moteurs"), (225, "+5 V — rouge → F-ESP (1 A)"), (265, "COM — noir → masse commune"), (305, f'PS_ON — vert, broche {power["psOnPin24"]} / 24'), (410, "S1 fermé : rails principaux actifs")]: text(60, y, value)
 wire("390,300 455,300 455,350 390,350", "#427b4c")
 svg.append('<circle cx="390" cy="350" r="5" fill="white" stroke="#427b4c" stroke-width="2"/><circle cx="390" cy="380" r="5" fill="white" stroke="#427b4c" stroke-width="2"/>')
 wire("390,380 455,380 455,420 420,420 420,265 390,265", "#384853")
@@ -68,8 +97,8 @@ text(610, 257, "Sorties logiques : 3,3 V", "small")
 for index, pump in enumerate(wiring["pumps"]):
     y = 120 + index*132
     box(1100, y, 400, 112, f'DRV8871 / pompe {pump["number"]}{" (option)" if not pump["defaultEnabled"] else ""}')
-    text(1120, y+63, f'IN1 ← GPIO{pump["in1"]} · PWM 20 kHz')
-    text(1120, y+92, f'IN2 ← GPIO{pump["in2"]} · LOW')
+    text(1120, y+63, f'IN1 ← GPIO{pump["in1"]} · dosage')
+    text(1120, y+92, f'IN2 ← GPIO{pump["in2"]} · retour')
     text(1380, y+61, "VM = +12 V", "small"); text(1380, y+89, "GND = COM", "small")
     ey = 285 + index*58
     text(610, ey, f'P{pump["number"]} : GPIO{pump["in1"]} / GPIO{pump["in2"]}')
@@ -77,9 +106,10 @@ for index, pump in enumerate(wiring["pumps"]):
     svg.append(f'<circle cx="1570" cy="{y+55}" r="32" fill="#e6edf2" stroke="#6e8c9b" stroke-width="2"/>')
     text(1548, y+61, f'M{pump["number"]}', "head")
     wire(f'1500,{y+41} 1539,{y+41}'); wire(f'1500,{y+69} 1539,{y+69}')
-text(1110, 940, "OUT1 / OUT2 → les deux fils du moteur")
-text(1110, 970, "100 nF + ≥100 µF entre VM et GND, près de chaque driver", "small")
-text(1110, 1000, "10 kΩ de IN1 et IN2 vers GND ; régler ILIM selon le moteur", "small")
+text(1110, 940, f'OUT1 / OUT2 → moteur réversible · retour {wiring["driverControl"]["returnDurationMs"] // 1000} s')
+text(1110, 967, "Un versement + retours parallèles · pause de sens 50 ms", "small")
+text(1110, 993, "VM/GND : 100 nF + ≥100 µF · IN1/IN2 : rappels 10 kΩ", "small")
+text(1110, 1019, f'Pause {wiring["driverControl"]["directionPauseMs"]} ms entre les sens · ILIM selon le moteur', "small")
 text(610, 680, f'HX711 : DT GPIO{wiring["scale"]["data"]}, SCK GPIO{wiring["scale"]["clock"]}')
 text(610, 720, f'Arrêt : GPIO{wiring["emergencyStop"]["pin"]} (NC)')
 box(40, 490, 470, 240, "Distribution des alimentations")
@@ -88,6 +118,13 @@ text(60, 585, "+5 V → fusible F-ESP 1 A → broche 5V ESP32")
 text(60, 621, "COM → tous les GND, en étoile côté ATX")
 text(60, 657, "F1…F6 : selon le courant de chaque pompe")
 text(60, 698, "Ne jamais relier 12 V à l’ESP32 ou au HX711.", "small")
+box(40, 755, 470, 260, "S1 · prise ATX 24 broches")
+text(60, 811, "Face des alvéoles, côté carte mère · clip en haut", "small")
+connector, _ = atx_connector(62, 854, 35, 29, 14)
+svg.extend(connector)
+text(60, 953, f'{power["psOnPin24"]} = PS_ON# (vert) · {power["comPin24"]} = COM (noir)', "small")
+text(60, 979, "S1 maintenu entre ces deux alvéoles · ON/OFF", "small")
+text(60, 1003, "Vue agrandie : interrupteur-atx.svg", "small")
 box(40, 1050, 470, 250, "Arrêt pompes / contact auxiliaire NC")
 text(60, 1108, "3V3 → 10 kΩ → GPIO34 → contact NC → GND")
 text(60, 1149, "Fermé : 0 V, fonctionnement autorisé")
@@ -113,7 +150,7 @@ rows = "\n".join(f'| Pompe {p["number"]} | GPIO{p["in1"]} | GPIO{p["in2"]} |' fo
 output("hardware/broches.md", f'''<!-- Généré depuis wiring.json ; ne pas modifier à la main. -->
 # Affectation des broches — révision {wiring["revision"]}
 
-| Driver | IN1 (PWM) | IN2 (sens, maintenu bas) |
+| Driver | IN1 (PWM dosage, bas au retour) | IN2 (bas au dosage, PWM retour) |
 | --- | --- | --- |
 {rows}
 
@@ -124,10 +161,44 @@ Supprimer une pompe dans l’interface ne renumérote aucune autre sortie.
 - HX711 DOUT : GPIO{wiring["scale"]["data"]} ; SCK : GPIO{wiring["scale"]["clock"]}.
 - HX711 VCC/VDD : 3,3 V ; GND : COM ; RATE bas : 10 mesures/s.
 - Arrêt NC : GPIO{wiring["emergencyStop"]["pin"]}, rappel externe 10 kΩ vers 3V3, contact vers GND.
-- PWM : {wiring["pwmHz"]} Hz, 8 bits, une seule pompe active.
+- PWM : {wiring["pwmHz"]} Hz, 8 bits, deux canaux par pompe, un seul versement, retours indépendants en parallèle.
+- Retour bouteille optionnel : {wiring["driverControl"]["returnDurationMs"] // 1000} s après chaque dose ; pause de {wiring["driverControl"]["directionPauseMs"]} ms avant inversion.
 - ATX : +12 V moteurs, +5 V vers 5V ESP32 ; masse COM commune.
-- S1 : PS_ON (vert, broche 16 du connecteur ATX 24 broches) vers COM (noir).
+- S1 maintenu : PS_ON (broche {power["psOnPin24"]}, vert habituel) vers COM (broche {power["comPin24"]}, noir habituel).
+- ATX : vue des alvéoles côté carte mère, clip en haut ; 4e et 5e positions de la rangée supérieure. Voir [le détail S1](interrupteur-atx.svg).
 ''')
+
+detail = ['<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="850" viewBox="0 0 1100 850"><rect width="1100" height="850" fill="#f7fafb"/><style>text{font-family:Arial,sans-serif;fill:#203442;font-size:18px}.title{font-size:30px;font-weight:bold}.small{font-size:15px}</style>']
+def note(x, y, value, cls=""):
+    detail.append(f'<text x="{x}" y="{y}" class="{cls}">{html.escape(value)}</text>')
+note(40, 52, "S1 — interrupteur sur prise ATX 24 broches", "title")
+note(40, 91, "Extrémité du faisceau côté carte mère · vue des alvéoles · fils derrière")
+note(40, 127, "Sur un connecteur 20+4, réunir les 4 broches détachables avant le repérage.", "small")
+note(40, 169, "Câbler alimentation coupée et débranchée du secteur.")
+connector, positions = atx_connector(95, 330, 76, 62, 24, roles=True)
+detail.extend(connector)
+ps_x, ps_y = positions[power["psOnPin24"]]
+com_x, com_y = positions[power["comPin24"]]
+detail.append(f'<path d="M{ps_x} {ps_y}V220" fill="none" stroke="#286d3d" stroke-width="4"/>')
+detail.append(f'<path d="M{com_x} {com_y}V220" fill="none" stroke="#354454" stroke-width="4"/>')
+for x in [ps_x, com_x]: detail.append(f'<circle cx="{x}" cy="220" r="6" fill="white" stroke="#354454" stroke-width="2"/>')
+detail.append(f'<path d="M{ps_x} 220L{com_x-15} 193" fill="none" stroke="#354454" stroke-width="4" stroke-linecap="round"/>')
+note(477, 209, "S1 : interrupteur maintenu à 2 bornes")
+note(477, 238, "Contact fermé = ON · contact ouvert = OFF", "small")
+note(652, 281, "Clip de verrouillage")
+detail.append('<path d="M640 285L589 308" fill="none" stroke="#718b9b" stroke-width="2"/>')
+note(40, 528, "Rangée côté clip : 4e alvéole = 16 (PS_ON#), 5e alvéole = 17 (COM).")
+note(40, 582, "PS_ON# : vert habituel · COM : noir habituel. Compter les positions, même si tous les fils sont noirs.")
+note(40, 632, "ON fermé : S1 relie PS_ON# à COM ; les rails +12 V et +5 V principaux sont activés.")
+note(40, 666, "OFF ouvert : rails principaux coupés ; le +5VSB reste présent tant que le secteur est branché.")
+note(40, 716, "Montage durable : rallonge/adaptateur ATX avec raccordements isolés. Le courant moteur ne traverse pas S1.", "small")
+note(40, 750, "Ce repérage ne s’applique pas aux prises modulaires côté bloc, dont le brochage dépend du fabricant.", "small")
+detail.append('<a href="https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/how-to-test-a-psu-power-supply-unit/">')
+note(40, 808, "Repérage officiel : Corsair", "small")
+detail.append('</a>')
+note(400, 808, f'Généré depuis hardware/wiring.json · révision {wiring["revision"]}', "small")
+detail.append('</svg>')
+output("hardware/interrupteur-atx.svg", "\n".join(detail)+"\n")
 subprocess.run(["node", str(ROOT / "tools/export_illustrations.mjs"), *(["--check"] if CHECK else [])], cwd=ROOT, check=True)
 if not CHECK:
     data = ROOT / "firmware/data"

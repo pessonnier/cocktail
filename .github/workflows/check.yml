@@ -15,16 +15,37 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - run: npm test && npm run test:ui
       - run: npm run prepare:firmware && python3 tools/prepare_firmware.py --check
-      - run: pip install platformio==6.1.18
-      - run: pio pkg install --project-dir firmware
-      - run: npm run test:firmware
-      - run: pio run --project-dir firmware
-      - run: pio run --project-dir firmware --target buildfs
+      - run: pip install -r tools/requirements-firmware.txt -r tools/requirements-quality.txt
+      - run: pio pkg install --project-dir firmware --environment esp32dev --environment esp32s3
+      - run: npm run check
+      - run: pio run --project-dir firmware --environment esp32dev
+      - run: pio run --project-dir firmware --environment esp32dev --target buildfs
+      - run: pio run --project-dir firmware --environment esp32s3
       - uses: actions/upload-artifact@v4
         with:
           name: esp32-build
           path: |
             firmware/.pio/build/esp32dev/firmware.bin
             firmware/.pio/build/esp32dev/littlefs.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esp32s3-check
+          path: firmware/.pio/build/esp32s3/firmware.bin
+
+  setup-host:
+    name: Installation ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.12', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -p '*_test.py'
+      - run: python tools/setup_firmware.py --core-only
+      - run: python tools/pio.py --version

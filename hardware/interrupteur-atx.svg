@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="850" viewBox="0 0 1100 850"><rect width="1100" height="850" fill="#f7fafb"/><style>text{font-family:Arial,sans-serif;fill:#203442;font-size:18px}.title{font-size:30px;font-weight:bold}.small{font-size:15px}</style>
+<text x="40" y="52" class="title">S1 — interrupteur sur prise ATX 24 broches</text>
+<text x="40" y="91" class="">Extrémité du faisceau côté carte mère · vue des alvéoles · fils derrière</text>
+<text x="40" y="127" class="small">Sur un connecteur 20+4, réunir les 4 broches détachables avant le repérage.</text>
+<text x="40" y="169" class="">Câbler alimentation coupée et débranchée du secteur.</text>
+<rect x="85" y="318" width="918" height="162" rx="12" fill="#eef2f5" stroke="#718b9b" stroke-width="2"/>
+<rect x="508.0" y="300" width="72" height="18" rx="4" fill="#d5dfe6" stroke="#718b9b" stroke-width="2"/>
+<rect data-atx-pin="13" data-signal="other" x="95" y="330" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="126.0" y="369.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">13</text>
+<rect data-atx-pin="14" data-signal="other" x="171" y="330" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="202.0" y="369.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">14</text>
+<rect data-atx-pin="15" data-signal="other" x="247" y="330" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="278.0" y="369.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">15</text>
+<rect data-atx-pin="16" data-signal="PS_ON#" x="323" y="330" width="62" height="62" rx="4" fill="#bfe4c8" stroke="#286d3d" stroke-width="3"/>
+<text x="354.0" y="356.66" text-anchor="middle" style="font-size:24px;font-weight:700">16</text>
+<text x="354.0" y="379.6" text-anchor="middle" style="font-size:12.72px">PS_ON#</text>
+<rect data-atx-pin="17" data-signal="COM" x="399" y="330" width="62" height="62" rx="4" fill="#d2d7dd" stroke="#354454" stroke-width="3"/>
+<text x="430.0" y="356.66" text-anchor="middle" style="font-size:24px;font-weight:700">17</text>
+<text x="430.0" y="379.6" text-anchor="middle" style="font-size:12.72px">COM</text>
+<rect data-atx-pin="18" data-signal="other" x="475" y="330" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="506.0" y="369.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">18</text>
+<rect data-atx-pin="19" data-signal="other" x="551" y="330" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="582.0" y="369.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">19</text>
+<rect data-atx-pin="20" data-signal="other" x="627" y="330" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="658.0" y="369.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">20</text>
+<rect data-atx-pin="21" data-signal="other" x="703" y="330" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="734.0" y="369.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">21</text>
+<rect data-atx-pin="22" data-signal="other" x="779" y="330" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="810.0" y="369.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">22</text>
+<rect data-atx-pin="23" data-signal="other" x="855" y="330" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="886.0" y="369.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">23</text>
+<rect data-atx-pin="24" data-signal="other" x="931" y="330" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="962.0" y="369.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">24</text>
+<rect data-atx-pin="1" data-signal="other" x="95" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="126.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">1</text>
+<rect data-atx-pin="2" data-signal="other" x="171" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="202.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">2</text>
+<rect data-atx-pin="3" data-signal="other" x="247" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="278.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">3</text>
+<rect data-atx-pin="4" data-signal="other" x="323" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="354.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">4</text>
+<rect data-atx-pin="5" data-signal="other" x="399" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="430.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">5</text>
+<rect data-atx-pin="6" data-signal="other" x="475" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="506.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">6</text>
+<rect data-atx-pin="7" data-signal="other" x="551" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="582.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">7</text>
+<rect data-atx-pin="8" data-signal="other" x="627" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="658.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">8</text>
+<rect data-atx-pin="9" data-signal="other" x="703" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="734.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">9</text>
+<rect data-atx-pin="10" data-signal="other" x="779" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="810.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">10</text>
+<rect data-atx-pin="11" data-signal="other" x="855" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="886.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">11</text>
+<rect data-atx-pin="12" data-signal="other" x="931" y="406" width="62" height="62" rx="4" fill="#fff" stroke="#b5c3cb" stroke-width="1.3"/>
+<text x="962.0" y="445.15999999999997" text-anchor="middle" style="font-size:24px;font-weight:400">12</text>
+<path d="M354.0 330V220" fill="none" stroke="#286d3d" stroke-width="4"/>
+<path d="M430.0 330V220" fill="none" stroke="#354454" stroke-width="4"/>
+<circle cx="354.0" cy="220" r="6" fill="white" stroke="#354454" stroke-width="2"/>
+<circle cx="430.0" cy="220" r="6" fill="white" stroke="#354454" stroke-width="2"/>
+<path d="M354.0 220L415.0 193" fill="none" stroke="#354454" stroke-width="4" stroke-linecap="round"/>
+<text x="477" y="209" class="">S1 : interrupteur maintenu à 2 bornes</text>
+<text x="477" y="238" class="small">Contact fermé = ON · contact ouvert = OFF</text>
+<text x="652" y="281" class="">Clip de verrouillage</text>
+<path d="M640 285L589 308" fill="none" stroke="#718b9b" stroke-width="2"/>
+<text x="40" y="528" class="">Rangée côté clip : 4e alvéole = 16 (PS_ON#), 5e alvéole = 17 (COM).</text>
+<text x="40" y="582" class="">PS_ON# : vert habituel · COM : noir habituel. Compter les positions, même si tous les fils sont noirs.</text>
+<text x="40" y="632" class="">ON fermé : S1 relie PS_ON# à COM ; les rails +12 V et +5 V principaux sont activés.</text>
+<text x="40" y="666" class="">OFF ouvert : rails principaux coupés ; le +5VSB reste présent tant que le secteur est branché.</text>
+<text x="40" y="716" class="small">Montage durable : rallonge/adaptateur ATX avec raccordements isolés. Le courant moteur ne traverse pas S1.</text>
+<text x="40" y="750" class="small">Ce repérage ne s’applique pas aux prises modulaires côté bloc, dont le brochage dépend du fabricant.</text>
+<a href="https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/how-to-test-a-psu-power-supply-unit/">
+<text x="40" y="808" class="small">Repérage officiel : Corsair</text>
+</a>
+<text x="400" y="808" class="small">Généré depuis hardware/wiring.json · révision 5</text>
+</svg>

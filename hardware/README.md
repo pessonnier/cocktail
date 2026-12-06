@@ -3,6 +3,7 @@
 ![Schéma des branchements](branchements.svg)
 
 Le [schéma SVG](branchements.svg) est zoomable. [Broches détaillées](broches.md).
+Le [détail de l’interrupteur ATX](interrupteur-atx.svg) montre la prise et ses alvéoles.
 Le montage retenu est un ESP32-DevKitC V4 avec module ESP32-WROOM-32 et flash 4 Mo.
 Les GPIO choisis évitent la flash et les broches de démarrage. Quatre pompes
 sont configurées au départ, avec deux emplacements supplémentaires : P5 sur
@@ -11,7 +12,7 @@ sont utilisés par la PSRAM de certains WROVER. Vérifier le marquage de la cart
 L’ajout/suppression dans l’administration active ou retire une pompe sans
 changer le numéro ni le câblage des autres sorties.
 
-## Alimentation ATX et interrupteur général
+## Alimentation ATX et interrupteur S1
 
 Utiliser les sorties basse tension du faisceau ATX, sans ouvrir l’alimentation.
 
@@ -31,7 +32,35 @@ Utiliser les sorties basse tension du faisceau ATX, sans ouvrir l’alimentation
    la carte ESP32 ou le câble de la cellule de charge.
 
 S1 commute un signal logique de l’ATX ; le courant des moteurs ne passe pas par
-ce petit interrupteur. Le débit de 200 ml/min ne permet pas de déduire le courant.
+ce petit interrupteur. L’interrupteur arrière du bloc doit être sur **I** pour
+que S1 puisse commander les rails principaux. Quand S1 est ouvert, le +5VSB
+violet reste présent tant que le secteur est branché ; S1 ne coupe pas le secteur.
+Voir le [guide Intel, signal PS_ON#](https://www.intel.com/content/dam/www/public/us/en/documents/design-guides/resellers-power-supply-design-guide-changes.pdf).
+
+### Repérage sur la prise côté carte mère
+
+![Branchement de S1 sur la prise ATX 24 broches](interrupteur-atx.svg)
+
+Alimentation débranchée du secteur, prendre le gros connecteur **24 broches**
+du faisceau, ou le **20+4 assemblé**. Regarder la **face des alvéoles**, avec
+le **clip de verrouillage en haut** ; les fils partent derrière le connecteur.
+Sur la rangée supérieure, du côté du clip, compter depuis la gauche :
+
+| Position dans cette vue | Broche ATX | Signal | Raccordement |
+| --- | --- | --- | --- |
+| 4e alvéole | 16 | PS_ON#, vert habituel | Une borne de S1 |
+| 5e alvéole | 17 | COM, noir habituel | L’autre borne de S1 |
+
+Employer un interrupteur simple à **deux bornes et deux positions stables ON/OFF**.
+L’ordre des deux bornes de ce contact n’a pas d’importance. Pour un montage durable,
+utiliser une rallonge ou un adaptateur ATX avec raccordements isolés. Le repérage
+reste basé sur les numéros même si tous les fils sont noirs.
+Ce dessin concerne le connecteur côté carte mère ; les prises modulaires côté
+bloc d’alimentation dépendent du fabricant.
+Repère confirmé par [Corsair](https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/how-to-test-a-psu-power-supply-unit/)
+et [NZXT](https://nzxt.com/en-intl/blogs/news/psu-paperclip-test).
+
+Le débit de 200 ml/min ne permet pas de déduire le courant.
 Les fusibles F1…F6, la section des fils, le contact d’arrêt 12 V et le réglage de
 courant des drivers restent à dimensionner selon le courant nominal/de blocage
 réel de chaque pompe. Une ATX peut fournir un courant de court-circuit élevé.
@@ -47,10 +76,32 @@ Sources : [brochage / alimentation DevKitC V4](https://docs.espressif.com/projec
 ## Drivers DRV8871 et moteurs
 
 Un driver par moteur : VM au 12 V protégé, GND à COM, OUT1/OUT2 au moteur.
-IN1 reçoit le PWM 3,3 V à 20 kHz ; IN2 est maintenue basse. Les six paires de
-GPIO figurent dans [broches.md](broches.md). Une seule pompe tourne à la fois.
+Au dosage, IN1 reçoit le PWM 3,3 V à 20 kHz et IN2 reste basse. Au retour,
+IN1 reste basse et IN2 reçoit le PWM. Les deux entrées sont raccordées à leurs
+GPIO ESP32 : ne pas relier IN2 en permanence à GND. Les six paires de GPIO
+figurent dans [broches.md](broches.md) ; leur affectation reste identique.
+Le firmware utilise deux canaux LEDC par pompe (12 au total sur WROOM-32) et
+autorise un seul versement à la fois, avec les retours des autres pompes en parallèle. Une pause de 50 ms, entrées à zéro,
+sépare les deux sens.
 Un arrêt met IN1 = IN2 = 0, ce qui laisse les sorties à haute impédance ; il ne
 supprime pas instantanément les gouttes résiduelles dans les tuyaux.
+
+L’option **Retour bouteille après chaque dose · 10 s** s’active séparément pour
+chaque pompe dans **Ingrédients & pompes**. Elle nécessite une pompe capable de
+refouler en sens inverse, par exemple une pompe péristaltique réversible ; inverser
+un moteur ne garantit pas que toute pompe inverse son débit. La sortie du tuyau
+doit rester au-dessus du liquide dans le verre pour éviter d’aspirer la boisson
+vers la bouteille. Le retour s’effectue à la puissance PWM réglée pour la pompe.
+Le retour ne retarde ni l’ingrédient suivant ni le retrait de la boisson prête.
+Une nouvelle dose sur la même pompe interrompt son retour et attend seulement
+la pause de direction de 50 ms. Les retours continuent sans verre ; aucun
+versement ne démarre avant la détection et la stabilisation du nouveau verre.
+Dimensionner le rail 12 V, la distribution et leurs protections pour les moteurs
+susceptibles de fonctionner ensemble (jusqu’aux six pompes), avec leurs courants
+de démarrage et de blocage. Le courant de ces moteurs reste à mesurer.
+
+Vérifier sur le montage que 10 s conviennent à la longueur du tuyau et que la
+pompe supporte cette phase ; l’option reste désactivée sur les réglages existants.
 
 Ajouter près de chaque driver 100 nF et au moins 100 µF entre VM et GND,
 avec une tenue en tension adaptée au 12 V et à ses transitoires. Ajouter des

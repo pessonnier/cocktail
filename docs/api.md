@@ -29,7 +29,7 @@ au badge « Vous », pas à un contrôle de droits.
 L’état comporte notamment `phase`, `mass`, `measuredMass`, `grossMass`, `glass`,
 `queue`, `ingredientIndex`, `served`, `sensorReady`, `calibrationRequired`,
 `calibrating`, `zeroCaptured`, `calibrationComplete`, `calibrationReference`,
-`fault` et `configRevision`. Chaque commande inclut sa copie `recipe`.
+`fault`, `priming`, `returnRemainingMs`, `returns`, `configurationAllowed` et `configRevision`. Chaque commande inclut sa copie `recipe`.
 Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
 `calibrating` et `fault`. L’interface ne déduit pas la masse du temps écoulé.
 
@@ -40,6 +40,22 @@ Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
   est une sortie physique entre 1 et 6, unique et stable. Une affectation ne peut
   désigner une pompe absente. En supprimant une pompe, mettre ses affectations à
   `null` dans le même instantané PUT.
+- Chaque pompe peut aussi contenir `returnToBottle: true|false`. Une valeur
+  absente dans les réglages existants est migrée vers `false`. L’option est
+  sauvegardée en NVS et concerne toutes les doses utilisant cette pompe.
+  Chaque dose terminée lance un retour indépendant en arrière-plan, sans phase
+  `returning`. `returns` contient `{pump, remainingMs}` pour chaque retour actif ;
+  `returnRemainingMs` est leur maximum, ou zéro. Les 10 000 ms de rotation
+  commencent après une pause de 50 ms. Le service passe immédiatement à la dose
+  suivante ou à `ready`. Le retrait est alors normal et les retours continuent.
+  Une nouvelle dose peut interrompre le retour de sa pompe ; une pause de 50 ms
+  sépare les sens. Les autres retours continuent. L’étalonnage et l’écriture de
+  configuration sont refusés tant qu’un retour est actif. `configurationAllowed`
+  indique que les sorties ont effectivement été arrêtées et que la station peut
+  accepter les réglages, y compris au cycle exact d’expiration d’un retour.
+  Un arrêt/défaut annule tous les retours, sans reprise automatique.
+  `priming: true` signale le remplissage initial du tuyau au dosage suivant ;
+  l’amorçage dispose de 15 s avant l’arrivée du liquide.
 - Une recette contient `illustration`, choisi parmi les 28 identifiants de
   `web/illustrations.js`. Une illustration inconnue est refusée côté ESP32.
 - `libraryRevision` est un entier non négatif à préserver dans les instantanés.
@@ -48,3 +64,18 @@ Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
 
 Les fichiers web et le firmware doivent être mis à jour ensemble. Les anciennes
 configurations NVS v2 sont migrées au démarrage avant de reprendre le service.
+
+## Circuit animé et tare (0.8.0)
+
+`GET /api/state` ajoute `glassTare` (grammes du verre capturés après stabilisation,
+ou `null` avant capture et après retrait) et `motorStates`, une liste de six
+objets `{pump, direction, pwm}`. `direction` vaut `forward`, `reverse` ou `stopped` ;
+`pwm` est la consigne effectivement écrite dans les canaux LEDC, entre 0 et 255.
+L’arrêt logiciel remet également cet instantané à zéro. Les pauses de sens de
+50 ms sont donc visibles comme des moteurs arrêtés, même si un retour est prévu.
+
+Il ne s’agit pas d’une mesure de vitesse de rotation ni d’un débitmètre. Le live
+anime symboliquement les sens commandés, conserve la masse HX711 comme mesure,
+et arrête les animations en cas de perte de connexion. Un firmware ne transmettant
+pas `motorStates` affiche un état indisponible, sans inventer une rotation à
+partir de la phase de service. Ces champs n’affectent ni le dosage ni la NVS.
