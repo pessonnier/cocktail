@@ -1577,10 +1577,44 @@ footer > span:last-child { font-size: 11px; }
 }
 @media (max-width: 640px) {
   .topbar { padding: 16px 16px 0; gap: 12px; }
-  .topbar nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 10px; font-size: 14px; }
-  .topbar nav a { grid-column: span 2; justify-content: center; white-space: normal; text-align: center; line-height: 1.3; }
-  .topbar nav a[data-tab] { grid-column: span 3; }
+  .topbar nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 10px; font-size: 14px; }
+  .topbar nav a { justify-content: center; white-space: normal; text-align: center; line-height: 1.3; }
+  .topbar nav a[data-tab] { grid-column: span 2; }
   .topbar .header-actions { gap: 6px; }
   .topbar .demo-badge { display: none; }
   .notification-panel { top: 66px; right: 16px; }
+}
+
+.logs-page { padding-top: 32px; padding-bottom: 48px; min-height: 65vh; }
+.logs-card { padding: 0; overflow: hidden; }
+.logs-toolbar { padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.logs-toolbar input { accent-color: var(--green); }
+.logs-empty { padding: 18px 20px; }
+#logs-list { list-style: none; margin: 0; padding: 0; max-height: 65vh; overflow-y: auto; }
+#logs-list:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; }
+.log-entry {
+  display: grid;
+  grid-template-columns: max-content 67px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 13px 20px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.log-entry + .log-entry { border-top: 1px solid var(--line); }
+.log-entry time, .log-level { font: 12px/1.5 var(--mono); }
+.log-entry time { padding-block: 2px; }
+.log-level {
+  justify-self: start;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #e9eddf;
+  color: #355438;
+}
+.log-incident { background: #fcf1ec; }
+.log-incident .log-level { background: #f5ded3; color: #843a25; }
+@media (max-width: 640px) {
+  .log-entry { grid-template-columns: max-content 1fr; gap: 4px 10px; padding: 10px 14px; }
+  .log-entry > :last-child { grid-column: 1 / -1; }
 }

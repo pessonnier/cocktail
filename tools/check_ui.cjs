@@ -43,7 +43,7 @@ assert.equal(dom.window.document.querySelectorAll('.recipe-card').length, 6);
 assert.ok(!dom.window.document.body.textContent.includes('Réglages enregistrés dans ce navigateur'));
 assert.ok(!dom.window.document.body.textContent.includes('Accès libre'));
 assert.equal($('#admin-toggle'), null);
-assert.equal(dom.window.document.querySelectorAll('.topbar nav a').length, 7);
+assert.equal(dom.window.document.querySelectorAll('.topbar nav a').length, 8);
 assert.equal(dom.window.document.querySelector('.admin-tabs'), null);
 await click('#tab-recipes'); assert.equal($('#panel-recipes').hidden, false); assert.equal($('#shop-main').hidden, true);
 assert.equal($('#settings-title-text').textContent, 'Recettes');
@@ -75,7 +75,19 @@ assert.equal(Number($('#queue-count').textContent), beforeImageOrder + 1);
 assert.equal($('#recipe-dialog').hasAttribute('open'), false);
 await click('#place-glass'); await tick(12);
 assert.equal($('#live-mass').textContent, '36,0 g');
-await click('#remove-glass'); await click('#tab-drinks');
+await click('#remove-glass');
+await click('#nav-logs');
+assert.equal($('#logs').hidden, false);
+assert.equal($('#nav-logs').getAttribute('aria-current'), 'page');
+assert.match($('#logs-list').textContent, /Tare de la balance/);
+assert.match($('#logs-list').textContent, /arrêt après 36 g/);
+$('#logs-incidents').checked = true;
+$('#logs-incidents').dispatchEvent(new dom.window.Event('change'));
+assert.equal(dom.window.document.querySelectorAll('#logs-list li:not([hidden])').length, 1);
+assert.match($('#logs-list li:not([hidden])').textContent, /Verre retiré pendant le dosage à 36 g/);
+assert.ok($('#logs-list time').dateTime);
+await click('#tab-drinks');
+assert.equal($('#logs').hidden, true);
 assert.equal($('#ingredient-count').textContent, '72');
 assert.equal($('#drink-name'), null, 'No duplicate name field');
 assert.equal($('#pump-count').textContent, '4');
@@ -159,7 +171,7 @@ assert.equal(blocked.$('#ingredient-count').textContent, '72');
 const { BarConfiguration } = await import(pathToFileURL(path.join(root, 'web/configuration.js')).href);
 let persisted = new BarConfiguration().snapshot();
 const initial = () => ({ queue: [], phase: 'waiting', mass: 0, measuredMass: 0, grossMass: 0, glass: false, served: 0, ingredientIndex: 0, calibrating: false, zeroCaptured: false, calibrationComplete: false, calibrationReference: 200, sensorReady: true, calibrationRequired: true, fault: '', configRevision: persisted.revision });
-let state = initial(), rejectSave = false, writes = 0;
+let state = initial(), rejectSave = false, failState = false, writes = 0;
 const station = { fetch: async (url, options={}) => {
   const path = url.replace('/api/', ''); let status = 200, result;
   const body = options.body ? JSON.parse(options.body) : {};
@@ -168,7 +180,10 @@ const station = { fetch: async (url, options={}) => {
   else if (path === 'config') {
     if (rejectSave || body.revision !== persisted.revision) { status = 409; result = { error: 'Réglages modifiés. Rechargez-les.' }; }
     else { persisted = { ...copy(body), revision: persisted.revision+1 }; state.configRevision = persisted.revision; writes++; result = persisted; }
-  } else if (path === 'state') result = state;
+  } else if (path === 'state') {
+    if (failState) throw new Error('Station indisponible');
+    result = state;
+  }
   else if (path === 'calibration/start') { state.calibrating = true; state.phase = 'calibrating'; state.calibrationReference = body.referenceGrams; result = state; }
   else if (path === 'calibration/zero') { state.zeroCaptured = true; result = state; }
   else if (path === 'calibration/reference') {
@@ -195,6 +210,22 @@ assert.equal(device.$('#reference-controls').hidden, true);
 await device.click('#capture-reference'); assert.equal(persisted.calibration.referenceGrams, 500);
 assert.equal(writes, 2, 'One persistent calibration write');
 state.measuredMass = state.grossMass = 0; await device.tick(); await device.click('#cancel-calibration');
+await device.click('#nav-logs');
+assert.match(device.$('#logs-source').textContent, /ESP32/);
+state.queue = [{ id: 1, name: 'Alex', recipe: copy(persisted.recipes[0]) }];
+state.glass = true; state.phase = 'stabilizing'; await device.tick();
+const doses = state.queue[0].recipe.ingredients;
+state.ingredientIndex = doses.findIndex((item) => persisted.liquids[item.liquid].pump);
+const pump = persisted.liquids[doses[state.ingredientIndex].liquid].pump;
+state.phase = 'filling'; await device.tick();
+assert.match(device.$('#logs-list').textContent, /Tare du verre effectuée/);
+assert.match(device.$('#logs-list').textContent, new RegExp(`Pompe ${pump}.*dosage en cours`));
+state.phase = 'fault'; state.fault = 'Capteur débranché ou saturé.'; await device.tick(2);
+assert.equal(device.$('#logs-list .log-incident').textContent.includes(state.fault), true);
+failState = true; await device.tick(2);
+assert.equal(device.dom.window.document.querySelectorAll('#logs-list .log-incident').length, 2);
+failState = false; await device.tick();
+assert.match(device.$('#logs-list li').textContent, /Connexion à l’ESP32 rétablie/);
 state = initial();
 const rebooted = await open({ station }); await rebooted.click('#tab-drinks'); await rebooted.click('#tab-scale');
 assert.equal(rebooted.$('#calibration-reference').value, '500', 'Settings read from device after simulated reboot');

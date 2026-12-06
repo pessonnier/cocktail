@@ -24,9 +24,15 @@ et [la compilation / le téléversement](firmware/README.md).
 
 ## Carte et réglages
 
-La navigation réunit **La carte**, **La file**, **Live**, **Ingrédients & pompes**,
+La navigation réunit **La carte**, **La file**, **Live**, **Logs**, **Ingrédients & pompes**,
 **Recettes**, **Catégories** et **Balance**. Tous les accès restent visibles sur
 téléphone, avec des cibles tactiles de 48 px au minimum.
+
+**Logs** affiche les étapes observées pendant le service, avec leur heure de
+réception, et signale les défauts remontés par l’ESP32 ou les pertes de connexion.
+Le filtre **Incidents uniquement** isole les anomalies. Le navigateur conserve
+les 200 dernières entrées jusqu’au rechargement. Les transitions plus brèves
+que l’intervalle entre deux lectures peuvent ne pas apparaître.
 
 - **Live** : grande masse mesurée, cible, pompe en cours, progression et bandeau
   persistant au défilement. En mode matériel, la masse brute verre + liquide est

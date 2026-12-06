@@ -47,9 +47,15 @@ export class RemoteDispenser {
     this.acceptedSequence = sequence;
     const previousId = this.current?.id;
     const previousPhase = this.phase;
+    const previous = this.initialized ? {
+      connected: this.connected, phase: this.phase, glass: this.glass,
+      ingredientIndex: this.ingredientIndex, order: this.current,
+      fault: this.fault, sensorReady: this.sensorReady, calibrating: this.calibrating,
+    } : null;
     Object.assign(this, state);
     this.queue = state.queue.map((order) => ({ ...order, mine: order.clientId === this.clientId }));
     this.connected = true;
+    this.onEvent("station-state", this.current, { previous, state });
     if (this.initialized) {
       if (this.current && this.current.id !== previousId && !this.calibrating) this.onEvent("turn", this.current);
       if (this.phase === "ready" && previousPhase !== "ready") this.onEvent("ready", this.current);
@@ -60,7 +66,13 @@ export class RemoteDispenser {
   async refresh() {
     const sequence = ++this.sequence;
     try { this.accept(await this.api.request("state"), sequence); }
-    catch (error) { this.connected = false; throw error; }
+    catch (error) {
+      if (this.connected && sequence >= (this.acceptedSequence ?? 0)) {
+        this.connected = false;
+        this.onEvent("station-offline");
+      }
+      throw error;
+    }
   }
   async add(recipeId, name) { return (await this.command("orders", { recipeId, name, clientId: this.clientId })).order; }
   async cancel(id) { return (await this.command(`orders/${id}/cancel`)).cancelled; }

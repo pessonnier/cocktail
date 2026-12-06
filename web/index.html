@@ -29,6 +29,7 @@
         <a id="nav-menu" href="#menu" class="nav-active" aria-current="page">La carte</a>
         <a id="nav-queue" href="#queue">La file <span id="nav-count" class="count">2</span></a>
         <a id="nav-live" href="#live">Live</a>
+        <a id="nav-logs" href="#logs">Logs</a>
         <a id="tab-drinks" href="#ingredients" data-tab="drinks" aria-controls="panel-drinks">Ingrédients &amp; pompes</a>
         <a id="tab-recipes" href="#recettes" data-tab="recipes" aria-controls="panel-recipes">Recettes</a>
         <a id="tab-categories" href="#categories" data-tab="categories" aria-controls="panel-categories">Catégories</a>
@@ -245,6 +246,23 @@
           </div>
         </aside>
       </div>
+    </main>
+
+    <main id="logs" class="logs-page" aria-labelledby="logs-title" hidden>
+      <div class="admin-heading">
+        <div>
+          <h1 id="logs-title" tabindex="-1">Logs<span class="orange-dot">.</span></h1>
+          <p id="logs-source">Événements de la station simulée.</p>
+        </div>
+        <a class="secondary-button" href="#live">Voir le Live</a>
+      </div>
+      <section class="admin-card logs-card" aria-label="Journal de la station">
+        <div class="logs-toolbar">
+          <label class="checkbox-field"><input id="logs-incidents" type="checkbox" /> Incidents uniquement</label>
+        </div>
+        <p id="logs-empty" class="logs-empty" hidden>Aucun incident enregistré.</p>
+        <ol id="logs-list" aria-label="Événements du plus récent au plus ancien" tabindex="0"></ol>
+      </section>
     </main>
 
     <main id="admin-main" hidden>

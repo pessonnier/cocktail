@@ -4,6 +4,7 @@ import { Dispenser } from "./simulator.js";
 import { BarConfiguration, STORAGE_KEY } from "./configuration.js";
 import { setupAdmin } from "./admin.js";
 import { connectStation, RemoteDispenser } from "./api.js";
+import { setupStationLogs } from "./logs.js";
 
 async function startApplication() {
 const $ = (selector) => document.querySelector(selector);
@@ -25,6 +26,8 @@ let configuration;
 try { configuration = new BarConfiguration(api ? await api.loadConfiguration() : saved); }
 catch (error) { if (api) throw error; configuration = new BarConfiguration(); showToast("Les réglages sauvegardés sont invalides. Le catalogue initial a été chargé.", true); }
 if (configuration.catalogUpdatePending) showToast("Le catalogue est plein. Libérez une place pour ajouter Python Colada.", true);
+const logs = setupStationLogs(configuration, formatMass);
+if (api) $("#logs-source").textContent = "Événements observés depuis l’ESP32 pendant cette session.";
 async function saveConfiguration() {
   if (api) configuration.replace(await api.saveConfiguration(configuration.snapshot()));
   else {
@@ -41,7 +44,8 @@ function notify(message) {
   $("#notification-list").replaceChildren(...notifications.map((text) => { const li = document.createElement("li"); li.textContent = text; return li; }));
   $("#notification-dot").hidden = !$("#notification-panel").hidden; showToast(message);
 }
-function onMachineEvent(type, order) {
+function onMachineEvent(type, order, details) {
+  logs.onEvent(type, order, details);
   if (seeding) return;
   if (type === "turn") notify(`${order.name}, c’est votre tour ! Posez un verre vide pour votre ${order.recipe.name}.`);
   if (type === "ready") notify(`${order.name}, votre ${order.recipe.name} est prêt !`);
@@ -49,7 +53,9 @@ function onMachineEvent(type, order) {
   if (type === "fault") showToast(machine.fault || "Préparation arrêtée. Vérifiez la station.", true);
 }
 const machine = api ? new RemoteDispenser(api, configuration, clientId, onMachineEvent) : new Dispenser(onMachineEvent, configuration);
-if (api) await machine.refresh();
+if (api) {
+  try { await machine.refresh(); } catch { /* La prochaine lecture retentera la connexion. */ }
+}
 const admin = setupAdmin({ machine, configuration, saveConfiguration, reloadConfiguration, onChange: () => { renderRecipes(); render(); }, escapeHtml, showToast, formatMass });
 $(".demo-badge").textContent = api ? "ESP32 connecté" : "Démo";
 $("#simulation-controls").hidden = Boolean(api); $("#demo-note").hidden = Boolean(api);
@@ -148,7 +154,12 @@ $("#queue-list").addEventListener("click", async (event) => {
 });
 $("#place-glass").addEventListener("click", () => { try { if (machine.placeGlass()) interrupted = false; render(); } catch (error) { showToast(error.message, true); } });
 $("#remove-glass").addEventListener("click", () => { machine.removeGlass(); render(); });
-$("#reset-demo").addEventListener("click", () => { if (!machine.calibrating) seedDemo(); });
+$("#reset-demo").addEventListener("click", () => {
+  if (!machine.calibrating) {
+    seedDemo();
+    logs.write("Station simulée réinitialisée.");
+  }
+});
 for (const [id, action] of [["emergency-stop", "emergencyStop"], ["reset-fault", "resetFault"]]) $("#" + id).addEventListener("click", async () => { try { await machine[action](); render(); } catch (error) { showToast(error.message, true); } });
 function closeNotifications() { $("#notification-panel").hidden = true; $("#notification-toggle").setAttribute("aria-expanded", "false"); }
 $("#notification-toggle").addEventListener("click", () => { const panel = $("#notification-panel"); panel.hidden = !panel.hidden; $("#notification-toggle").setAttribute("aria-expanded", String(!panel.hidden)); $("#notification-dot").hidden = true; });
@@ -166,7 +177,10 @@ setInterval(async () => {
   } else if (machine.phase === "filling") { machine.tick(); render(); }
 }, machine.remote ? 250 : 100);
 renderRecipes();
-if (!machine.remote) seedDemo(); else render();
+if (!machine.remote) {
+  seedDemo();
+  logs.write("Station simulée démarrée.");
+} else render();
 }
 startApplication().catch((error) => {
   document.querySelector("#station-description").textContent = error.message;

@@ -82,7 +82,10 @@ export function setupAdmin({ machine, configuration, saveConfiguration, reloadCo
   const navigation = [...document.querySelectorAll(".topbar nav a")];
   function showPage(link, { scroll = false, focus = false } = {}) {
     const settings = Boolean(link.dataset.tab);
-    $("#shop-main").hidden = settings; $("#admin-main").hidden = !settings;
+    const logs = link.id === "nav-logs";
+    $("#shop-main").hidden = settings || logs;
+    $("#admin-main").hidden = !settings;
+    $("#logs").hidden = !logs;
     for (const item of navigation) {
       item.classList.toggle("nav-active", item === link);
       if (item === link) item.setAttribute("aria-current", "page");
@@ -94,6 +97,9 @@ export function setupAdmin({ machine, configuration, saveConfiguration, reloadCo
       $("#calibration-reference").value = machine.calibrating ? machine.calibrationReference || machine.calibrationSession?.referenceGrams || configuration.calibration.referenceGrams : configuration.calibration.referenceGrams;
       renderLists();
       if (focus) $("#settings-title").focus({ preventScroll: true });
+      if (scroll) window.scrollTo({ top: 0 });
+    } else if (logs) {
+      if (focus) $("#logs-title").focus({ preventScroll: true });
       if (scroll) window.scrollTo({ top: 0 });
     } else if (scroll) $(link.hash)?.scrollIntoView?.({ block: "start" });
     $("#notification-panel").hidden = true;
@@ -107,7 +113,7 @@ export function setupAdmin({ machine, configuration, saveConfiguration, reloadCo
     const link = event.target.closest("a"); if (!link || !navigation.includes(link)) return;
     event.preventDefault();
     if (location.hash !== link.hash) history.pushState(null, "", link.hash);
-    showPage(link, { scroll: true, focus: Boolean(link.dataset.tab) });
+    showPage(link, { scroll: true, focus: true });
   });
   $(".brand").addEventListener("click", (event) => {
     event.preventDefault();

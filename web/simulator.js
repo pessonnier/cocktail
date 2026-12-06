@@ -14,6 +14,8 @@ export class Dispenser {
   }
 
   reset() {
+    const interruptedOrder = this.phase === "filling" ? this.current : null;
+    const grams = this.mass;
     this.queue = [];
     this.nextId = 1;
     this.glass = false;
@@ -26,6 +28,7 @@ export class Dispenser {
     this.referenceMass = 0;
     this.zeroCaptured = false;
     this.calibrationComplete = false;
+    if (interruptedOrder) this.onEvent("reset-during-dose", interruptedOrder, { grams });
   }
 
   get current() {
@@ -106,6 +109,7 @@ export class Dispenser {
     this.ingredientMass = 0;
     this.phase = "filling";
     this.onEvent("filling", this.current);
+    this.onEvent("pump-started", this.current, { item: this.recipe.ingredients[0] });
     return true;
   }
 
@@ -119,12 +123,15 @@ export class Dispenser {
     this.ingredientMass += dose;
     this.mass += dose;
     if (this.ingredientMass >= item.grams) {
+      this.onEvent("pump-stopped", this.current, { item, grams: this.ingredientMass });
       this.ingredientIndex++;
       this.ingredientMass = 0;
       if (this.ingredientIndex === this.recipe.ingredients.length) {
         this.mass = totalMass(this.recipe);
         this.phase = "ready";
-        this.onEvent("ready", this.current);
+        this.onEvent("ready", this.current, { grams: this.mass });
+      } else {
+        this.onEvent("pump-started", this.current, { item: this.recipe.ingredients[this.ingredientIndex] });
       }
     }
   }
@@ -140,7 +147,10 @@ export class Dispenser {
     } else {
       // L'interruption ne valide pas la boisson. Un verre VIDE est requis
       // pour recommencer la même commande depuis zéro.
-      this.onEvent("interrupted", this.current);
+      this.onEvent("pump-stopped", this.current, {
+        item: this.recipe.ingredients[this.ingredientIndex], grams: this.ingredientMass,
+      });
+      this.onEvent("interrupted", this.current, { grams: this.mass });
     }
     this.phase = "waiting";
     this.mass = 0;

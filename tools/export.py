@@ -8,7 +8,7 @@ import re
 root = Path(__file__).resolve().parents[1]
 web = root / "web"
 scripts = ["const modules = {};"]
-for name in ("hardware.js", "illustrations.js", "recipes.js", "catalog.js", "configuration.js", "scale.js", "simulator.js", "api.js", "admin.js", "app.js"):
+for name in ("hardware.js", "illustrations.js", "recipes.js", "catalog.js", "configuration.js", "scale.js", "simulator.js", "api.js", "admin.js", "logs.js", "app.js"):
     source = (web / name).read_text()
     exports = re.findall(r"^export (?:const|class|(?:async )?function) (\w+)", source, flags=re.MULTILINE)
     def inline_import(match):
