@@ -41,12 +41,14 @@ def atx_connector(x, y, pitch, cell, font, roles=False):
 
 def output(path, content):
     path = ROOT / path
+    expected = content.encode("utf-8")
+    if path.exists() and path.read_bytes() == expected:
+        return
     if CHECK:
-        if not path.exists() or path.read_text(encoding="utf-8") != content:
-            raise SystemExit(f"Fichier généré à actualiser : {path}")
-    else:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
+        raise SystemExit(f"Fichier généré à actualiser : {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # L'écriture binaire préserve les fins de ligne LF imposées par Git sous Windows.
+    path.write_bytes(expected)
 
 version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
 if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", version):
