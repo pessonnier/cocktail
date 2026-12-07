@@ -161,6 +161,11 @@ export class RemoteDispenser {
   stopCalibration() {
     return this.command("calibration/finish");
   }
+  cancelCalibration() {
+    return this.command(
+      Array.isArray(this.calibrationEvents) ? "calibration/cancel" : "calibration/finish",
+    );
+  }
   emergencyStop() {
     return this.command("stop");
   }

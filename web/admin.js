@@ -12,13 +12,15 @@ export function setupAdmin({
   escapeHtml: safe,
   showToast,
   formatMass,
+  logCalibration,
 }) {
   const $ = (selector) => document.querySelector(selector);
   const newId = (prefix) =>
     `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   let pendingDelete,
     recipeDoses = [],
-    saving = false;
+    saving = false,
+    calibratingRequest = false;
   function feedback(selector, message, error = false) {
     $(selector).textContent = message;
     $(selector).classList.toggle("error", error);
@@ -135,38 +137,80 @@ export function setupAdmin({
   }
   function renderLive() {
     const active = machine.calibrating;
+    const diagnostic = machine.calibrationDiagnostic;
+    const reachable = !machine.remote || machine.connected;
+    const actionLocked = calibratingRequest || !reachable || machine.phase === "fault";
     const reference = active
       ? machine.calibrationReference || machine.calibrationSession?.referenceGrams || 200
       : Number($("#calibration-reference").value);
     $("#admin-mass").textContent = `${formatMass(machine.measuredMass)} g`;
     $("#admin-busy").hidden = canEditConfiguration(machine);
     $("#start-calibration").hidden = active;
-    $("#start-calibration").disabled = !canEditConfiguration(machine);
+    $("#start-calibration").disabled = calibratingRequest || !canEditConfiguration(machine);
     $("#calibration-reference").disabled = active;
     $("#reference-label").textContent = reference;
     $("#cancel-calibration").hidden = !active;
-    $("#cancel-calibration").textContent = machine.calibrationComplete
-      ? "Reprendre le service"
-      : "Quitter l’étalonnage";
+    $("#cancel-calibration").disabled = calibratingRequest || !reachable;
     $("#reference-controls").hidden = !active || machine.remote;
     $("#capture-zero").disabled =
-      !active || machine.calibrationComplete || (!machine.remote && machine.referenceMass !== 0);
+      !active ||
+      actionLocked ||
+      machine.zeroCaptured ||
+      diagnostic?.canCaptureZero === false ||
+      (!machine.remote && machine.referenceMass !== 0);
     $("#capture-reference").disabled =
       !active ||
+      actionLocked ||
       machine.calibrationComplete ||
       !machine.zeroCaptured ||
+      diagnostic?.canCaptureReference === false ||
       (!machine.remote && machine.referenceMass !== reference);
+    $("#finish-calibration").disabled =
+      !active || actionLocked || !machine.calibrationComplete || diagnostic?.canFinish === false;
     $("#reference-empty").setAttribute("aria-pressed", String(machine.referenceMass === 0));
     $("#reference-loaded").setAttribute(
       "aria-pressed",
       String(machine.referenceMass === reference),
     );
     $("#reference-loaded").textContent = `Poser ${reference} g`;
-    $("#reference-loaded").disabled = !machine.zeroCaptured;
+    $("#reference-empty").disabled = calibratingRequest;
+    $("#reference-loaded").disabled = calibratingRequest || !machine.zeroCaptured;
     $("#zero-step").classList.toggle("complete", Boolean(machine.zeroCaptured));
     $("#reference-step").classList.toggle("complete", Boolean(machine.calibrationComplete));
+    const currentStep = machine.calibrationComplete
+      ? "finish-step"
+      : machine.zeroCaptured
+        ? "reference-step"
+        : "zero-step";
+    for (const id of ["zero-step", "reference-step", "finish-step"]) {
+      const step = $("#" + id);
+      if (active && id === currentStep) {
+        step.setAttribute("aria-current", "step");
+      } else {
+        step.removeAttribute("aria-current");
+      }
+    }
+    const signal = $("#calibration-signal");
+    signal.hidden = !active || (!diagnostic && reachable);
+    const signalText = !reachable
+      ? "Connexion interrompue. Attendez la reconnexion pour continuer ou quitter."
+      : diagnostic?.message || "";
+    if (signal.textContent !== signalText) {
+      signal.textContent = signalText;
+    }
+    const samples = $("#calibration-samples");
+    samples.hidden = !active || !diagnostic || !reachable;
+    if (!samples.hidden) {
+      const count = Math.min(diagnostic.samples, diagnostic.requiredSamples);
+      const range = Number.isFinite(diagnostic.rawRange)
+        ? ` · variation ${Math.round(diagnostic.rawRange)} points bruts`
+        : "";
+      samples.textContent = `${count} / ${diagnostic.requiredSamples} mesures requises${range}`;
+    }
     $("#calibration-status").textContent = !active
-      ? "Balance disponible"
+      ? machine.phase === "fault"
+        ? "Station arrêtée · voir le Live"
+        : "Étalonnage inactif"
       : machine.calibrationComplete
         ? "Étalonnage enregistré · retirez la masse"
         : machine.zeroCaptured
@@ -605,15 +649,31 @@ export function setupAdmin({
 
   $("#calibration-reference").addEventListener("input", renderLive);
   async function calibrationAction(action, message) {
-    const previous = configuration.snapshot();
+    if (calibratingRequest) {
+      return;
+    }
+    calibratingRequest = true;
+    const previous = machine.remote ? null : configuration.snapshot();
+    renderLive();
     try {
       await action();
-      feedback("#calibration-feedback", message);
-      renderLive();
+      const result = machine.phase === "fault" ? `${message} ${machine.fault}` : message;
+      feedback("#calibration-feedback", result, machine.phase === "fault");
+      if (!machine.remote || !Array.isArray(machine.calibrationEvents)) {
+        logCalibration(result, machine.phase === "fault");
+      }
       onChange();
     } catch (error) {
-      configuration.replace(previous);
+      if (previous) {
+        configuration.replace(previous);
+      }
       feedback("#calibration-feedback", error.message, true);
+      if (!machine.remote || !Array.isArray(machine.calibrationEvents)) {
+        logCalibration(error.message, true);
+      }
+    } finally {
+      calibratingRequest = false;
+      renderLive();
     }
   }
   $("#start-calibration").addEventListener("click", () =>
@@ -651,13 +711,21 @@ export function setupAdmin({
     renderLive();
     onChange();
   });
-  $("#cancel-calibration").addEventListener("click", () =>
+  $("#finish-calibration").addEventListener("click", () =>
     calibrationAction(async () => {
       if (!machine.remote && machine.referenceMass !== 0) {
         throw new Error("Retirez d’abord la masse de référence.");
       }
       await machine.stopCalibration();
     }, "Service repris."),
+  );
+  $("#cancel-calibration").addEventListener("click", () =>
+    calibrationAction(
+      () => (machine.remote ? machine.cancelCalibration() : machine.stopCalibration()),
+      machine.calibrationComplete
+        ? "Étalonnage quitté. La référence enregistrée est conservée."
+        : "Étalonnage annulé. Le réglage précédent est conservé.",
+    ),
   );
   return { renderLive, renderLists };
 }

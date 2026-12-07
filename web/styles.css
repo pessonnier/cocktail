@@ -1286,6 +1286,7 @@ footer > span:last-child { font-size: 11px; }
 .calibration-steps li { display: flex; gap: 14px; }
 .step-number { flex-shrink: 0; border-radius: 50%; width: 34px; height: 34px; background: #edf0e4; border: 1px solid #cfd9c3; display: flex; align-items: center; justify-content: center; font: 16px var(--mono); }
 .calibration-steps .complete .step-number { color: white; background: #4a6e3d; border-color: #4a6e3d; }
+.calibration-steps [aria-current="step"] .step-number { border-color: #4a6e3d; box-shadow: 0 0 0 2px #cbd9bf; }
 .calibration-steps p { font-size: 14px; color: #64765a; margin: 7px 0 13px; }
 .scale-monitor { display: flex; flex-direction: column; gap: 20px; background: #2c3c31; color: #f3f5e9; }
 .scale-monitor .eyebrow, .scale-monitor .subtle, .scale-monitor .calibration-saved { color: #c2d1b5; }

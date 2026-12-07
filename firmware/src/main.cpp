@@ -70,13 +70,33 @@ std::array<String, hw::PUMP_SLOTS> manualLiquids{};
 float lastManualDoseMass = 0;
 uint32_t nextOrderId = 1;
 bool zeroCaptured = false, calibrationComplete = false, storageReady = false;
+bool scaleSaturated = false;
 float grossMass = 0;
 long latestRaw = 0, samples[SAMPLE_WINDOW] = {};
 size_t sampleCount = 0, sampleCursor = 0;
 uint32_t lastSampleAt = 0;
-double calibrationZero = 0, calibrationReference = 200;
+double calibrationZero = 0, calibrationReference = 200, calibrationZeroRange = 0;
 StationControl station;
 PumpOutputs appliedOutputs{};
+
+enum class CalibrationSignal { Collecting, Missing, Saturated, Unstable, Stable };
+CalibrationSignal pendingSignal = CalibrationSignal::Collecting;
+CalibrationSignal reportedSignal = CalibrationSignal::Collecting;
+uint32_t calibrationSignalSince = 0;
+struct CalibrationEvent {
+  uint32_t id;
+  const char* message;
+  bool incident;
+};
+std::deque<CalibrationEvent> calibrationEvents;
+uint32_t nextCalibrationEventId = 1;
+
+void logCalibration(const char* message, bool incident = false) {
+  if (calibrationEvents.size() == 16) {
+    calibrationEvents.pop_front();
+  }
+  calibrationEvents.push_back({nextCalibrationEventId++, message, incident});
+}
 
 bool calibrated() {
   return !configuration["calibration"]["calibratedAt"].isNull();
@@ -110,8 +130,69 @@ bool stableWeight(uint32_t now = millis()) {
          rawRange() / std::fabs(configuration["calibration"]["countsPerGram"].as<double>()) <
              limits::MASS_STABILITY_RANGE_G;
 }
+CalibrationSignal calibrationSignal(uint32_t now = millis()) {
+  if (scaleSaturated) {
+    return CalibrationSignal::Saturated;
+  }
+  if (now - lastSampleAt > limits::SENSOR_TIMEOUT_MS) {
+    return CalibrationSignal::Missing;
+  }
+  if (!sensorReady(now)) {
+    return CalibrationSignal::Collecting;
+  }
+  return rawRange() < STABLE_RAW_RANGE ? CalibrationSignal::Stable : CalibrationSignal::Unstable;
+}
+const char* calibrationSignalMessage(CalibrationSignal signal) {
+  switch (signal) {
+    case CalibrationSignal::Collecting:
+      return "Acquisition de nouvelles mesures de la balance.";
+    case CalibrationSignal::Missing:
+      return "Aucune mesure récente du HX711. Vérifiez son branchement.";
+    case CalibrationSignal::Saturated:
+      return "Le HX711 est saturé. Vérifiez la charge et le câblage.";
+    case CalibrationSignal::Unstable:
+      return "Mesures instables. Évitez les vibrations et attendez la stabilisation du plateau.";
+    case CalibrationSignal::Stable:
+      return "Mesure de balance stable.";
+  }
+  return "Mesure de balance indisponible.";
+}
 bool stableRaw() {
-  return sensorReady() && rawRange() < STABLE_RAW_RANGE;
+  return calibrationSignal() == CalibrationSignal::Stable;
+}
+bool referenceDetected() {
+  const double minimumDelta = std::max(10.0, 4 * std::max(calibrationZeroRange, rawRange()));
+  return std::fabs(averageRaw() - calibrationZero) > minimumDelta;
+}
+bool calibrationPlateEmpty() {
+  return stableRaw() &&
+         (!calibrated() || std::fabs(rawToGrams(averageRaw())) < limits::EMPTY_PLATE_G);
+}
+void clearScaleSamples() {
+  sampleCount = sampleCursor = 0;
+}
+void prepareCalibrationCapture() {
+  clearScaleSamples();
+  pendingSignal = reportedSignal = CalibrationSignal::Collecting;
+  calibrationSignalSince = millis();
+}
+void trackCalibrationSignal(uint32_t now) {
+  if (!station.calibrating() || station.phase() == ServicePhase::Fault) {
+    return;
+  }
+  const auto signal = calibrationSignal(now);
+  if (signal != pendingSignal) {
+    pendingSignal = signal;
+    calibrationSignalSince = now;
+  }
+  if (signal == reportedSignal || signal == CalibrationSignal::Collecting ||
+      (signal == CalibrationSignal::Unstable && now - calibrationSignalSince < 2000)) {
+    return;
+  }
+  if (signal != CalibrationSignal::Stable || reportedSignal != CalibrationSignal::Collecting) {
+    logCalibration(calibrationSignalMessage(signal), signal != CalibrationSignal::Stable);
+  }
+  reportedSignal = signal;
 }
 bool emergencyActive() {
   return digitalRead(hw::EMERGENCY_PIN) != LOW;
@@ -160,20 +241,29 @@ void failStation(const char* message) {
   station.fail(message);
 }
 void pollScale() {
-  if (!scale.poll(latestRaw)) {
+  long raw;
+  if (!scale.poll(raw)) {
     return;
   }
   // Les extrêmes 24 bits indiquent un pont débranché ou saturé.
-  if (latestRaw <= -SATURATION_RAW || latestRaw >= SATURATION_RAW) {
+  if (raw <= -SATURATION_RAW || raw >= SATURATION_RAW) {
+    scaleSaturated = true;
+    clearScaleSamples();
     if (!station.calibrating()) {
       failStation("Capteur débranché ou saturé.");
     }
     return;
   }
+  const uint32_t now = millis();
+  if (now - lastSampleAt > limits::SENSOR_TIMEOUT_MS) {
+    clearScaleSamples();
+  }
+  scaleSaturated = false;
+  latestRaw = raw;
   samples[sampleCursor] = latestRaw;
   sampleCursor = (sampleCursor + 1) % SAMPLE_WINDOW;
   sampleCount = std::min<size_t>(sampleCount + 1, SAMPLE_WINDOW);
-  lastSampleAt = millis();
+  lastSampleAt = now;
   grossMass = rawToGrams(latestRaw);
 }
 
@@ -183,6 +273,7 @@ void controlTask(void*) {
     {
       StateLock guard;
       pollScale();
+      trackCalibrationSignal(millis());
       const auto result =
           station.update(observation(), queue.empty() ? nullptr : &queue.front().plan);
       applyPumpOutputs(result.outputs);
@@ -310,6 +401,43 @@ void appendState(JsonObject object) {
   object["zeroCaptured"] = zeroCaptured;
   object["calibrationComplete"] = calibrationComplete;
   object["calibrationReference"] = calibrationReference;
+  if (station.calibrating()) {
+    JsonObject diagnostic = object["calibrationDiagnostic"].to<JsonObject>();
+    const auto signal = calibrationSignal(scale.now);
+    const bool ready = phase == ServicePhase::Calibrating && !scale.emergency &&
+                       signal == CalibrationSignal::Stable;
+    const bool referenceReady =
+        ready && zeroCaptured && !calibrationComplete && referenceDetected();
+    const bool canFinish = ready && calibrationComplete && calibrationPlateEmpty();
+    const char* message = calibrationSignalMessage(signal);
+    if (phase == ServicePhase::Fault) {
+      message = station.fault();
+    } else if (ready && calibrationComplete && !canFinish) {
+      message = "Retirez la masse de référence du plateau.";
+    } else if (ready && zeroCaptured && !calibrationComplete && !referenceReady) {
+      message = "Posez la masse de référence. Aucun écart suffisant avec le zéro n’est mesuré.";
+    }
+    diagnostic["message"] = message;
+    const bool recentSamples =
+        signal != CalibrationSignal::Missing && signal != CalibrationSignal::Saturated;
+    diagnostic["samples"] = recentSamples ? sampleCount : 0;
+    diagnostic["requiredSamples"] = MIN_READY_SAMPLES;
+    if (recentSamples && sampleCount) {
+      diagnostic["rawRange"] = rawRange();
+    }
+    diagnostic["canCaptureZero"] = ready && !zeroCaptured;
+    diagnostic["canCaptureReference"] = referenceReady;
+    diagnostic["canFinish"] = canFinish;
+  } else {
+    object["calibrationDiagnostic"] = nullptr;
+  }
+  JsonArray calibrationLog = object["calibrationEvents"].to<JsonArray>();
+  for (const auto& event : calibrationEvents) {
+    JsonObject entry = calibrationLog.add<JsonObject>();
+    entry["id"] = event.id;
+    entry["message"] = event.message;
+    entry["incident"] = event.incident;
+  }
   object["configRevision"] = configuration["revision"];
   JsonArray orders = object["queue"].to<JsonArray>();
   for (const auto& order : queue) {
@@ -576,25 +704,45 @@ void handleCalibrationStart() {
   if (!readBody(request, guard)) {
     return;
   }
-  if (!number(request["referenceGrams"], 10, 2000) || !station.startCalibration(observation())) {
-    sendError(guard, 409, "Libérez le plateau et choisissez une référence entre 10 et 2 000 g.");
+  if (!number(request["referenceGrams"], 10, 2000)) {
+    logCalibration("Démarrage refusé : masse de référence hors de la plage de 10 à 2 000 g.", true);
+    sendError(guard, 400, "Choisissez une masse de référence entre 10 et 2 000 g.");
+    return;
+  }
+  if (!station.startCalibration(observation())) {
+    logCalibration("Démarrage refusé : station indisponible pour l’étalonnage.", true);
+    sendError(guard, 409,
+              "Libérez le plateau, vérifiez l’arrêt d’urgence et attendez la fin des retours.");
     return;
   }
   allOff();
   zeroCaptured = calibrationComplete = false;
   calibrationReference = request["referenceGrams"].as<double>();
+  prepareCalibrationCapture();
+  logCalibration("Étalonnage démarré. Préparation de la capture du zéro.");
   sendState(guard);
+}
+
+void rejectCalibration(StateLock& guard, const char* message, int status = 409) {
+  logCalibration(message, true);
+  sendError(guard, status, message);
 }
 
 void handleCalibrationZero() {
   StateLock guard;
-  if (!station.calibrating() || station.phase() == ServicePhase::Fault || calibrationComplete ||
-      !stableRaw()) {
-    sendError(guard, 409, "Attendez que le plateau vide soit stable.");
+  if (station.phase() != ServicePhase::Calibrating || emergencyActive() || zeroCaptured) {
+    rejectCalibration(guard, "Capture du zéro indisponible à cette étape.");
+    return;
+  }
+  if (!stableRaw()) {
+    rejectCalibration(guard, calibrationSignalMessage(calibrationSignal()));
     return;
   }
   calibrationZero = averageRaw();
+  calibrationZeroRange = rawRange();
   zeroCaptured = true;
+  prepareCalibrationCapture();
+  logCalibration("Zéro capturé. Posez la masse de référence.");
   sendState(guard);
 }
 
@@ -604,47 +752,97 @@ void handleCalibrationReference() {
   if (!readBody(request, guard)) {
     return;
   }
-  double delta = averageRaw() - calibrationZero;
-  if (!station.calibrating() || station.phase() == ServicePhase::Fault || !zeroCaptured ||
-      calibrationComplete || !stableRaw() || std::fabs(delta) < 10 ||
-      !text(request["calibratedAt"], 32)) {
-    sendError(guard, 409, "Posez la référence et attendez la stabilisation.");
+  if (!text(request["calibratedAt"], 32)) {
+    rejectCalibration(guard, "Horodatage d’étalonnage invalide. Rechargez la page.", 400);
+    return;
+  }
+  if (station.phase() != ServicePhase::Calibrating || emergencyActive() || !zeroCaptured ||
+      calibrationComplete) {
+    rejectCalibration(guard, "Capture de la référence indisponible à cette étape.");
+    return;
+  }
+  if (!stableRaw()) {
+    rejectCalibration(guard, calibrationSignalMessage(calibrationSignal()));
+    return;
+  }
+  if (!referenceDetected()) {
+    rejectCalibration(guard,
+                      "La masse de référence n’est pas détectée ou son signal est trop faible.");
     return;
   }
   JsonDocument next = configuration;
   next["calibration"]["zeroRaw"] = calibrationZero;
-  next["calibration"]["countsPerGram"] = delta / calibrationReference;
+  next["calibration"]["countsPerGram"] = (averageRaw() - calibrationZero) / calibrationReference;
   next["calibration"]["referenceGrams"] = calibrationReference;
   next["calibration"]["calibratedAt"] = request["calibratedAt"];
   next["revision"] = configuration["revision"].as<uint32_t>() + 1;
   const char* reason = nullptr;
-  if (!validateConfig(next, reason) || !storageReady || !store.save(next)) {
-    sendError(guard, 500, "Étalonnage non enregistré. Le réglage précédent est conservé.");
+  if (!validateConfig(next, reason)) {
+    rejectCalibration(guard,
+                      "Coefficient d’étalonnage hors limites. Vérifiez la référence choisie.");
+    return;
+  }
+  if (!storageReady || !store.save(next)) {
+    rejectCalibration(
+        guard,
+        "Étalonnage non enregistré : sauvegarde indisponible. Le réglage précédent est conservé.",
+        500);
     return;
   }
   configuration = std::move(next);
   calibrationComplete = true;
   grossMass = rawToGrams(latestRaw);
+  prepareCalibrationCapture();
+  logCalibration("Référence enregistrée. Retirez la masse avant de reprendre le service.");
   JsonDocument result;
   result["configuration"].set(configuration);
   appendState(result["state"].to<JsonObject>());
   sendJson(200, result, guard);
 }
 
+void cancelCalibration(StateLock& guard) {
+  if (!station.cancelCalibration(!emergencyActive() && calibrationPlateEmpty())) {
+    rejectCalibration(guard, "Aucun étalonnage en cours.");
+    return;
+  }
+  allOff();
+  logCalibration(calibrationComplete ? "Étalonnage quitté. La référence enregistrée est conservée."
+                                     : "Étalonnage annulé. Le réglage précédent est conservé.");
+  if (station.phase() == ServicePhase::Fault) {
+    logCalibration(station.fault(), true);
+  }
+  zeroCaptured = calibrationComplete = false;
+  sendState(guard);
+}
+
+void handleCalibrationCancel() {
+  StateLock guard;
+  cancelCalibration(guard);
+}
+
 void handleCalibrationFinish() {
   StateLock guard;
-  const bool referenceRemoved =
-      calibrationComplete || calibrated()
-          ? std::fabs(grossMass) < 5
-          : !zeroCaptured || std::fabs(averageRaw() - calibrationZero) < 2000;
-  if (!station.calibrating() || station.phase() == ServicePhase::Fault || !sensorReady() ||
-      !referenceRemoved) {
-    sendError(guard, 409, "Retirez la masse de référence avant de reprendre le service.");
+  if (!calibrationComplete && station.calibrating()) {
+    cancelCalibration(guard);  // Compatibilité avec l'ancien bouton Quitter.
+    return;
+  }
+  if (station.phase() != ServicePhase::Calibrating || emergencyActive()) {
+    rejectCalibration(
+        guard, "Reprise du service indisponible. Quittez l’étalonnage et vérifiez la station.");
+    return;
+  }
+  if (!stableRaw()) {
+    rejectCalibration(guard, calibrationSignalMessage(calibrationSignal()));
+    return;
+  }
+  if (!calibrationPlateEmpty()) {
+    rejectCalibration(guard, "Retirez la masse de référence avant de reprendre le service.");
     return;
   }
   allOff();
   station.finishCalibration();
   zeroCaptured = calibrationComplete = false;
+  logCalibration("Plateau vide confirmé. Service repris après l’étalonnage.");
   sendState(guard);
 }
 
@@ -663,6 +861,7 @@ void configureApi() {
   server.on("/api/calibration/zero", HTTP_POST, handleCalibrationZero);
   server.on("/api/calibration/reference", HTTP_POST, handleCalibrationReference);
   server.on("/api/calibration/finish", HTTP_POST, handleCalibrationFinish);
+  server.on("/api/calibration/cancel", HTTP_POST, handleCalibrationCancel);
 }
 
 String contentType(const String& path) {

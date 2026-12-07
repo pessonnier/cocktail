@@ -5,6 +5,7 @@ export function setupStationLogs(configuration, formatMass) {
   const timeFormatter = new Intl.DateTimeFormat("fr-FR", { timeStyle: "medium" });
   const entries = [];
   let lastDoseWarningId = 0;
+  let lastCalibrationEventId = 0;
   let lastInterruptionId;
 
   function applyFilter() {
@@ -53,6 +54,16 @@ export function setupStationLogs(configuration, formatMass) {
   }
 
   function observeStation(order, { previous, state }) {
+    const calibrationEvents = state.calibrationEvents || [];
+    if ((calibrationEvents.at(-1)?.id || 0) < lastCalibrationEventId) {
+      lastCalibrationEventId = 0;
+    }
+    for (const event of calibrationEvents) {
+      if (event.id > lastCalibrationEventId) {
+        write(`Étalonnage · ${event.message}`, null, event.incident);
+        lastCalibrationEventId = event.id;
+      }
+    }
     const interruption = state.lastInterruption;
     const newInterruption = interruption && lastInterruptionId !== interruption.orderId;
     lastInterruptionId = interruption?.orderId;
@@ -92,16 +103,24 @@ export function setupStationLogs(configuration, formatMass) {
         order,
       );
     }
-    if (previous?.sensorReady && !state.sensorReady && state.phase !== "fault") {
+    const hasCalibrationEvents = Array.isArray(state.calibrationEvents);
+    const calibrationOwnsSignal =
+      hasCalibrationEvents && (state.calibrating || previous?.calibrating);
+    if (
+      previous?.sensorReady &&
+      !state.sensorReady &&
+      state.phase !== "fault" &&
+      !calibrationOwnsSignal
+    ) {
       write("Mesure de balance indisponible.", order, true);
     }
-    if (state.sensorReady && !previous?.sensorReady) {
+    if (state.sensorReady && !previous?.sensorReady && !calibrationOwnsSignal) {
       write("Mesure de balance disponible.");
     }
-    if (state.calibrating && !previous?.calibrating) {
+    if (!hasCalibrationEvents && state.calibrating && !previous?.calibrating) {
       write("Étalonnage de la balance en cours.");
     }
-    if (previous?.calibrating && !state.calibrating) {
+    if (!hasCalibrationEvents && previous?.calibrating && !state.calibrating) {
       write("Étalonnage de la balance terminé.");
     }
     if (state.glass && !previous?.glass) {

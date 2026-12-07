@@ -84,6 +84,11 @@ le vrai `PersistentStore` avec une implémentation NVS simulée sur ordinateur.
 3. Dans **Balance**, choisir une masse de référence connue, valider le zéro sur
    plateau vide, poser la référence, attendre la stabilisation, puis enregistrer.
    Retirer la masse et reprendre le service. Sans étalonnage, aucune pompe ne démarre.
+   L’écran indique si le HX711 fournit assez de mesures, si elles sont instables
+   ou si le signal est saturé. **Quitter l’étalonnage** permet de sortir même
+   si la balance est indisponible. Si la station reste arrêtée, vérifier la
+   balance, libérer le plateau et réarmer depuis **Live**. Les captures, refus
+   et problèmes de signal sont visibles dans **Logs**.
 4. Dans **Ingrédients & pompes**, choisir les ingrédients réellement raccordés,
    commencer avec une puissance adaptée aux moteurs, et vérifier les réservoirs.
 5. Tester une petite recette avec de l’eau et un verre vide. Le firmware détecte

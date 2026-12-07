@@ -315,10 +315,20 @@
             <div class="admin-card-heading"><div class="eyebrow muted">ÉTALONNAGE EN DEUX POINTS</div><h2>Une balance bien réglée.</h2><p>Validez le plateau vide, puis votre masse de référence.</p></div>
             <label class="reference-field">Masse de référence (g)<input id="calibration-reference" type="number" min="10" max="2000" step="0.1" inputmode="decimal" value="200" required /></label>
             <p id="calibration-saved" class="calibration-saved"></p>
-            <ol class="calibration-steps"><li id="zero-step"><span class="step-number">1</span><div><h3>Plateau vide · 0 g</h3><p>Retirez tout du plateau, puis validez le zéro.</p><button id="capture-zero" class="secondary-button" disabled>Valider le zéro</button></div></li><li id="reference-step"><span class="step-number">2</span><div><h3>Masse de référence · <span id="reference-label">200</span> g</h3><p>Posez votre masse, attendez sa stabilisation, puis validez.</p><button id="capture-reference" class="primary-button" disabled>Valider et enregistrer</button></div></li></ol>
-            <div class="form-actions"><button id="start-calibration" class="primary-button">Commencer l’étalonnage</button><button id="cancel-calibration" class="secondary-button" hidden>Quitter l’étalonnage</button></div><p id="calibration-feedback" class="form-feedback" role="status"></p>
+            <ol class="calibration-steps">
+              <li id="zero-step"><span class="step-number">1</span><div><h3>Plateau vide · 0 g</h3><p>Retirez tout du plateau et attendez la stabilité avant de valider le zéro.</p><button id="capture-zero" class="secondary-button" disabled>Valider le zéro</button></div></li>
+              <li id="reference-step"><span class="step-number">2</span><div><h3>Masse de référence · <span id="reference-label">200</span> g</h3><p>Posez la masse connue et laissez-la immobile avant de l’enregistrer.</p><button id="capture-reference" class="primary-button" disabled>Valider et enregistrer</button></div></li>
+              <li id="finish-step"><span class="step-number">3</span><div><h3>Retrait de la référence</h3><p>Retirez la masse et attendez la confirmation du plateau vide.</p><button id="finish-calibration" class="primary-button" disabled>Reprendre le service</button></div></li>
+            </ol>
+            <div class="form-actions"><button id="start-calibration" class="primary-button">Commencer l’étalonnage</button><button id="cancel-calibration" class="secondary-button" hidden>Quitter l’étalonnage</button><a class="text-button" href="#logs">Voir les logs</a></div><p id="calibration-feedback" class="form-feedback" role="status"></p>
           </section>
-          <section class="admin-card scale-monitor"><div class="eyebrow muted">LIVE / LA BALANCE</div><p>Masse mesurée</p><output id="admin-mass">0,0 g</output><span id="calibration-status" class="calibration-saved">Étalonnage inactif</span><div id="reference-controls" class="reference-controls" hidden><span>MASSE SUR LE SIMULATEUR</span><button id="reference-empty" class="secondary-button" aria-pressed="true">Plateau vide</button><button id="reference-loaded" class="secondary-button" aria-pressed="false">Poser la masse de référence</button></div><p class="subtle">Retirez la masse de référence avant de reprendre le service.</p></section>
+          <section class="admin-card scale-monitor">
+            <div class="eyebrow muted">LIVE / LA BALANCE</div><p>Masse mesurée</p><output id="admin-mass">0,0 g</output>
+            <span id="calibration-status" class="calibration-saved">Étalonnage inactif</span>
+            <p id="calibration-signal" class="subtle" role="status" hidden></p>
+            <p id="calibration-samples" class="subtle" hidden></p>
+            <div id="reference-controls" class="reference-controls" hidden><span>MASSE SUR LE SIMULATEUR</span><button id="reference-empty" class="secondary-button" aria-pressed="true">Plateau vide</button><button id="reference-loaded" class="secondary-button" aria-pressed="false">Poser la masse de référence</button></div>
+          </section>
         </div>
       </section>
     </main>
@@ -329,7 +339,7 @@
       ><span>
         CODE & COCKTAILS <i>·</i> ESP32 DEVKIT V4
         <span class="footer-versions">
-          Interface <span id="web-version">v0.9.0</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
+          Interface <span id="web-version">v0.9.1</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
         </span>
       </span>
     </footer>

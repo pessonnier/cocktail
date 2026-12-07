@@ -25,6 +25,7 @@ reste la version de l’API.
 | `/api/calibration/zero` | POST | Capture brute stable du plateau vide |
 | `/api/calibration/reference` | POST | `{calibratedAt: "ISO UTC"}` ; capture et sauvegarde ; `{configuration, state}` |
 | `/api/calibration/finish` | POST | Référence retirée, reprise du service |
+| `/api/calibration/cancel` | POST | Sortie même si la mesure est indisponible. Une référence déjà enregistrée est conservée. Si les conditions de reprise ne sont pas réunies, la station reste arrêtée jusqu’au réarmement. |
 
 Une configuration dépassée renvoie 409. Les erreurs de validation renvoient 400 ;
 une écriture NVS échouée renvoie 500 et conserve l’ancien instantané. Le serveur
@@ -46,6 +47,10 @@ totaux validés par ingrédient, sous forme de `{liquid, grams}`. La station
 conserve les 16 derniers dépassements dans `doseWarnings` jusqu’au redémarrage.
 `lastInterruption` contient l’identifiant de la dernière commande abandonnée
 après retrait du verre (`orderId`) et la dernière masse nette mesurée (`mass`).
+Pendant l’étalonnage, `calibrationDiagnostic` décrit l’état des mesures, le
+nombre d’échantillons, leur variation brute et les actions disponibles. Les
+16 derniers événements d’étalonnage restent accessibles dans
+`calibrationEvents` jusqu’au redémarrage.
 
 ## Nouveaux champs v3
 

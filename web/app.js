@@ -162,6 +162,7 @@ async function startApplication() {
     escapeHtml,
     showToast,
     formatMass,
+    logCalibration: (message, incident) => logs.write(`Étalonnage · ${message}`, null, incident),
   });
   $(".demo-badge").textContent = api ? "ESP32 connecté" : "Démo";
   $("#simulation-controls").hidden = Boolean(api);

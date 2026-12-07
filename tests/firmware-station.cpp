@@ -345,6 +345,32 @@ void testSettingsFaultAndReboot() {
   assert(rollover.tick()[0].in1);
 }
 
+void testCancelCalibrationWithoutScale() {
+  Bench bench;
+  assert(bench.station.startCalibration(bench.scale));
+  bench.orders = {recipe({1})};
+  bench.scale.sensorReady = false;
+  stopped(bench.tick());
+  assert(bench.station.cancelCalibration(false));
+  assert(!bench.station.calibrating() && bench.station.phase() == ServicePhase::Fault);
+  assert(!bench.station.resetFault(bench.scale));
+  bench.scale.sensorReady = true;
+  bench.scale.grossMass = 60;
+  stopped(bench.tick(2000));
+  assert(!bench.station.resetFault(bench.scale));
+  bench.scale.grossMass = 0;
+  assert(bench.station.resetFault(bench.scale));
+  assert(bench.station.startCalibration(bench.scale));
+  bench.station.fail("Arrêt d’urgence");
+  assert(bench.station.cancelCalibration(true));
+  assert(!bench.station.calibrating() && bench.station.phase() == ServicePhase::Fault);
+  assert(bench.station.resetFault(bench.scale));
+  assert(bench.station.startCalibration(bench.scale));
+  assert(bench.station.cancelCalibration(true));
+  assert(bench.station.phase() == ServicePhase::Waiting);
+  stopped(bench.tick());
+}
+
 void testInvalidInputs() {
   for (int invalid = 0; invalid < 7; ++invalid) {
     Bench bench;
@@ -476,6 +502,7 @@ int main() {
   testWithdrawalAdvancesQueue();
   testSixParallelReturns();
   testSettingsFaultAndReboot();
+  testCancelCalibrationWithoutScale();
   testInvalidInputs();
   simulatePhysicalService(-1, 0);
   for (int fault = 0; fault < 3; ++fault) {

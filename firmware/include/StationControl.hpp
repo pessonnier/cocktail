@@ -253,6 +253,21 @@ class StationControl {
     return true;
   }
 
+  bool cancelCalibration(bool safeToResume) {
+    if (!calibrating_) {
+      return false;
+    }
+    if (phase_ == ServicePhase::Fault) {
+      calibrating_ = false;
+    } else if (safeToResume) {
+      finishCalibration();
+    } else {
+      fail("Étalonnage quitté. Vérifiez la balance et videz le plateau avant de réarmer.");
+      calibrating_ = false;
+    }
+    return true;
+  }
+
   ServicePhase phase() const {
     return phase_;
   }

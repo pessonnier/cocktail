@@ -323,10 +323,13 @@ async function open({
   assert.equal($("#admin-mass").textContent, "500,0 g");
   await click("#capture-reference");
   assert.equal(JSON.parse(app.saved()).calibration.referenceGrams, 500);
-  await click("#cancel-calibration");
+  await click("#finish-calibration");
   assert.match($("#calibration-feedback").textContent, /Retirez/);
   await click("#reference-empty");
+  await click("#finish-calibration");
+  await click("#start-calibration");
   await click("#cancel-calibration");
+  assert.match($("#calibration-feedback").textContent, /Étalonnage annulé/);
   const restored = await open({ saved: app.saved() });
   await restored.click("#tab-drinks");
   await restored.click("#tab-scale");
@@ -359,6 +362,8 @@ async function open({
     calibrationReference: 200,
     sensorReady: true,
     calibrationRequired: true,
+    calibrationEvents: [],
+    calibrationDiagnostic: null,
     manualMasses: [],
     manualAvailable: false,
     doseWarnings: [],
@@ -415,12 +420,21 @@ async function open({
         state.calibrationComplete = true;
         writes++;
         result = { configuration: persisted, state };
+      } else if (path === "calibration/cancel") {
+        state.calibrating = false;
+        state.zeroCaptured = false;
+        state.calibrationDiagnostic = null;
+        state.phase = state.sensorReady ? "waiting" : "fault";
+        state.fault = state.sensorReady ? "" : "Balance indisponible. Réarmez la station.";
+        result = state;
       } else if (path === "calibration/finish") {
         if (state.grossMass > 5) {
           status = 409;
           result = { error: "Retirez la masse." };
         } else {
           state.calibrating = false;
+          state.zeroCaptured = false;
+          state.calibrationComplete = false;
           state.phase = "waiting";
           result = state;
         }
@@ -496,7 +510,39 @@ async function open({
   await device.click("#tab-scale");
   device.fill("#calibration-reference", "500");
   await device.click("#start-calibration");
+  state.sensorReady = false;
+  state.calibrationDiagnostic = {
+    message: "Aucune mesure récente du HX711.",
+    samples: 0,
+    requiredSamples: 12,
+    canCaptureZero: false,
+  };
+  state.calibrationEvents = [
+    { id: 1, message: state.calibrationDiagnostic.message, incident: true },
+  ];
+  await device.tick(2);
+  assert.equal(device.$("#zero-step").getAttribute("aria-current"), "step");
+  assert.equal(device.$("#capture-zero").disabled, true);
+  assert.match(device.$("#calibration-signal").textContent, /HX711/);
+  assert.equal(device.$("#cancel-calibration").disabled, false);
+  await device.click("#cancel-calibration");
+  assert.equal(device.$("#cancel-calibration").hidden, true);
+  assert.match(device.$("#calibration-feedback").textContent, /Réarmez/);
+  await device.click("#nav-logs");
+  assert.equal(
+    [...device.dom.window.document.querySelectorAll("#logs-list li")].filter((row) =>
+      row.textContent.includes("Aucune mesure récente du HX711"),
+    ).length,
+    1,
+  );
+  assert.equal(writes, 1, "Annuler avant la capture ne modifie pas la configuration");
+  state = initial();
+  await device.tick();
+  await device.click("#tab-scale");
+  device.fill("#calibration-reference", "500");
+  await device.click("#start-calibration");
   await device.click("#capture-zero");
+  assert.equal(device.$("#reference-step").getAttribute("aria-current"), "step");
   state.measuredMass = state.grossMass = 500;
   await device.tick();
   assert.equal(device.$("#reference-controls").hidden, true);
@@ -505,7 +551,8 @@ async function open({
   assert.equal(writes, 2, "One persistent calibration write");
   state.measuredMass = state.grossMass = 0;
   await device.tick();
-  await device.click("#cancel-calibration");
+  assert.equal(device.$("#finish-step").getAttribute("aria-current"), "step");
+  await device.click("#finish-calibration");
   await device.click("#nav-logs");
   assert.match(device.$("#logs-source").textContent, /ESP32/);
   state.queue = [{ id: 1, name: "Alex", recipe: copy(persisted.recipes[0]) }];
@@ -527,9 +574,15 @@ async function open({
   await device.tick(2);
   assert.ok(device.$("#logs-list .log-incident").textContent.includes(state.fault));
   assert.match(device.$("#logs-list").textContent, /Pompe 2.*commande arrêtée/);
+  const incidentsBeforeDisconnect = device.dom.window.document.querySelectorAll(
+    "#logs-list .log-incident",
+  ).length;
   failState = true;
   await device.tick(2);
-  assert.equal(device.dom.window.document.querySelectorAll("#logs-list .log-incident").length, 2);
+  assert.equal(
+    device.dom.window.document.querySelectorAll("#logs-list .log-incident").length,
+    incidentsBeforeDisconnect + 1,
+  );
   failState = false;
   await device.tick();
   assert.match(device.$("#logs-list li").textContent, /Connexion à l’ESP32 rétablie/);
