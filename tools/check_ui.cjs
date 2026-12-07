@@ -148,7 +148,9 @@ async function open({
   );
   assert.ok(!dom.window.document.body.textContent.includes("Accès libre"));
   assert.equal($("#admin-toggle"), null);
-  assert.equal(dom.window.document.querySelectorAll(".topbar nav a").length, 8);
+  assert.equal(dom.window.document.querySelectorAll(".topbar nav a").length, 9);
+  assert.equal($("#web-version").textContent, `v${require("../package.json").version}`);
+  assert.equal($("#firmware-version").hidden, true);
   assert.equal(dom.window.document.querySelector(".admin-tabs"), null);
   await click("#tab-recipes");
   assert.equal($("#panel-recipes").hidden, false);
@@ -196,6 +198,7 @@ async function open({
   await tick(12);
   assert.equal($("#live-mass").textContent, "36,0 g");
   await click("#remove-glass");
+  assert.equal(Number($("#queue-count").textContent), beforeImageOrder);
   await click("#nav-logs");
   assert.equal($("#logs").hidden, false);
   assert.equal($("#nav-logs").getAttribute("aria-current"), "page");
@@ -209,6 +212,8 @@ async function open({
     /Verre retiré pendant le dosage à 36 g/,
   );
   assert.ok($("#logs-list time").dateTime);
+  await click("#nav-queue");
+  await click("#reset-demo");
   await click("#tab-drinks");
   assert.equal($("#logs").hidden, true);
   assert.equal($("#ingredient-count").textContent, "72");
@@ -354,13 +359,17 @@ async function open({
     calibrationReference: 200,
     sensorReady: true,
     calibrationRequired: true,
+    manualMasses: [],
+    manualAvailable: false,
+    doseWarnings: [],
     fault: "",
     configRevision: persisted.revision,
   });
   let state = initial(),
     rejectSave = false,
     failState = false,
-    writes = 0;
+    writes = 0,
+    firmwareVersion = "0.8.9";
   const station = {
     fetch: async (url, options = {}) => {
       const path = url.replace("/api/", "");
@@ -368,7 +377,7 @@ async function open({
         result;
       const body = options.body ? JSON.parse(options.body) : {};
       if (path === "info") {
-        result = { device: "code-cocktails-esp32" };
+        result = { device: "code-cocktails-esp32", version: 3, firmwareVersion };
       } else if (path === "config" && options.method !== "PUT") {
         result = persisted;
       } else if (path === "config") {
@@ -415,6 +424,23 @@ async function open({
           state.phase = "waiting";
           result = state;
         }
+      } else if (path === "resume") {
+        state.phase = "filling";
+        state.fault = "";
+        state.canResume = false;
+        result = state;
+      } else if (path === "manual/dose") {
+        const recipe = { ...persisted.recipes[0], ingredients: [body] };
+        state.queue = [{ id: 2, name: "Dosage manuel", manual: true, recipe }];
+        state.phase = "filling";
+        state.manualAvailable = false;
+        state.manualDoseMass = 7.5;
+        result = state;
+      } else if (path === "manual/finish") {
+        state.phase = "ready";
+        state.manualMasses = [{ liquid: state.queue[0].recipe.ingredients[0].liquid, grams: 7.5 }];
+        state.manualDoseMass = null;
+        result = state;
       } else if (path === "orders") {
         const recipe = persisted.recipes.find((item) => item.id === body.recipeId);
         const order = { id: state.queue.length + 1, ...body, recipe: copy(recipe) };
@@ -427,6 +453,8 @@ async function open({
     },
   };
   const device = await open({ station });
+  assert.equal(device.$("#firmware-version").hidden, false);
+  assert.equal(device.$("#firmware-version-value").textContent, "v0.8.9");
   assert.equal(device.$("#simulation-controls").hidden, true);
   assert.equal(device.$("#queue-count").textContent, "0", "No fake orders on device");
   await device.click("#tab-drinks");
@@ -505,8 +533,41 @@ async function open({
   failState = false;
   await device.tick();
   assert.match(device.$("#logs-list li").textContent, /Connexion à l’ESP32 rétablie/);
+  state.fault = "Le poids ne progresse plus.";
+  state.canResume = true;
+  await device.tick();
+  await device.click("#nav-live");
+  assert.equal(device.$("#resume-service").hidden, false);
+  await device.click("#resume-service");
+  assert.equal(device.$("#resume-service").hidden, true);
+  state.doseWarnings = [{ id: 1, orderId: 1, pump: 2, mass: 21, target: 20 }];
+  await device.tick(2);
+  await device.click("#nav-logs");
+  const logged = [...device.dom.window.document.querySelectorAll("#logs-list li")];
+  assert.equal(logged.filter((row) => row.textContent.includes("dépassement de dose")).length, 1);
+  assert.match(device.$("#logs-list").textContent, /21,0 g versés pour 20,0 g/);
+  state.lastInterruption = { orderId: 1, mass: 21 };
+  state.queue = [];
+  state.glass = false;
+  state.phase = "waiting";
+  await device.tick(2);
+  assert.match(device.$("#logs-list li").textContent, /Commande #1 abandonnée.*21,0 g/);
+  assert.match(device.$("#toast").textContent, /la file a avancé/);
+  state = { ...initial(), glass: true, manualAvailable: true };
+  await device.tick();
+  await device.click("#nav-manual");
+  assert.equal(device.$("#manual").hidden, false);
+  assert.equal(device.$("#manual-start").disabled, false);
+  await device.submit("#manual-form");
+  assert.equal(device.$("#manual-finish").disabled, false);
+  assert.match(device.$("#manual-masses").textContent, /7,5 g/);
+  await device.click("#manual-finish");
+  assert.equal(device.$("#manual-finish").disabled, true);
+  assert.match(device.$("#manual-masses").textContent, /7,5 g/);
   state = initial();
+  firmwareVersion = undefined;
   const rebooted = await open({ station });
+  assert.equal(rebooted.$("#firmware-version-value").textContent, "version inconnue");
   await rebooted.click("#tab-drinks");
   await rebooted.click("#tab-scale");
   assert.equal(

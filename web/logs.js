@@ -4,6 +4,8 @@ export function setupStationLogs(configuration, formatMass) {
   const empty = document.querySelector("#logs-empty");
   const timeFormatter = new Intl.DateTimeFormat("fr-FR", { timeStyle: "medium" });
   const entries = [];
+  let lastDoseWarningId = 0;
+  let lastInterruptionId;
 
   function applyFilter() {
     let visible = 0;
@@ -51,6 +53,30 @@ export function setupStationLogs(configuration, formatMass) {
   }
 
   function observeStation(order, { previous, state }) {
+    const interruption = state.lastInterruption;
+    const newInterruption = interruption && lastInterruptionId !== interruption.orderId;
+    lastInterruptionId = interruption?.orderId;
+    if (newInterruption) {
+      write(
+        `Commande #${interruption.orderId} abandonnée · Verre retiré pendant le dosage vers ${formatMass(interruption.mass)} g.`,
+        null,
+        true,
+      );
+    }
+    const warnings = state.doseWarnings || [];
+    if ((warnings.at(-1)?.id || 0) < lastDoseWarningId) {
+      lastDoseWarningId = 0;
+    }
+    for (const warning of warnings) {
+      if (warning.id > lastDoseWarningId) {
+        write(
+          `Commande #${warning.orderId} · Pompe ${warning.pump} · dépassement de dose (${formatMass(warning.mass)} g versés pour ${formatMass(warning.target)} g).`,
+          null,
+          true,
+        );
+        lastDoseWarningId = warning.id;
+      }
+    }
     if (!previous?.connected) {
       write(previous ? "Connexion à l’ESP32 rétablie." : "Connexion à l’ESP32 établie.");
     }
@@ -61,7 +87,10 @@ export function setupStationLogs(configuration, formatMass) {
       write(state.fault || "Préparation arrêtée par la station.", order, true);
     }
     if (previous?.phase === "fault" && state.phase !== "fault") {
-      write("Station réarmée.");
+      write(
+        state.phase === "filling" ? "Dosage repris sur le même verre." : "Station réarmée.",
+        order,
+      );
     }
     if (previous?.sensorReady && !state.sensorReady && state.phase !== "fault") {
       write("Mesure de balance indisponible.", order, true);
@@ -78,7 +107,7 @@ export function setupStationLogs(configuration, formatMass) {
     if (state.glass && !previous?.glass) {
       write("Verre détecté sur la balance.", order);
     }
-    if (!state.glass && previous?.glass) {
+    if (!state.glass && previous?.glass && !newInterruption) {
       write("Verre retiré du plateau.", previous.order);
     }
     if (Number.isFinite(state.glassTare) && !Number.isFinite(previous?.glassTare)) {
@@ -151,7 +180,7 @@ export function setupStationLogs(configuration, formatMass) {
         break;
       case "interrupted":
         write(
-          `Verre retiré pendant le dosage à ${details.grams} g. Videz le verre avant de reprendre.`,
+          `Verre retiré pendant le dosage à ${details.grams} g. Commande abandonnée.`,
           order,
           true,
         );

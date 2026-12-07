@@ -180,9 +180,11 @@ export function setupAdmin({
   function showPage(link, { scroll = false, focus = false } = {}) {
     const settings = Boolean(link.dataset.tab);
     const logs = link.id === "nav-logs";
-    $("#shop-main").hidden = settings || logs;
+    const manual = link.id === "nav-manual";
+    $("#shop-main").hidden = settings || logs || manual;
     $("#admin-main").hidden = !settings;
     $("#logs").hidden = !logs;
+    $("#manual").hidden = !manual;
     for (const item of navigation) {
       item.classList.toggle("nav-active", item === link);
       if (item === link) {
@@ -208,9 +210,9 @@ export function setupAdmin({
       if (scroll) {
         window.scrollTo({ top: 0 });
       }
-    } else if (logs) {
+    } else if (logs || manual) {
       if (focus) {
-        $("#logs-title").focus({ preventScroll: true });
+        $(logs ? "#logs-title" : "#manual-title").focus({ preventScroll: true });
       }
       if (scroll) {
         window.scrollTo({ top: 0 });

@@ -30,6 +30,7 @@
         <a id="nav-queue" href="#queue">La file <span id="nav-count" class="count">2</span></a>
         <a id="nav-live" href="#live">Live</a>
         <a id="nav-logs" href="#logs">Logs</a>
+        <a id="nav-manual" href="#manual">Manuel</a>
         <a id="tab-drinks" href="#ingredients" data-tab="drinks" aria-controls="panel-drinks">Ingrédients &amp; pompes</a>
         <a id="tab-recipes" href="#recettes" data-tab="recipes" aria-controls="panel-recipes">Recettes</a>
         <a id="tab-categories" href="#categories" data-tab="categories" aria-controls="panel-categories">Catégories</a>
@@ -226,10 +227,10 @@
                 </button>
               </div>
             </div>
-            <div id="hardware-controls" class="form-actions" hidden><button id="emergency-stop" class="danger-button">Arrêter les pompes</button><button id="reset-fault" class="secondary-button" hidden>Réarmer la station</button></div>
+            <div id="hardware-controls" class="form-actions" hidden><button id="emergency-stop" class="danger-button">Arrêter les pompes</button><button id="resume-service" class="primary-button" hidden>Reprendre le dosage</button><button id="reset-fault" class="secondary-button" hidden>Réarmer la station</button></div>
+            <div class="form-actions station-links"><a class="secondary-button" href="#logs">Logs de la station</a><a class="secondary-button" href="#manual">Dosage manuel</a></div>
             <p id="interruption-message" class="interruption-message" hidden>
-              Remplissage interrompu. Videz le verre avant de le reposer : la
-              recette recommencera à zéro.
+              Préparation abandonnée. Posez un verre vide pour la prochaine commande.
             </p>
           </section>
 
@@ -241,6 +242,24 @@
           </div>
         </aside>
       </div>
+    </main>
+
+    <main id="manual" class="logs-page" aria-labelledby="manual-title" hidden>
+      <div class="admin-heading">
+        <div><h1 id="manual-title" tabindex="-1">Dosage manuel<span class="orange-dot">.</span></h1></div>
+        <a class="secondary-button" href="#live">Voir le Live</a>
+      </div>
+      <section class="admin-card" aria-label="Commande des pompes">
+        <p id="manual-status" role="status"></p>
+        <form id="manual-form" class="form-actions" hidden>
+          <label>Ingrédient<select id="manual-liquid" required></select></label>
+          <label>Masse cible (g)<input id="manual-grams" type="number" min="1" max="500" step="0.1" value="20" required /></label>
+          <button id="manual-start" class="primary-button" type="submit">Verser</button>
+          <button id="manual-finish" class="secondary-button" type="button" disabled>Terminer le versement</button>
+        </form>
+        <p id="manual-feedback" class="form-feedback" role="status"></p>
+        <ul id="manual-masses" class="manual-masses" aria-label="Masses versées par ingrédient"></ul>
+      </section>
     </main>
 
     <main id="logs" class="logs-page" aria-labelledby="logs-title" hidden>
@@ -307,7 +326,12 @@
     <footer>
       <span class="footer-brand"
         >{∕} &nbsp; Fait de code et de bonnes choses.</span
-      ><span>CODE & COCKTAILS <i>·</i> ESP32 DEVKIT V4</span>
+      ><span>
+        CODE & COCKTAILS <i>·</i> ESP32 DEVKIT V4
+        <span class="footer-versions">
+          Interface <span id="web-version">v0.9.0</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
+        </span>
+      </span>
     </footer>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <dialog id="recipe-dialog" aria-labelledby="dialog-title">

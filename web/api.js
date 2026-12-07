@@ -17,9 +17,12 @@ export async function connectStation() {
   if (info.device !== "code-cocktails-esp32") {
     throw new Error("Station inconnue.");
   }
-  return new StationApi();
+  return new StationApi(info.firmwareVersion);
 }
 export class StationApi {
+  constructor(firmwareVersion) {
+    this.firmwareVersion = firmwareVersion;
+  }
   async request(path, body, method = body === undefined ? "GET" : "POST") {
     const response = await fetch(`/api/${path}`, {
       method,
@@ -86,6 +89,7 @@ export class RemoteDispenser {
     this.acceptedSequence = sequence;
     const previousId = this.current?.id;
     const previousPhase = this.phase;
+    const previousInterruption = this.lastInterruption?.orderId;
     const previous = this.initialized
       ? {
           connected: this.connected,
@@ -120,6 +124,9 @@ export class RemoteDispenser {
       }
       if (this.phase === "fault" && previousPhase !== "fault") {
         this.onEvent("fault", this.current);
+      }
+      if (state.lastInterruption && state.lastInterruption.orderId !== previousInterruption) {
+        this.onEvent("abandoned");
       }
     }
     this.initialized = true;
@@ -159,5 +166,14 @@ export class RemoteDispenser {
   }
   resetFault() {
     return this.command("reset-fault");
+  }
+  resume() {
+    return this.command("resume");
+  }
+  manualDose(liquid, grams) {
+    return this.command("manual/dose", { liquid, grams });
+  }
+  manualFinish() {
+    return this.command("manual/finish");
   }
 }

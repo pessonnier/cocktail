@@ -4,6 +4,9 @@ HTTP JSON, même origine que l’interface. Réponses non mises en cache. Pas de
 compte ni jeton d’administration. Les erreurs sont `{ "error": "message" }`.
 La découverte matérielle se fait par `GET /api/info`, qui identifie
 `device: "code-cocktails-esp32"` et `storage: "nvs"`.
+`firmwareVersion` indique la version du programme installé. Le pied de page
+la présente à côté de la version des fichiers web. Le champ numérique `version`
+reste la version de l’API.
 
 | Route | Méthode | Objet / réponse |
 | --- | --- | --- |
@@ -15,6 +18,9 @@ La découverte matérielle se fait par `GET /api/info`, qui identifie
 | `/api/orders/ID/cancel` | POST | Annulation non commencée ; `{cancelled, state}` |
 | `/api/stop` | POST | Arrêt logiciel verrouillé ; renvoie l’état |
 | `/api/reset-fault` | POST | Plateau vide, capteur prêt, NC fermé ; renvoie l’état |
+| `/api/resume` | POST | Reprise explicite après absence de débit ou poids instable ; même verre, mesure stable, tare et dose conservées |
+| `/api/manual/dose` | POST | `{liquid, grams}` de 1 à 500 g ; ingrédient raccordé, verre stable, file libre ou dosage manuel prêt |
+| `/api/manual/finish` | POST | Coupe le versement manuel en cours et attend une mesure stable pour le comptabiliser |
 | `/api/calibration/start` | POST | `{referenceGrams}` entre 10 et 2 000 ; suspend le service |
 | `/api/calibration/zero` | POST | Capture brute stable du plateau vide |
 | `/api/calibration/reference` | POST | `{calibratedAt: "ISO UTC"}` ; capture et sauvegarde ; `{configuration, state}` |
@@ -32,6 +38,14 @@ L’état comporte notamment `phase`, `mass`, `measuredMass`, `grossMass`, `glas
 `fault`, `priming`, `returnRemainingMs`, `returns`, `configurationAllowed` et `configRevision`. Chaque commande inclut sa copie `recipe`.
 Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
 `calibrating` et `fault`. L’interface ne déduit pas la masse du temps écoulé.
+
+`canResume` indique si la dose interrompue peut reprendre sur le verre présent.
+`manualAvailable` autorise une nouvelle dose manuelle. `manualDoseMass` est
+la masse de la dose manuelle en cours ou validée. `manualMasses` contient les
+totaux validés par ingrédient, sous forme de `{liquid, grams}`. La station
+conserve les 16 derniers dépassements dans `doseWarnings` jusqu’au redémarrage.
+`lastInterruption` contient l’identifiant de la dernière commande abandonnée
+après retrait du verre (`orderId`) et la dernière masse nette mesurée (`mass`).
 
 ## Nouveaux champs v3
 

@@ -58,15 +58,16 @@ test("chaque recette respecte sa masse et attend le retrait avant de passer au s
   }
 });
 
-test("retirer le verre en cours coupe le dosage sans valider la commande", () => {
+test("retirer le verre en cours arrête le dosage et avance la file sans compter la boisson", () => {
   const events = [];
   const machine = new Dispenser((type) => events.push(type));
-  const order = machine.add("java", "Moi", true);
+  machine.add("java", "Moi", true);
+  const next = machine.add("java", "Suivant", true);
   machine.placeGlass();
   machine.tick(17);
   machine.removeGlass();
   assert.ok(events.includes("interrupted"));
-  assert.equal(machine.current.id, order.id);
+  assert.equal(machine.current.id, next.id);
   assert.equal(machine.served, 0);
   machine.tick(100);
   assert.equal(machine.mass, 0);

@@ -2,6 +2,7 @@
 from pathlib import Path
 import html
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -46,6 +47,27 @@ def output(path, content):
     else:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
+
+version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", version):
+    raise SystemExit("Version de l’application invalide dans package.json.")
+index_source = (ROOT / "web/index.html").read_text(encoding="utf-8")
+index_versioned, markers = re.subn(
+    r'(<span id="web-version">)[^<]*(</span>)',
+    lambda match: f"{match[1]}v{version}{match[2]}",
+    index_source,
+)
+if markers != 1:
+    raise SystemExit("Indicateur de version introuvable ou dupliqué dans web/index.html.")
+if index_versioned != index_source:
+    output("web/index.html", index_versioned)
+output("firmware/include/ReleaseVersion.hpp", f'''// Généré depuis package.json par tools/prepare_firmware.py.
+#pragma once
+
+namespace cocktail {{
+inline constexpr char FIRMWARE_VERSION[] = "{version}";
+}}  // namespace cocktail
+''')
 
 pins = "// Généré par tools/prepare_firmware.py depuis hardware/wiring.json.\n#pragma once\n#include <cstdint>\nnamespace hw {\n"
 pins += f'constexpr const char* WIFI_SSID = "{wiring["wifiSsid"]}";\n'

@@ -83,13 +83,20 @@ using PumpOutputs = std::array<PumpDuty, hw::PUMP_SLOTS>;
 
 /** Séquence autonome, exécutée à chaque cycle moteur et directement dans les tests natifs.
  * Un service possède le verre ; les retours possèdent seulement leur propre moteur.
- * `collected` n'est émis qu'après Ready et un plateau observé vide.
+ * Un retrait en cours de dosage abandonne la commande sans la compter comme servie.
  */
 class StationControl {
  public:
   struct TickResult {
     PumpOutputs outputs{};
     bool collected = false;
+    std::optional<float> interruptedMass;
+    struct CompletedDose {
+      int pump;
+      float target;
+      float measured;
+    };
+    std::optional<CompletedDose> dose;
   };
 
   TickResult update(const ScaleObservation& scale, const RecipePlan* pendingRecipe) {
@@ -101,6 +108,10 @@ class StationControl {
       fail("Mesure de balance indisponible.");
     }
     if (phase_ == ServicePhase::Fault) {
+      if (!scale.usable() || scale.grossMass < resumeFloor_ ||
+          scale.grossMass > limits::MAX_GROSS_G) {
+        recoverable_ = false;
+      }
       return result;
     }
 
@@ -109,18 +120,18 @@ class StationControl {
     switch (phase_) {
       case ServicePhase::Filling:
       case ServicePhase::Settling:
-        updateDose(scale, pendingRecipe != nullptr, forwardPump, forwardPwm);
+        if (pendingRecipe && (scale.empty() || emptySince_)) {
+          confirmWithdrawal(scale, result);
+          return result;
+        }
+        updateDose(scale, pendingRecipe != nullptr, forwardPump, forwardPwm, result.dose);
         break;
       case ServicePhase::Ready:
         if (!scale.usable()) {
           fail("Mesure de balance indisponible.");
         } else if (scale.empty()) {
           ++served_;
-          glass_ = false;
-          plateLoaded_ = false;
-          tareCaptured_ = false;
-          phase_ = ServicePhase::Waiting;
-          timingGlass_ = false;
+          releaseGlass();
           result.collected = true;
         }
         break;
@@ -149,7 +160,56 @@ class StationControl {
     returns_.cancel();
     phase_ = ServicePhase::Fault;
     fault_ = message;
+    recoverable_ = false;
     timingGlass_ = false;
+    emptySince_.reset();
+  }
+
+  bool canResume(const ScaleObservation& scale) const {
+    return phase_ == ServicePhase::Fault && recoverable_ && glass_ && tareCaptured_ &&
+           !scale.emergency && scale.calibrated && scale.usable() && scale.stable &&
+           scale.grossMass >= resumeFloor_ && scale.grossMass <= limits::MAX_GROSS_G &&
+           scale.stableMass >= resumeFloor_ && scale.stableMass <= limits::MAX_GROSS_G;
+  }
+
+  bool resume(const ScaleObservation& scale) {
+    if (!canResume(scale)) {
+      return false;
+    }
+    fault_ = "";
+    recoverable_ = false;
+    beginIngredient(scale.now, ingredientStart_);
+    return true;
+  }
+
+  bool startManual(const ScaleObservation& scale, const RecipePlan& plan) {
+    if ((phase_ != ServicePhase::Waiting && phase_ != ServicePhase::Ready) || !tareCaptured_ ||
+        !scale.calibrated || !scale.usable() || !scale.stable || !std::isfinite(scale.stableMass) ||
+        scale.emergency || !plan.valid() || plan.count != 1 ||
+        scale.stableMass <= limits::MIN_GLASS_G ||
+        scale.grossMass < glassTare_ - limits::MASS_DROP_G ||
+        scale.grossMass > limits::MAX_GROSS_G ||
+        scale.stableMass + plan.ingredients[0].grams > limits::MAX_GROSS_G ||
+        netMass(scale.stableMass) + plan.ingredients[0].grams > 500) {
+      return false;
+    }
+    recipe_ = plan;
+    ingredientIndex_ = 0;
+    beginIngredient(scale.now, netMass(scale.stableMass));
+    return true;
+  }
+
+  bool finishManual(uint32_t now) {
+    if (phase_ != ServicePhase::Filling) {
+      return false;
+    }
+    dose_.stopAndMeasure(now);
+    phase_ = ServicePhase::Settling;
+    return true;
+  }
+
+  float ingredientMass(float grossMass) const {
+    return std::max(0.0f, netMass(grossMass) - ingredientStart_);
   }
 
   bool resetFault(const ScaleObservation& scale) {
@@ -158,6 +218,7 @@ class StationControl {
       return false;
     }
     fault_ = "";
+    recoverable_ = false;
     phase_ = calibrating_ ? ServicePhase::Calibrating : ServicePhase::Waiting;
     glass_ = false;
     plateLoaded_ = false;
@@ -227,6 +288,30 @@ class StationControl {
   }
 
  private:
+  void releaseGlass() {
+    glass_ = plateLoaded_ = tareCaptured_ = timingGlass_ = false;
+    phase_ = ServicePhase::Waiting;
+    emptySince_.reset();
+  }
+
+  void confirmWithdrawal(const ScaleObservation& scale, TickResult& result) {
+    // Couper les deux sens dès le premier échantillon de plateau vide.
+    returns_.cancel();
+    if (!scale.usable()) {
+      fail("Mesure de balance indisponible.");
+    } else if (!scale.empty()) {
+      fail("Verre déplacé pendant le dosage. Videz-le avant de recommencer.");
+    } else {
+      const uint32_t sampleAt = scale.now - scale.sensorAge;
+      if (!emptySince_) {
+        emptySince_ = sampleAt;
+      } else if (sampleAt - *emptySince_ >= limits::GLASS_REMOVAL_MS) {
+        result.interruptedMass = lastNetMass_;
+        releaseGlass();
+      }
+    }
+  }
+
   void updateWaiting(const ScaleObservation& scale, const RecipePlan* pendingRecipe) {
     plateLoaded_ =
         scale.calibrated && scale.usable() && scale.grossMass >= limits::CONFIGURATION_PLATE_LOAD_G;
@@ -270,6 +355,7 @@ class StationControl {
     const auto& item = recipe_.ingredients[ingredientIndex_];
     returns_.prepareForward(item.pump, now);
     ingredientStart_ = startNetMass;
+    lastNetMass_ = startNetMass;
     const uint32_t primingAllowance =
         item.returnToBottle ? hw::PUMP_RETURN_MS + limits::NO_PROGRESS_MS : 0;
     dose_.begin(item.grams, now, item.pwm, item.flowMlMin, primingAllowance);
@@ -277,7 +363,7 @@ class StationControl {
   }
 
   void updateDose(const ScaleObservation& scale, bool hasOrder, int& forwardPump,
-                  uint8_t& forwardPwm) {
+                  uint8_t& forwardPwm, std::optional<TickResult::CompletedDose>& completed) {
     if (!hasOrder) {
       fail("Commande indisponible.");
       return;
@@ -286,9 +372,12 @@ class StationControl {
       fail("Mesure de balance indisponible.");
       return;
     }
+    if (scale.grossMass > limits::MAX_GROSS_G) {
+      fail("Masse maximale sur le plateau dépassée.");
+      return;
+    }
     const auto& item = recipe_.ingredients[ingredientIndex_];
-    const bool glassPresent = scale.grossMass >= glassTare_ - limits::MASS_DROP_G &&
-                              scale.grossMass <= limits::MAX_GROSS_G;
+    const bool glassPresent = scale.grossMass >= glassTare_ - limits::MASS_DROP_G;
     const float stableNetMass = netMass(scale.stableMass);
     const std::optional<float> stableDoseMass =
         scale.stable ? std::optional{stableNetMass - ingredientStart_} : std::nullopt;
@@ -297,8 +386,12 @@ class StationControl {
                      glassPresent, scale.emergency, stableDoseMass);
     if (decision.fault) {
       fail(decision.fault);
+      recoverable_ = decision.recoverable;
+      resumeFloor_ =
+          std::max(glassTare_ - limits::MASS_DROP_G, scale.grossMass - limits::FINAL_TOLERANCE_G);
       return;
     }
+    lastNetMass_ = std::max(0.0f, netMass(scale.grossMass));
     if (!decision.done) {
       forwardPump = item.pump;
       forwardPwm = decision.pwm;
@@ -306,6 +399,7 @@ class StationControl {
       return;
     }
 
+    completed = TickResult::CompletedDose{item.pump, item.grams, std::max(0.0f, *stableDoseMass)};
     if (item.returnToBottle) {
       reversePwm_[item.pump - 1] = item.pwm;
       returns_.begin(item.pump, scale.now);
@@ -321,15 +415,19 @@ class StationControl {
 
   ServicePhase phase_ = ServicePhase::Waiting;
   const char* fault_ = "";
+  bool recoverable_ = false;
+  float resumeFloor_ = 0;
   bool glass_ = false;
   bool plateLoaded_ = false;
   bool tareCaptured_ = false;
   bool calibrating_ = false;
   bool timingGlass_ = false;
   uint32_t glassSince_ = 0;
+  std::optional<uint32_t> emptySince_;
   uint32_t served_ = 0;
   float glassTare_ = 0;
   float ingredientStart_ = 0;
+  float lastNetMass_ = 0;
   size_t ingredientIndex_ = 0;
   RecipePlan recipe_;
   DoseControl dose_;

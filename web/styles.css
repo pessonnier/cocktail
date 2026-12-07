@@ -1026,6 +1026,12 @@ footer i {
   font-style: normal;
   padding: 0 9px;
 }
+.footer-versions {
+  display: block;
+  margin-top: 5px;
+  color: #5c6859;
+  line-height: 1.5;
+}
 .notification-panel {
   position: absolute;
   right: 40px;
@@ -1497,9 +1503,9 @@ footer > span:last-child { font-size: 11px; }
 }
 @media (max-width: 640px) {
   .topbar { padding: 16px 16px 0; gap: 12px; }
-  .topbar nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 10px; font-size: 14px; }
-  .topbar nav a { justify-content: center; white-space: normal; text-align: center; line-height: 1.3; }
-  .topbar nav a[data-tab] { grid-column: span 2; }
+  .topbar nav { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0 4px; font-size: 14px; }
+  .topbar nav a { grid-column: span 2; justify-content: center; white-space: normal; text-align: center; line-height: 1.3; }
+  .topbar nav a[data-tab] { grid-column: span 5; }
   .topbar .header-actions { gap: 6px; }
   .topbar .demo-badge { display: none; }
   .notification-panel { top: 66px; right: 16px; }
@@ -1559,6 +1565,12 @@ footer > span:last-child { font-size: 11px; }
 }
 
 .logs-page { padding-top: 32px; padding-bottom: 48px; min-height: 65vh; }
+.station-links, #manual-form { margin-top: 16px; }
+#manual-form { align-items: end; }
+#manual-form label { display: grid; gap: 6px; min-width: 0; }
+.manual-masses { list-style: none; padding: 0; margin-top: 20px; }
+.manual-masses li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.manual-masses strong { white-space: nowrap; }
 .logs-card { padding: 0; overflow: hidden; }
 .logs-toolbar { padding: 16px 20px; border-bottom: 1px solid var(--line); }
 .logs-toolbar input { accent-color: var(--green); }

@@ -113,8 +113,9 @@ npm start
 Ouvrir `http://localhost:3000` sur cette machine. Une page statique sans API utilise
 le simulateur. Alex et Camille occupent les deux premières places. Ajouter une
 commande, cliquer sur **Poser un verre**, attendre environ six secondes, puis
-**Retirer le verre**. Retirer le verre en cours interrompt la préparation : il faut
-le vider avant de recommencer. Le dosage réel n’est pas accéléré.
+**Retirer le verre**. Un retrait en cours de dosage abandonne la commande et
+fait avancer la file. Le suivant doit poser un verre vide. Le dosage réel
+n’est pas accéléré.
 
 ```sh
 npm run export

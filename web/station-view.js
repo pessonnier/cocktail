@@ -41,6 +41,9 @@ function description(machine, phase) {
     return `${machine.current.name}, posez un verre vide sur le plateau.`;
   }
   if (phase === "ready") {
+    if (machine.current.manual) {
+      return "Versement terminé. Ajoutez un autre ingrédient en mode manuel ou retirez le verre.";
+    }
     return `${machine.current.name}, retirez votre ${machine.recipe.name}.`;
   }
   return `${machine.recipe.name} pour ${machine.current.name}. Gardez le verre sur le plateau.`;

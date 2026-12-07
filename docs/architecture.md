@@ -95,9 +95,12 @@ stateDiagram-v2
   Vérification --> Dosage: appoint ou ingrédient suivant
   Vérification --> Prête: dernière dose terminée
   Prête --> Attente: retrait du verre, commande suivante
-  Dosage --> Arrêt: mesure perdue / poids en baisse / délai / arrêt
+  Dosage --> Attente: retrait confirmé, abandon et commande suivante
+  Vérification --> Attente: retrait confirmé, abandon et commande suivante
+  Dosage --> Arrêt: mesure perdue / retrait non confirmé / baisse persistante / délai / arrêt
   Vérification --> Arrêt: défaut
   Arrêt --> Attente: plateau vide + réarmement
+  Arrêt --> Dosage: reprise explicite après défaut récupérable et même verre stable
   Attente --> Étalonnage: démarrage manuel
   Étalonnage --> Attente: référence retirée + fin
 ```

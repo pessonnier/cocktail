@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Les dépendances précèdent leurs utilisateurs dans ce petit assemblage sans bundler.
 MODULES = (
     "hardware", "illustrations", "recipes", "catalog", "configuration", "scale",
-    "pump-returns", "station-state", "station-view", "station-circuit", "simulator", "api", "admin", "logs", "app",
+    "pump-returns", "station-state", "station-view", "station-circuit", "simulator", "api", "admin", "logs", "manual", "app",
 )
 NAMED_IMPORT = re.compile(
     r'^import\s+\{([^}]+)\}\s+from\s+"\./([\w-]+)\.js";\s*', re.MULTILINE

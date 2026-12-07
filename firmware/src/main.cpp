@@ -13,6 +13,7 @@
 #include "Hx711Reader.hpp"
 #include "PersistentStore.hpp"
 #include "RecipePlanning.hpp"
+#include "ReleaseVersion.hpp"
 #include "StationControl.hpp"
 
 using namespace cocktail;
@@ -53,8 +54,20 @@ struct Order {
   String recipeId, name, clientId;
   JsonDocument recipe;
   RecipePlan plan;  // Préparé à la commande et réactualisé après une nouvelle affectation.
+  bool manual = false;
 };
 std::deque<Order> queue;
+struct DoseWarning {
+  uint32_t id, orderId;
+  StationControl::TickResult::CompletedDose dose;
+};
+std::deque<DoseWarning> doseWarnings;
+uint32_t nextDoseWarningId = 1;
+uint32_t lastInterruptedOrderId = 0;
+float lastInterruptedMass = 0;
+std::array<float, hw::PUMP_SLOTS> manualMasses{};
+std::array<String, hw::PUMP_SLOTS> manualLiquids{};
+float lastManualDoseMass = 0;
 uint32_t nextOrderId = 1;
 bool zeroCaptured = false, calibrationComplete = false, storageReady = false;
 float grossMass = 0;
@@ -173,7 +186,24 @@ void controlTask(void*) {
       const auto result =
           station.update(observation(), queue.empty() ? nullptr : &queue.front().plan);
       applyPumpOutputs(result.outputs);
-      if (result.collected) {
+      if (result.dose && !queue.empty()) {
+        const auto& dose = *result.dose;
+        if (queue.front().manual) {
+          manualMasses[dose.pump - 1] += dose.measured;
+          lastManualDoseMass = dose.measured;
+        }
+        if (dose.measured > dose.target) {
+          if (doseWarnings.size() == 16) {
+            doseWarnings.pop_front();
+          }
+          doseWarnings.push_back({nextDoseWarningId++, queue.front().id, dose});
+        }
+      }
+      if (result.interruptedMass) {
+        lastInterruptedOrderId = queue.front().id;
+        lastInterruptedMass = *result.interruptedMass;
+        queue.pop_front();
+      } else if (result.collected) {
         queue.pop_front();
       }
     }
@@ -186,10 +216,53 @@ void appendOrder(JsonObject object, const Order& order) {
   object["recipeId"] = order.recipeId;
   object["name"] = order.name;
   object["clientId"] = order.clientId;
+  object["manual"] = order.manual;
   object["recipe"].set(order.recipe.as<JsonObjectConst>());
 }
 void appendState(JsonObject object) {
   object["phase"] = phaseName(station.phase());
+  if (lastInterruptedOrderId) {
+    JsonObject interruption = object["lastInterruption"].to<JsonObject>();
+    interruption["orderId"] = lastInterruptedOrderId;
+    interruption["mass"] = lastInterruptedMass;
+  } else {
+    object["lastInterruption"] = nullptr;
+  }
+  const auto scale = observation();
+  const bool manual = !queue.empty() && queue.front().manual;
+  const auto phase = station.phase();
+  object["canResume"] = !queue.empty() && storageReady && station.canResume(scale);
+  object["manualAvailable"] = storageReady && scale.calibrated && scale.usable() && scale.stable &&
+                              !scale.emergency && station.tareCaptured() &&
+                              ((queue.empty() && phase == ServicePhase::Waiting) ||
+                               (manual && phase == ServicePhase::Ready));
+  JsonArray masses = object["manualMasses"].to<JsonArray>();
+  for (size_t i = 0; i < manualMasses.size(); ++i) {
+    if (manualLiquids[i].length()) {
+      JsonObject amount = masses.add<JsonObject>();
+      amount["liquid"] = manualLiquids[i];
+      amount["grams"] = manualMasses[i];
+    }
+  }
+  if (manual &&
+      (phase == ServicePhase::Filling || phase == ServicePhase::Settling ||
+       phase == ServicePhase::Fault) &&
+      scale.usable() && station.tareCaptured()) {
+    object["manualDoseMass"] = station.ingredientMass(scale.grossMass);
+  } else if (manual && phase == ServicePhase::Ready) {
+    object["manualDoseMass"] = lastManualDoseMass;
+  } else {
+    object["manualDoseMass"] = nullptr;
+  }
+  JsonArray warnings = object["doseWarnings"].to<JsonArray>();
+  for (const auto& warning : doseWarnings) {
+    JsonObject entry = warnings.add<JsonObject>();
+    entry["id"] = warning.id;
+    entry["orderId"] = warning.orderId;
+    entry["pump"] = warning.dose.pump;
+    entry["target"] = warning.dose.target;
+    entry["mass"] = warning.dose.measured;
+  }
   JsonArray returns = object["returns"].to<JsonArray>();
   uint32_t remaining = 0;
   for (int p = 1; p <= hw::PUMP_SLOTS; ++p) {
@@ -284,6 +357,7 @@ void handleInfo() {
   JsonDocument result;
   result["device"] = "code-cocktails-esp32";
   result["version"] = 3;
+  result["firmwareVersion"] = FIRMWARE_VERSION;
   result["storage"] = "nvs";
   sendJson(200, result, guard);
 }
@@ -356,6 +430,10 @@ void handleOrderCreate() {
     sendError(guard, 400, "Commande invalide.");
     return;
   }
+  if (!queue.empty() && queue.front().manual) {
+    sendError(guard, 409, "Retirez le verre du dosage manuel pour reprendre les commandes.");
+    return;
+  }
   String name = request["name"].as<String>();
   name.trim();
   if (!name.length() || queue.size() >= MAX_ORDERS) {
@@ -405,6 +483,90 @@ void handleFaultReset() {
     sendError(guard, 409, "Relâchez l’arrêt d’urgence et videz le plateau avant de réarmer.");
     return;
   }
+  if (!queue.empty() && queue.front().manual) {
+    manualMasses = {};
+    manualLiquids = {};
+    lastManualDoseMass = 0;
+    manualLiquids[queue.front().plan.ingredients[0].pump - 1] =
+        queue.front().recipe["ingredients"][0]["liquid"].as<String>();
+  }
+  sendState(guard);
+}
+
+void handleResume() {
+  StateLock guard;
+  if (!storageReady || queue.empty() || !station.resume(observation())) {
+    sendError(guard, 409,
+              "Reprise indisponible. Gardez le verre en place et attendez la stabilité, ou "
+              "recommencez avec un verre vide.");
+    return;
+  }
+  sendState(guard);
+}
+
+void handleManualDose() {
+  StateLock guard;
+  JsonDocument request;
+  if (!readBody(request, guard)) {
+    return;
+  }
+  if (!text(request["liquid"], 64) || !number(request["grams"], 1, 500)) {
+    sendError(guard, 400, "Choisissez un ingrédient et une dose entre 1 et 500 g.");
+    return;
+  }
+  const bool newGlass = queue.empty();
+  if (!storageReady || (!newGlass && !queue.front().manual)) {
+    sendError(guard, 409, "Attendez que la station soit disponible et la file vide.");
+    return;
+  }
+  const String liquid = request["liquid"].as<String>();
+  Order order;
+  order.manual = true;
+  order.name = "Dosage manuel";
+  order.recipe["name"] = configuration["liquids"][liquid]["name"].as<String>();
+  order.recipe["code"] = "manuel";
+  order.recipe["color"] = "green";
+  JsonObject ingredient = order.recipe["ingredients"].to<JsonArray>().add<JsonObject>();
+  ingredient["liquid"] = liquid;
+  ingredient["grams"] = request["grams"].as<float>();
+  order.plan =
+      buildRecipePlan(configuration.as<JsonObjectConst>(), order.recipe.as<JsonObjectConst>());
+  if (!order.plan.valid()) {
+    sendError(guard, 409, "Cet ingrédient n’est pas affecté à une pompe disponible.");
+    return;
+  }
+  if (!station.startManual(observation(), order.plan)) {
+    sendError(guard, 409,
+              "Vérifiez que le verre est stable, que la pompe est libre et que le total ne dépasse "
+              "pas 500 g.");
+    return;
+  }
+  order.id = nextOrderId++;
+  lastManualDoseMass = 0;
+  if (newGlass) {
+    manualMasses = {};
+    manualLiquids = {};
+  }
+  manualLiquids[order.plan.ingredients[0].pump - 1] = liquid;
+  if (newGlass) {
+    queue.push_back(std::move(order));
+  } else {
+    queue.front() = std::move(order);
+  }
+  sendState(guard);
+}
+
+void handleManualFinish() {
+  StateLock guard;
+  if (queue.empty() || !queue.front().manual || !station.finishManual(millis())) {
+    sendError(guard, 409, "Aucun versement manuel en cours.");
+    return;
+  }
+  auto outputs = appliedOutputs;
+  for (auto& output : outputs) {
+    output.in1 = 0;
+  }
+  applyPumpOutputs(outputs);
   sendState(guard);
 }
 
@@ -494,6 +656,9 @@ void configureApi() {
   server.on("/api/orders", HTTP_POST, handleOrderCreate);
   server.on("/api/stop", HTTP_POST, handleStop);
   server.on("/api/reset-fault", HTTP_POST, handleFaultReset);
+  server.on("/api/resume", HTTP_POST, handleResume);
+  server.on("/api/manual/dose", HTTP_POST, handleManualDose);
+  server.on("/api/manual/finish", HTTP_POST, handleManualFinish);
   server.on("/api/calibration/start", HTTP_POST, handleCalibrationStart);
   server.on("/api/calibration/zero", HTTP_POST, handleCalibrationZero);
   server.on("/api/calibration/reference", HTTP_POST, handleCalibrationReference);

@@ -60,10 +60,15 @@ int main() {
   assert(control.update(10, 1000, 501, true, false, std::nullopt).fault);
   assert(control.update(10, 1000, 0, false, false, std::nullopt).fault);
   assert(control.update(NAN, 1000, 0, true, false, std::nullopt).fault);
-  assert(control.update(184, 1000, 0, true, false, std::nullopt).fault);
+  const auto overshoot = control.update(184, 1000, 0, true, false, std::nullopt);
+  assert(!overshoot.fault && !overshoot.pwm && !overshoot.done);
+  assert(control.update(184, 2000, 0, true, false, 184).done);
   control.begin(180, 0, 255, 200);
   assert(control.update(20, 1000, 0, true, false, std::nullopt).pwm > 0);
-  assert(control.update(10, 1100, 0, true, false, std::nullopt).fault);  // Verre soulevé.
+  const auto drop = control.update(10, 1100, 0, true, false, std::nullopt);
+  assert(!drop.pwm && !drop.fault);
+  assert(!control.update(10, 6099, 0, true, false, 10).fault);
+  assert(control.update(10, 6100, 0, true, false, 10).fault);
   control.begin(180, 0, 255, 200);
   assert(control.update(0, 5001, 0, true, false, std::nullopt)
              .fault);  // Réservoir vide ou moteur bloqué.

@@ -154,6 +154,21 @@ sorties sur perte de mesure >500 ms, baisse de poids >8 g, masse excessive,
 absence de progression >5 s, durée maximale ou arrêt d’urgence. La mise au point
 mécanique doit confirmer les seuils et le ralentissement final.
 
+Une baisse de poids ambiguë coupe le versement et attend jusqu’à cinq secondes
+si le verre est toujours détecté. Un dépassement de la cible d’un ingrédient
+est inscrit dans **Logs** une fois la dose stable. La limite de masse totale sur
+le plateau reste active.
+
+Après une absence de débit ou un poids instable, **Live → Reprendre le dosage**
+conserve la tare et la quantité déjà versée si le même verre est resté en place
+et que la mesure est stable. Pour repartir du premier ingrédient, retirez et
+videz le verre puis choisissez **Recommencer avec un verre vide**.
+
+Dans **Manuel**, libérez la file et posez un verre vide. Après la tare, choisissez
+un ingrédient raccordé et une masse cible. **Terminer le versement** permet
+d’arrêter avant la cible. Les masses sont affichées par ingrédient et se cumulent
+sur le même verre. Le total de liquide prévu est limité à 500 g.
+
 Près de la cible, la pompe s’arrête le temps de vérifier la masse. Après au moins
 une seconde d’arrêt, la dose est évaluée sur la moyenne des mesures dont l’écart
 maximum est inférieur à 0,2 g. Sans mesure stable au bout de cinq secondes,
@@ -164,8 +179,12 @@ L’option `returnToBottle` est activée par défaut. Après validation de la do
 10 s au PWM configuré, en arrière-plan, sans phase `returning`.
 La balance reste surveillée : perte de mesure et
 arrêt d’urgence interrompent tous les retours et verrouillent la station.
-Le retrait pendant un versement fait de même. Le retrait d’une boisson prête
-valide la commande et laisse les retours se terminer. La dose suivante démarre
+Pendant le dosage, un poids à moins de 5 g du zéro coupe les pompes et les
+retours. Si des échantillons espacés d’au moins 100 ms confirment un plateau
+vide, la commande est abandonnée, enregistrée dans **Logs** et retirée de la
+file. La suivante attend un verre vide et stable. Une mesure qui remonte avant
+la confirmation verrouille le dosage jusqu’au réarmement. Le retrait d’une
+boisson prête valide la commande et laisse les retours se terminer. La dose suivante démarre
 sans attendre un autre retour ; si sa pompe est concernée, elle interrompt ce
 retour avec 50 ms de pause avant inversion. Les retours seuls n’exigent pas de
 verre, mais tout nouveau versement exige la présence d’un verre stable après

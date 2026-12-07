@@ -11,6 +11,7 @@ struct DoseDecision {
   uint8_t pwm = 0;
   bool done = false;
   const char* fault = nullptr;
+  bool recoverable = false;
 };
 /** Contrôle autonome ; une perte du navigateur ne participe pas à cette décision. */
 class DoseControl {
@@ -30,6 +31,12 @@ class DoseControl {
     settling_ = false;
     settlingSince_ = 0;
     topUpSampleAt_.reset();
+    dropSince_.reset();
+    manualStop_ = false;
+  }
+  void stopAndMeasure(uint32_t now) {
+    settling_ = manualStop_ = true;
+    settlingSince_ = now;
   }
   DoseDecision update(float mass, uint32_t now, uint32_t sensorAge, bool glassPresent,
                       bool emergency, std::optional<float> stableMass) {
@@ -39,14 +46,24 @@ class DoseControl {
     if (sensorAge > limits::SENSOR_TIMEOUT_MS || !std::isfinite(mass)) {
       return {0, false, "Mesure de balance indisponible"};
     }
-    if (!glassPresent || mass < peak_ - limits::MASS_DROP_G) {
+    if (!glassPresent) {
       return {0, false, "Verre retiré ou déplacé. Videz-le avant de recommencer."};
-    }
-    if (mass > target_ + limits::OVERSHOOT_G) {
-      return {0, false, "Masse dépassée. Vérifiez le dosage."};
     }
     if (now - start_ > deadline_) {
       return {0, false, "Durée de dosage dépassée"};
+    }
+    if (mass < peak_ - limits::MASS_DROP_G) {
+      if (!dropSince_) {
+        dropSince_ = now;
+      }
+      if (now - *dropSince_ >= limits::NO_PROGRESS_MS) {
+        return {0, false, "Baisse de poids persistante. Vérifiez le verre."};
+      }
+      return {};
+    }
+    if (dropSince_) {
+      dropSince_.reset();
+      lastProgress_ = now;
     }
     peak_ = std::max(peak_, mass);
     if (mass >= std::min(1.0f, target_ * 0.5f)) {
@@ -69,23 +86,21 @@ class DoseControl {
       }
       if (!stableMass || !std::isfinite(*stableMass)) {
         if (elapsed >= limits::MAX_DOSE_SETTLE_MS) {
-          return {0, false, "Poids instable après l’arrêt de la pompe."};
+          return {0, false, "Poids instable après l’arrêt de la pompe.", !manualStop_};
         }
         return {};
       }
-      if (*stableMass > target_ + limits::OVERSHOOT_G) {
-        return {0, false, "Masse dépassée. Vérifiez le dosage."};
-      }
-      if (*stableMass >= target_ - limits::FINAL_TOLERANCE_G) {
+      if (manualStop_ || *stableMass >= target_ - limits::FINAL_TOLERANCE_G) {
         return {0, true, nullptr};
       }
       settling_ = false;
+      lastProgress_ = now;
       // L'appoint doit obtenir une nouvelle mesure avant de pouvoir s'arrêter à nouveau.
       topUpSampleAt_ = sampleAt;
     }
     if ((!primed_ && now - start_ > primingAllowance_) ||
         (primed_ && now - lastProgress_ > limits::NO_PROGRESS_MS)) {
-      return {0, false, "Le poids ne progresse plus. Vérifiez le réservoir et la pompe."};
+      return {0, false, "Le poids ne progresse plus. Vérifiez le réservoir et la pompe.", true};
     }
     return {static_cast<uint8_t>(primed_ && mass > target_ - 6 ? std::max<int>(80, pwm_ * 0.55f)
                                                                : pwm_),
@@ -101,9 +116,10 @@ class DoseControl {
  private:
   float target_ = 0, lastMass_ = 0, peak_ = 0;
   uint32_t start_ = 0, lastProgress_ = 0, deadline_ = 0, settlingSince_ = 0, primingAllowance_ = 0;
-  std::optional<uint32_t> topUpSampleAt_;
+  std::optional<uint32_t> topUpSampleAt_, dropSince_;
   uint8_t pwm_ = 0;
   bool settling_ = false;
   bool primed_ = true;
+  bool manualStop_ = false;
 };
 }  // namespace cocktail

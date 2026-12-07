@@ -244,13 +244,11 @@ export class Dispenser {
     const activePump = this.forwardPump;
     this.glass = false;
     this.glassTare = null;
-    if (this.phase === "ready") {
+    if (completed) {
       const order = this.queue.shift();
       this.served++;
       this.onEvent("collected", order);
     } else {
-      // L'interruption ne valide pas la boisson. Un verre VIDE est requis
-      // pour recommencer la même commande depuis zéro.
       this.pumpReturns.cancel();
       if (activePump) {
         this.onEvent("pump-stopped", this.current, {
@@ -258,13 +256,16 @@ export class Dispenser {
           grams: this.ingredientMass,
         });
       }
-      this.onEvent("interrupted", this.current, { grams: this.mass });
+      if (!stopped) {
+        const order = this.queue.shift();
+        this.onEvent("interrupted", order, { grams: this.mass });
+      }
     }
     this.phase = stopped ? "fault" : "waiting";
     this.mass = 0;
     this.ingredientIndex = 0;
     this.ingredientMass = 0;
-    if (completed && this.current) {
+    if (!stopped && this.current) {
       this.onEvent("turn", this.current);
     }
     return true;

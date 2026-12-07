@@ -7,6 +7,7 @@ import { BarConfiguration, STORAGE_KEY } from "./configuration.js";
 import { setupAdmin } from "./admin.js";
 import { connectStation, RemoteDispenser } from "./api.js";
 import { setupStationLogs } from "./logs.js";
+import { setupManualDose } from "./manual.js";
 
 async function startApplication() {
   const $ = (selector) => document.querySelector(selector);
@@ -40,6 +41,13 @@ async function startApplication() {
     }, 6500);
   }
   const api = await connectStation();
+  if (api) {
+    $("#firmware-version-value").textContent =
+      typeof api.firmwareVersion === "string" && api.firmwareVersion
+        ? `v${api.firmwareVersion}`
+        : "version inconnue";
+    $("#firmware-version").hidden = false;
+  }
   let saved, clientId;
   try {
     saved = JSON.parse(
@@ -114,17 +122,17 @@ async function startApplication() {
     if (seeding) {
       return;
     }
-    if (type === "turn") {
+    if (type === "turn" && !order.manual) {
       notify(
         `${order.name}, c’est votre tour ! Posez un verre vide pour votre ${order.recipe.name}.`,
       );
     }
-    if (type === "ready") {
+    if (type === "ready" && !order.manual) {
       notify(`${order.name}, votre ${order.recipe.name} est prêt !`);
     }
-    if (type === "interrupted") {
+    if (type === "interrupted" || type === "abandoned") {
       interrupted = true;
-      showToast("Préparation interrompue. Videz le verre avant de recommencer.", true);
+      showToast("Verre retiré. La préparation a été abandonnée et la file a avancé.", true);
     }
     if (type === "fault") {
       showToast(machine.fault || "Préparation arrêtée. Vérifiez la station.", true);
@@ -140,6 +148,7 @@ async function startApplication() {
       /* La prochaine lecture retentera la connexion. */
     }
   }
+  const renderManual = setupManualDose({ machine, configuration, formatMass });
   const admin = setupAdmin({
     machine,
     configuration,
@@ -242,12 +251,15 @@ async function startApplication() {
     $("#gross-mass").textContent = formatMass(machine.grossMass);
     $("#measurement-source").textContent = view.measurementSource;
     renderCircuit(machine, configuration);
+    const progressMass = machine.current?.manual
+      ? (machine.manualDoseMass ?? target)
+      : machine.mass;
     $("#progress-fill").style.width =
-      `${Math.max(0, Math.min(100, target ? (machine.mass / target) * 100 : 0))}%`;
+      `${Math.max(0, Math.min(100, target ? (progressMass / target) * 100 : 0))}%`;
     $("#progress-track").setAttribute("aria-valuemax", target || 500);
     $("#progress-track").setAttribute(
       "aria-valuenow",
-      Math.min(target || 500, Math.max(0, Math.round(machine.mass))),
+      Math.min(target || 500, Math.max(0, Math.round(progressMass))),
     );
     $("#pump-status").textContent = view.pumpStatus;
     $("#place-glass").disabled = view.placeDisabled;
@@ -255,12 +267,20 @@ async function startApplication() {
     $("#remove-glass").textContent = view.removeLabel;
     $("#reset-demo").disabled = machine.calibrating;
     $("#reset-fault").hidden = phase !== "fault";
+    $("#reset-fault").textContent = machine.current
+      ? "Recommencer avec un verre vide"
+      : "Réarmer la station";
+    $("#resume-service").hidden = phase !== "fault" || !machine.canResume || !machine.connected;
+    if (phase === "filling") {
+      interrupted = false;
+    }
     $("#interruption-message").hidden = !interrupted;
     $(".hero-tags>span").innerHTML = `<i class="status-dot"></i> ${view.heroLabel}`;
     if (machine.remote) {
       $(".demo-badge").textContent = view.deviceLabel;
     }
     admin.renderLive();
+    renderManual();
   }
   function render() {
     renderQueue();
@@ -379,6 +399,7 @@ async function startApplication() {
   for (const [id, action] of [
     ["emergency-stop", "emergencyStop"],
     ["reset-fault", "resetFault"],
+    ["resume-service", "resume"],
   ]) {
     $("#" + id).addEventListener("click", async () => {
       try {

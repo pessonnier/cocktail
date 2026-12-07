@@ -75,11 +75,20 @@ Sources : [brochage / alimentation DevKitC V4](https://docs.espressif.com/projec
 
 ## Drivers DRV8871 et moteurs
 
-Un driver par moteur : VM au 12 V protégé, GND à COM, OUT1/OUT2 au moteur.
-Au dosage, IN1 reçoit le PWM 3,3 V à 20 kHz et IN2 reste basse. Au retour,
-IN1 reste basse et IN2 reçoit le PWM. Les deux entrées sont raccordées à leurs
-GPIO ESP32 : ne pas relier IN2 en permanence à GND. Les six paires de GPIO
-figurent dans [broches.md](broches.md) ; leur affectation reste identique.
+Couper l’alimentation avant de brancher. Pour chaque driver, relier VM au 12 V
+protégé, GND au COM commun de l’ESP32 et les deux fils du moteur à OUT1 et OUT2.
+Relier IN1 et IN2 aux deux GPIO de la pompe. Pour P1, relier GPIO25 à IN1 et
+GPIO26 à IN2. Les GPIO fournissent la commande à 3,3 V. Les autres paires
+figurent dans [broches.md](broches.md).
+
+| Action | IN1 | IN2 |
+| --- | --- | --- |
+| Verser vers le verre | PWM 20 kHz | 0 V |
+| Retour vers la bouteille | 0 V | PWM 20 kHz |
+| Arrêt | 0 V | 0 V |
+
+Si la pompe refoule vers la bouteille pendant le dosage, couper l’alimentation
+et permuter les deux fils du moteur sur OUT1 et OUT2.
 Le firmware utilise deux canaux LEDC par pompe (12 au total sur WROOM-32) et
 autorise un seul versement à la fois, avec les retours des autres pompes en parallèle. Une pause de 50 ms, entrées à zéro,
 sépare les deux sens.

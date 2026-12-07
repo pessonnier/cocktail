@@ -37,7 +37,7 @@ struct Bench {
     scale.now += elapsed;
     scale.stableMass = scale.grossMass;
     result = station.update(scale, orders.empty() ? nullptr : &orders.front());
-    if (result.collected) {
+    if (result.collected || result.interruptedMass) {
       orders.pop_front();
     }
     return result.outputs;
@@ -183,6 +183,98 @@ void testEveryPumpPair() {
   }
 }
 
+void testResumeAndManualDoses() {
+  Bench bench;
+  bench.orders = {recipe({1, 2}, false)};
+  bench.place();
+  assert(bench.tick(limits::NO_PROGRESS_MS)[0].in1);
+  stopped(bench.tick(1));
+  assert(bench.station.phase() == ServicePhase::Fault && bench.station.canResume(bench.scale));
+  bench.scale.stable = false;
+  assert(!bench.station.resume(bench.scale));
+  bench.scale.stable = true;
+  assert(bench.station.resume(bench.scale));
+  assert(bench.station.glassTare() == 60);
+  bench.scale.grossMass = 65;
+  stopped(bench.tick());
+  stopped(bench.tick(limits::DOSE_SETTLE_MS));
+  assert(bench.result.dose && bench.result.dose->measured == 5 && bench.result.dose->target == 2);
+  assert(bench.station.ingredientIndex() == 1 && bench.tick()[1].in1);
+  bench.scale.grossMass = 10;
+  stopped(bench.tick());
+  assert(!bench.station.resume(bench.scale));
+  bench.scale.grossMass = 0;
+  assert(bench.station.resetFault(bench.scale));
+  bench.place();
+  assert(bench.station.ingredientIndex() == 0);
+
+  Bench replaced;
+  replaced.orders = {recipe({1}, false)};
+  replaced.place();
+  stopped(replaced.tick(limits::NO_PROGRESS_MS + 1));
+  assert(replaced.station.canResume(replaced.scale));
+  replaced.scale.grossMass = 0;
+  stopped(replaced.tick());
+  replaced.scale.grossMass = 60;
+  stopped(replaced.tick());
+  assert(!replaced.station.resume(replaced.scale));
+
+  Bench manual;
+  const auto plan = recipe({3}, false);
+  assert(!manual.station.startManual(manual.scale, plan));
+  manual.scale.grossMass = 55;
+  stopped(manual.tick());
+  stopped(manual.tick(limits::GLASS_DETECTION_MS));
+  assert(manual.station.startManual(manual.scale, plan));
+  manual.orders = {plan};
+  assert(manual.tick()[2].in1);
+  manual.scale.grossMass = 56;
+  assert(manual.station.finishManual(manual.scale.now));
+  stopped(manual.tick(limits::DOSE_SETTLE_MS));
+  assert(manual.result.dose && manual.result.dose->measured == 1);
+  assert(manual.station.startManual(manual.scale, plan));
+  assert(manual.station.ingredientMass(56) == 0 && manual.station.glassTare() == 55);
+  assert(manual.tick()[2].in1);
+  manual.completeDose();
+  assert(manual.result.dose && manual.result.dose->measured == 2);
+  assert(manual.station.netMass(manual.scale.grossMass) == 3);
+}
+
+void testWithdrawalAdvancesQueue() {
+  for (const bool settling : {false, true}) {
+    Bench bench;
+    bench.orders = {recipe({1}, false), recipe({3}, false)};
+    bench.place();
+    bench.scale.grossMass = 60 + (settling ? 2 : 1);
+    bench.tick();
+    assert(bench.station.phase() == (settling ? ServicePhase::Settling : ServicePhase::Filling));
+    bench.scale.grossMass = 0;
+    stopped(bench.tick());
+    assert(!bench.result.interruptedMass && bench.orders.size() == 2);
+    bench.scale.sensorAge = limits::GLASS_REMOVAL_MS - 1;
+    stopped(bench.tick(limits::GLASS_REMOVAL_MS - 1));
+    assert(!bench.result.interruptedMass);  // Toujours l'échantillon initial.
+    bench.scale.sensorAge = 0;
+    stopped(bench.tick(1));
+    assert(bench.result.interruptedMass == (settling ? 2 : 1));
+    assert(bench.orders.size() == 1 && bench.station.served() == 0);
+    assert(bench.station.phase() == ServicePhase::Waiting && !bench.station.tareCaptured());
+    stopped(bench.tick());
+    bench.place();
+    assert(bench.tick()[2].in1);
+  }
+
+  Bench moved;
+  moved.orders = {recipe({1})};
+  moved.place();
+  moved.scale.grossMass = 0;
+  stopped(moved.tick());
+  moved.scale.grossMass = 60;
+  stopped(moved.tick());
+  assert(moved.station.phase() == ServicePhase::Fault && moved.orders.size() == 1);
+  assert(!moved.station.resume(moved.scale));
+}
+
 void testSixParallelReturns() {
   Bench bench;
   bench.orders = {recipe({1, 2, 3, 4, 5, 6}), recipe({1})};
@@ -237,7 +329,7 @@ void testSettingsFaultAndReboot() {
   assert(bench.station.phase() == ServicePhase::Waiting);
 
   bench.place();
-  bench.scale.grossMass = 0;
+  bench.scale.grossMass = 10;
   stopped(bench.tick());
   assert(bench.station.phase() == ServicePhase::Fault);
   stopped(bench.tick(20000));
@@ -365,7 +457,7 @@ void simulatePhysicalService(int failure, uint32_t injectAt) {
     if (station.phase() == ServicePhase::Ready && !injected) {
       physicalMass = 0;
     }
-    if (result.collected) {
+    if (result.collected || result.interruptedMass) {
       orders.pop_front();
       newGlassAt = now + 1000;
     }
@@ -380,6 +472,8 @@ int main() {
   testGlassDetectionAndTare();
   testGlassAndQueueLifecycle();
   testEveryPumpPair();
+  testResumeAndManualDoses();
+  testWithdrawalAdvancesQueue();
   testSixParallelReturns();
   testSettingsFaultAndReboot();
   testInvalidInputs();
