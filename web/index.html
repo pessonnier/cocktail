@@ -249,17 +249,49 @@
         <div><h1 id="manual-title" tabindex="-1">Dosage manuel<span class="orange-dot">.</span></h1></div>
         <a class="secondary-button" href="#live">Voir le Live</a>
       </div>
-      <section class="admin-card" aria-label="Commande des pompes">
-        <p id="manual-status" role="status"></p>
-        <form id="manual-form" class="form-actions" hidden>
-          <label>Ingrédient<select id="manual-liquid" required></select></label>
-          <label>Masse cible (g)<input id="manual-grams" type="number" min="1" max="500" step="0.1" value="20" required /></label>
-          <button id="manual-start" class="primary-button" type="submit">Verser</button>
-          <button id="manual-finish" class="secondary-button" type="button" disabled>Terminer le versement</button>
-        </form>
-        <p id="manual-feedback" class="form-feedback" role="status"></p>
-        <ul id="manual-masses" class="manual-masses" aria-label="Masses versées par ingrédient"></ul>
-      </section>
+      <div class="manual-layout">
+        <section class="station-card manual-live" aria-labelledby="manual-live-title">
+          <div class="station-heading">
+            <h2 id="manual-live-title">Balance en direct</h2>
+            <span id="manual-live-state" class="station-state"><i></i><span></span></span>
+          </div>
+          <div class="weight-row">
+            <span id="manual-mass-label">Masse mesurée</span>
+            <strong><span id="manual-live-mass">—</span><small> g</small></strong>
+            <small id="manual-measurement-source"></small>
+          </div>
+        </section>
+        <section class="admin-card manual-controls" aria-labelledby="manual-controls-title">
+          <div class="admin-card-heading">
+            <h2 id="manual-controls-title">Pompes</h2>
+            <p><strong>+</strong> verse la dose choisie. <strong>−</strong> termine le versement en cours.</p>
+          </div>
+          <label class="manual-target">Dose par appui (g)<input id="manual-grams" type="number" min="1" max="500" step="0.1" inputmode="decimal" value="20" required /></label>
+          <p id="manual-status" role="status"></p>
+          <p id="manual-feedback" class="form-feedback" role="status"></p>
+          <p id="manual-empty" class="subtle" hidden>Aucune pompe configurée.</p>
+          <ul id="manual-pumps" class="manual-pumps" aria-label="Pompes et masses versées par ingrédient"></ul>
+          <template id="manual-pump-template">
+            <li class="manual-pump">
+              <div class="manual-pump-info">
+                <span class="manual-pump-number"></span>
+                <h3 class="manual-pump-name"></h3>
+                <span class="manual-pump-status"></span>
+              </div>
+              <div class="manual-pump-actions">
+                <strong class="manual-pump-mass"></strong>
+                <button class="manual-pump-button manual-pump-stop" type="button" disabled>−</button>
+                <button class="manual-pump-button manual-pump-start" type="button" disabled>+</button>
+              </div>
+            </li>
+          </template>
+        </section>
+        <figure class="circuit-panel manual-circuit-panel" aria-labelledby="manual-circuit-heading">
+          <div class="circuit-heading"><strong id="manual-circuit-heading">Pompes & tuyaux</strong><span>Rotation commandée</span></div>
+          <div id="manual-circuit"></div>
+          <figcaption class="circuit-legend"><span><i class="legend-forward"></i>Vers le verre</span><span><i class="legend-reverse"></i>Retour bouteille</span><small>Circulation symbolique</small></figcaption>
+        </figure>
+      </div>
     </main>
 
     <main id="logs" class="logs-page" aria-labelledby="logs-title" hidden>
@@ -349,7 +381,7 @@
       ><span>
         CODE & COCKTAILS <i>·</i> ESP32 DEVKIT V4
         <span class="footer-versions">
-          Interface <span id="web-version">v0.9.2</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
+          Interface <span id="web-version">v0.9.3</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
         </span>
       </span>
     </footer>

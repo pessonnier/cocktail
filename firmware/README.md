@@ -170,10 +170,11 @@ conserve la tare et la quantité déjà versée si le même verre est resté en 
 et que la mesure est stable. Pour repartir du premier ingrédient, retirez et
 videz le verre puis choisissez **Recommencer avec un verre vide**.
 
-Dans **Manuel**, libérez la file et posez un verre vide. Après la tare, choisissez
-un ingrédient raccordé et une masse cible. **Terminer le versement** permet
-d’arrêter avant la cible. Les masses sont affichées par ingrédient et se cumulent
-sur le même verre. Le total de liquide prévu est limité à 500 g.
+Dans **Manuel**, libérez la file et posez un verre vide. Après la tare, réglez
+la dose par appui et appuyez sur **+** à côté de l’ingrédient à verser.
+Le bouton **−** de la pompe active termine le versement avant la cible. Le
+direct affiche la balance, la rotation des pompes et le cumul par ingrédient
+pour ce verre. Le total de liquide prévu est limité à 500 g.
 
 Près de la cible, la pompe s’arrête le temps de vérifier la masse. Après au moins
 une seconde d’arrêt, la dose est évaluée sur la moyenne des mesures dont l’écart

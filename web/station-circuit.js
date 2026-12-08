@@ -6,8 +6,9 @@ export function circuitState(machine, configuration) {
   const stopped = machine.phase === "fault" || machine.calibrating;
   const currentIngredient = machine.recipe?.ingredients[machine.ingredientIndex];
   const currentPump = configuration.liquids[currentIngredient?.liquid]?.pump;
+  const liquids = Object.entries(configuration.liquids);
   const pumps = configuration.pumps.map((pump) => {
-    const liquid = Object.values(configuration.liquids).find((item) => item.pump === pump.number);
+    const [liquidId, liquid] = liquids.find(([, item]) => item.pump === pump.number) || [];
     const motor = machine.motorStates?.find((item) => item.pump === pump.number);
     let direction = "unknown";
     if (!offline && stopped) {
@@ -29,15 +30,18 @@ export function circuitState(machine, configuration) {
     }
     return {
       number: pump.number,
+      liquidId,
       name: liquid?.name || "Non affectée",
       direction,
       status,
       pwm: motor?.pwm || 0,
     };
   });
-  const tare = Number.isFinite(machine.glassTare) ? machine.glassTare : null;
+  const tare = !offline && Number.isFinite(machine.glassTare) ? machine.glassTare : null;
   let tareStatus = "Posez un verre";
-  if (tare !== null) {
+  if (offline) {
+    tareStatus = "Connexion perdue";
+  } else if (tare !== null) {
     tareStatus = "Verre soustrait de la mesure";
   } else if (machine.calibrating) {
     tareStatus = "Étalonnage de la balance";
@@ -48,15 +52,18 @@ export function circuitState(machine, configuration) {
     pumps,
     tare,
     tareStatus,
-    glass: machine.glass,
-    target: machine.recipe ? totalMass(machine.recipe) : 0,
+    glass: !offline && machine.glass,
+    measuredMass: !offline && machine.sensorReady !== false ? machine.measuredMass : null,
+    target: machine.current?.manual ? 500 : machine.recipe ? totalMass(machine.recipe) : 0,
   };
 }
 
 /** Garde les mêmes éléments SVG entre les mesures pour ne pas relancer les animations. */
-export function setupStationCircuit({ root, escapeHtml, formatMass }) {
+export function setupStationCircuit({ root, escapeHtml, formatMass, idPrefix = "" }) {
   let signature = "";
   let glassY = 0;
+  const id = (name) => idPrefix + name;
+  const element = (name) => root.querySelector("#" + id(name));
   function build(pumps) {
     glassY = Math.max(1, pumps.length) * 40 + 35;
     const height = glassY + 105;
@@ -69,7 +76,7 @@ export function setupStationCircuit({ root, escapeHtml, formatMass }) {
         <path class="tube-track" d="M25 ${y} H${nozzle - 8} Q${nozzle} ${y} ${nozzle} ${y + 8} V${glassY - 12}"/>
         <path class="tube-flow" d="M25 ${y} H${nozzle - 8} Q${nozzle} ${y} ${nozzle} ${y + 8} V${glassY - 12}"/>
         <g class="circuit-bottle"><path d="M10 ${y - 19}h10v8l4 4v24q0 3-3 3H9q-3 0-3-3v-24l4-4z"/><path class="bottle-liquid" d="M9 ${y + 1}h12v15H9z"/><path d="M10 ${y - 14}h10"/></g>
-        <text class="circuit-ingredient" x="34" y="${y - 8}" clip-path="url(#circuit-label-clip)">${escapeHtml(pump.name)}</text>
+        <text class="circuit-ingredient" x="34" y="${y - 8}" clip-path="url(#${id("circuit-label-clip")})">${escapeHtml(pump.name)}</text>
         <text class="circuit-status" x="34" y="${y + 16}"></text>
         <g transform="translate(158 ${y})" class="circuit-motor">
           <circle class="motor-housing" r="17"/>
@@ -80,17 +87,20 @@ export function setupStationCircuit({ root, escapeHtml, formatMass }) {
       </g>`;
       })
       .join("");
-    root.innerHTML = `<svg class="station-circuit" viewBox="0 0 340 ${height}" role="img" aria-labelledby="circuit-title circuit-description">
-      <title id="circuit-title">Bouteilles, moteurs, tuyaux et verre sur la balance</title><desc id="circuit-description"></desc>
-      <defs><clipPath id="circuit-label-clip"><rect x="34" width="105" height="${height}"/></clipPath><clipPath id="circuit-glass-clip"><path d="M263 ${glassY + 4}h58l-7 58q-1 5-6 5h-32q-5 0-6-5z"/></clipPath></defs>
+    root.innerHTML = `<svg class="station-circuit" viewBox="0 0 340 ${height}" role="img" aria-labelledby="${id("circuit-title")} ${id("circuit-description")}">
+      <title id="${id("circuit-title")}">Bouteilles, moteurs, tuyaux et verre sur la balance</title><desc id="${id("circuit-description")}"></desc>
+      <defs><clipPath id="${id("circuit-label-clip")}"><rect x="34" width="105" height="${height}"/></clipPath><clipPath id="${id("circuit-glass-clip")}"><path d="M263 ${glassY + 4}h58l-7 58q-1 5-6 5h-32q-5 0-6-5z"/></clipPath></defs>
       ${channels}
-      <g id="scale-glass" class="circuit-glass"><rect id="scale-liquid" x="260" width="65" y="${glassY + 67}" height="0" clip-path="url(#circuit-glass-clip)"/><path class="glass-outline" d="M260 ${glassY}h64l-7 62q-1 8-9 8h-32q-8 0-9-8z"/><path class="glass-shine" d="M272 ${glassY + 12}l3 32"/></g>
-      <rect class="circuit-scale" x="250" y="${glassY + 73}" width="84" height="22" rx="5"/><text id="scale-display" class="circuit-scale-mass" x="292" y="${glassY + 88}" text-anchor="middle">0,0 g</text>
-      <g class="circuit-tare" data-tare="pending"><path class="tare-glass-icon" d="M10 ${glassY + 8}h20l-3 25H13zM7 ${glassY + 39}h26M20 ${glassY + 36}v6"/><text class="circuit-tare-label" x="43" y="${glassY + 18}">TARE DU VERRE</text><text id="live-tare" class="circuit-tare-value" x="43" y="${glassY + 44}">— g</text><text id="live-tare-status" class="circuit-tare-status" x="9" y="${glassY + 67}"></text></g>
+      <g id="${id("scale-glass")}" class="circuit-glass"><rect id="${id("scale-liquid")}" class="circuit-liquid" x="260" width="65" y="${glassY + 67}" height="0" clip-path="url(#${id("circuit-glass-clip")})"/><path class="glass-outline" d="M260 ${glassY}h64l-7 62q-1 8-9 8h-32q-8 0-9-8z"/><path class="glass-shine" d="M272 ${glassY + 12}l3 32"/></g>
+      <rect class="circuit-scale" x="250" y="${glassY + 73}" width="84" height="22" rx="5"/><text id="${id("scale-display")}" class="circuit-scale-mass" x="292" y="${glassY + 88}" text-anchor="middle">0,0 g</text>
+      <g class="circuit-tare" data-tare="pending"><path class="tare-glass-icon" d="M10 ${glassY + 8}h20l-3 25H13zM7 ${glassY + 39}h26M20 ${glassY + 36}v6"/><text class="circuit-tare-label" x="43" y="${glassY + 18}">TARE DU VERRE</text><text id="${id("live-tare")}" class="circuit-tare-value" x="43" y="${glassY + 44}">— g</text><text id="${id("live-tare-status")}" class="circuit-tare-status" x="9" y="${glassY + 67}"></text></g>
     </svg>`;
   }
-  return function renderCircuit(machine, configuration) {
-    const view = circuitState(machine, configuration);
+  return function renderCircuit(
+    machine,
+    configuration,
+    view = circuitState(machine, configuration),
+  ) {
     const nextSignature = JSON.stringify(view.pumps.map((pump) => [pump.number, pump.name]));
     if (signature !== nextSignature) {
       signature = nextSignature;
@@ -103,19 +113,19 @@ export function setupStationCircuit({ root, escapeHtml, formatMass }) {
       row.querySelector(".circuit-arrow").textContent =
         pump.direction === "forward" ? "→" : pump.direction === "reverse" ? "←" : "·";
     }
-    root.querySelector("#scale-glass").classList.toggle("present", view.glass);
+    element("scale-glass").classList.toggle("present", view.glass);
     const fill =
       view.glass && !machine.calibrating
         ? Math.max(0, Math.min(57, view.target ? (machine.mass / view.target) * 57 : 0))
         : 0;
-    const liquid = root.querySelector("#scale-liquid");
+    const liquid = element("scale-liquid");
     liquid.setAttribute("height", fill);
     liquid.setAttribute("y", glassY + 67 - fill);
-    root.querySelector("#scale-display").textContent = `${formatMass(machine.measuredMass)} g`;
-    root.querySelector("#live-tare").textContent = `${formatMass(view.tare)} g`;
-    root.querySelector("#live-tare-status").textContent = view.tareStatus;
+    element("scale-display").textContent = `${formatMass(view.measuredMass)} g`;
+    element("live-tare").textContent = `${formatMass(view.tare)} g`;
+    element("live-tare-status").textContent = view.tareStatus;
     root.querySelector(".circuit-tare").dataset.tare = view.tare === null ? "pending" : "captured";
-    root.querySelector("#circuit-description").textContent =
+    element("circuit-description").textContent =
       view.pumps.map((pump) => `Pompe ${pump.number}, ${pump.name} : ${pump.status}`).join(". ") +
       `. Tare du verre : ${formatMass(view.tare)} grammes.`;
   };

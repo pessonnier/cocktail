@@ -708,6 +708,18 @@ void handleManualDose() {
 
 void handleManualFinish() {
   StateLock guard;
+  if (server.hasArg("plain")) {
+    JsonDocument request;
+    if (!readBody(request, guard)) {
+      return;
+    }
+    if (!request["orderId"].isUnbound() &&
+        (!request["orderId"].is<uint32_t>() || queue.empty() ||
+         request["orderId"].as<uint32_t>() != queue.front().id)) {
+      sendError(guard, 409, "Le versement a changé. Vérifiez la pompe active.");
+      return;
+    }
+  }
   if (queue.empty() || !queue.front().manual || !station.finishManual(millis())) {
     sendError(guard, 409, "Aucun versement manuel en cours.");
     return;

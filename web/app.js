@@ -1,4 +1,4 @@
-import { setupStationCircuit } from "./station-circuit.js";
+import { circuitState, setupStationCircuit } from "./station-circuit.js";
 import { stationPresentation } from "./station-view.js";
 import { totalMass } from "./recipes.js";
 import { drinkIllustration } from "./illustrations.js";
@@ -22,6 +22,12 @@ async function startApplication() {
       : "—";
   const renderCircuit = setupStationCircuit({
     root: $("#station-circuit"),
+    escapeHtml,
+    formatMass,
+  });
+  const renderManualCircuit = setupStationCircuit({
+    root: $("#manual-circuit"),
+    idPrefix: "manual-",
     escapeHtml,
     formatMass,
   });
@@ -148,7 +154,7 @@ async function startApplication() {
       /* La prochaine lecture retentera la connexion. */
     }
   }
-  const renderManual = setupManualDose({ machine, configuration, formatMass });
+  const renderManual = setupManualDose({ machine, formatMass, onChange: renderStation });
   const admin = setupAdmin({
     machine,
     configuration,
@@ -241,6 +247,7 @@ async function startApplication() {
       phase = machine.phase,
       target = recipe ? totalMass(recipe) : 0;
     const view = stationPresentation(machine, configuration);
+    const circuit = circuitState(machine, configuration);
     $("#station-title").textContent = view.title;
     $("#station-description").textContent = view.description;
     $("#station-led").className = `station-state ${view.phase}`;
@@ -251,7 +258,7 @@ async function startApplication() {
     $("#target-mass").textContent = target;
     $("#gross-mass").textContent = formatMass(machine.grossMass);
     $("#measurement-source").textContent = view.measurementSource;
-    renderCircuit(machine, configuration);
+    renderCircuit(machine, configuration, circuit);
     const progressMass = machine.current?.manual
       ? (machine.manualDoseMass ?? target)
       : machine.mass;
@@ -281,7 +288,8 @@ async function startApplication() {
       $(".demo-badge").textContent = view.deviceLabel;
     }
     admin.renderLive();
-    renderManual();
+    renderManualCircuit(machine, configuration, circuit);
+    renderManual(view, circuit);
   }
   function render() {
     renderQueue();

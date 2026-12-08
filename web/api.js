@@ -181,7 +181,7 @@ export class RemoteDispenser {
   manualDose(liquid, grams) {
     return this.command("manual/dose", { liquid, grams });
   }
-  manualFinish() {
-    return this.command("manual/finish");
+  manualFinish(orderId) {
+    return this.command("manual/finish", { orderId });
   }
 }

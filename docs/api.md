@@ -43,6 +43,8 @@ Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
 `calibrating` et `fault`. L’interface ne déduit pas la masse du temps écoulé.
 
 `canResume` indique si la dose interrompue peut reprendre sur le verre présent.
+`POST /api/manual/finish` accepte `{orderId}` pour arrêter le versement désigné.
+Si le versement a changé entre-temps, l’ESP32 renvoie 409.
 `manualAvailable` autorise une nouvelle dose manuelle. `manualDoseMass` est
 la masse de la dose manuelle en cours ou validée. `manualMasses` contient les
 totaux validés par ingrédient, sous forme de `{liquid, grams}`. La station
