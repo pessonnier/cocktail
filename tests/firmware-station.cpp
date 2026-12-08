@@ -104,7 +104,7 @@ void testGlassDetectionAndTare() {
   scale.stableMass = 33;
   stopped(observe(4740, &plan));
   assert(observe(4750, &plan)[1].in1);  // La seconde dose part de la moyenne stable de 33 g.
-  scale.grossMass = 34.7f;
+  scale.grossMass = 34.85f;
   stopped(observe(4760, &plan));
   assert(station.phase() == ServicePhase::Settling);
   scale.grossMass = 35;
@@ -155,7 +155,6 @@ void testGlassAndQueueLifecycle() {
   assert(bench.result.collected && bench.station.served() == 1 && bench.orders.size() == 1);
   assert(!bench.station.tareCaptured());
   assert(!bench.station.canConfigure());
-  assert(!bench.station.startCalibration(bench.scale));
   bench.place();
   const auto& next = bench.tick();
   assert(next[2].in1 && next[1].in2);  // Nouvelle boisson pendant le retour précédent.
@@ -310,7 +309,6 @@ void testSettingsFaultAndReboot() {
   bench.scale.now += 20000;  // Le serveur peut s'exécuter juste avant la tâche moteur.
   assert(bench.station.returnRemaining(1, bench.scale.now) == 0);
   assert(!bench.station.canConfigure());
-  assert(!bench.station.startCalibration(bench.scale));
   stopped(bench.tick());
   assert(bench.station.canConfigure());
   assert(bench.station.startCalibration(bench.scale));
@@ -322,9 +320,10 @@ void testSettingsFaultAndReboot() {
   stopped(bench.tick());
   assert(!bench.station.resetFault(bench.scale));
   bench.scale.grossMass = 0;
-  assert(bench.station.resetFault(bench.scale));
   assert(bench.station.phase() == ServicePhase::Calibrating);
   assert(bench.station.finishCalibration());
+  assert(bench.station.phase() == ServicePhase::Fault);
+  assert(bench.station.resetFault(bench.scale));
   stopped(bench.tick(2000));
   assert(bench.station.phase() == ServicePhase::Waiting);
 
@@ -351,7 +350,7 @@ void testCancelCalibrationWithoutScale() {
   bench.orders = {recipe({1})};
   bench.scale.sensorReady = false;
   stopped(bench.tick());
-  assert(bench.station.cancelCalibration(false));
+  assert(bench.station.finishCalibration(false));
   assert(!bench.station.calibrating() && bench.station.phase() == ServicePhase::Fault);
   assert(!bench.station.resetFault(bench.scale));
   bench.scale.sensorReady = true;
@@ -362,13 +361,22 @@ void testCancelCalibrationWithoutScale() {
   assert(bench.station.resetFault(bench.scale));
   assert(bench.station.startCalibration(bench.scale));
   bench.station.fail("Arrêt d’urgence");
-  assert(bench.station.cancelCalibration(true));
+  assert(bench.station.finishCalibration(true));
   assert(!bench.station.calibrating() && bench.station.phase() == ServicePhase::Fault);
   assert(bench.station.resetFault(bench.scale));
   assert(bench.station.startCalibration(bench.scale));
-  assert(bench.station.cancelCalibration(true));
+  assert(bench.station.finishCalibration(true));
   assert(bench.station.phase() == ServicePhase::Waiting);
   stopped(bench.tick());
+  bench.place();
+  assert(bench.tick()[0].in1);
+  bench.scale.emergency = true;
+  assert(bench.station.startCalibration(bench.scale));
+  stopped(bench.tick());
+  assert(bench.station.phase() == ServicePhase::Calibrating);
+  assert(bench.station.finishCalibration(false));
+  assert(bench.station.phase() == ServicePhase::Fault && !bench.station.calibrating());
+  assert(bench.orders.size() == 1 && !bench.station.canResume(bench.scale));
 }
 
 void testInvalidInputs() {
@@ -440,7 +448,7 @@ void simulatePhysicalService(int failure, uint32_t injectAt) {
       samples[cursor++ % samples.size()] = physicalMass;
     }
     const auto range = std::minmax_element(samples.begin(), samples.end());
-    scale.stable = *range.second - *range.first < limits::MASS_STABILITY_RANGE_G;
+    scale.stable = *range.second - *range.first < scale.tolerance;
     float average = 0;
     for (float mass : samples) {
       average += mass;

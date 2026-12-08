@@ -1,7 +1,6 @@
 import { BarConfiguration } from "./configuration.js";
 import { readMass, simulateRaw, TwoPointCalibration } from "./scale.js";
 import { PumpReturns } from "./pump-returns.js";
-import { canEditConfiguration } from "./station-state.js";
 
 /** Simulation isolée de l'interface : elle ne commande aucun GPIO.
  * Cycle : waiting → filling → ready → retrait → commande suivante.
@@ -90,12 +89,19 @@ export class Dispenser {
     return readMass(this.rawMeasurement, this.configuration.calibration);
   }
   startCalibration(referenceGrams = this.configuration.calibration.referenceGrams) {
-    if (!canEditConfiguration(this)) {
-      throw new Error("Libérez le plateau et attendez la fin des retours bouteille.");
+    if (this.calibrating) {
+      throw new Error("Un étalonnage est déjà en cours.");
     }
+    this.calibrationSession = new TwoPointCalibration(referenceGrams);
+    this.phaseBeforeCalibration = this.phase;
+    this.pumpReturns.cancel();
+    this.glass = false;
+    this.glassTare = null;
+    this.mass = 0;
+    this.phase = "calibrating";
     this.calibrating = true;
     this.referenceMass = 0;
-    this.calibrationSession = new TwoPointCalibration(referenceGrams);
+    this.pendingCalibration = null;
     this.calibrationComplete = false;
     this.zeroCaptured = false;
   }
@@ -110,16 +116,22 @@ export class Dispenser {
     if (!this.calibrating || this.referenceMass !== this.calibrationSession.referenceGrams) {
       throw new Error("Posez la masse de référence.");
     }
-    this.configuration.setCalibration(
-      this.calibrationSession.captureReference(this.rawMeasurement),
-    );
+    this.pendingCalibration = this.calibrationSession.captureReference(this.rawMeasurement);
     this.calibrationComplete = true;
   }
   stopCalibration() {
+    if (this.pendingCalibration) {
+      this.configuration.setCalibration(this.pendingCalibration);
+    }
+    this.cancelCalibration();
+  }
+  cancelCalibration() {
+    this.phase = this.phaseBeforeCalibration === "fault" ? "fault" : "waiting";
     this.calibrating = false;
     this.referenceMass = 0;
     this.zeroCaptured = false;
     this.calibrationComplete = false;
+    this.pendingCalibration = null;
   }
 
   add(recipeId, name, mine = false) {

@@ -20,7 +20,11 @@ export function setupAdmin({
   let pendingDelete,
     recipeDoses = [],
     saving = false,
-    calibratingRequest = false;
+    calibratingRequest = false,
+    cancelQueued = false,
+    cancelling = false,
+    savingTolerance = false,
+    displayedTolerance;
   function feedback(selector, message, error = false) {
     $(selector).textContent = message;
     $(selector).classList.toggle("error", error);
@@ -146,11 +150,24 @@ export function setupAdmin({
     $("#admin-mass").textContent = `${formatMass(machine.measuredMass)} g`;
     $("#admin-busy").hidden = canEditConfiguration(machine);
     $("#start-calibration").hidden = active;
-    $("#start-calibration").disabled = calibratingRequest || !canEditConfiguration(machine);
+    $("#start-calibration").disabled = calibratingRequest || !reachable;
     $("#calibration-reference").disabled = active;
     $("#reference-label").textContent = reference;
     $("#cancel-calibration").hidden = !active;
-    $("#cancel-calibration").disabled = calibratingRequest || !reachable;
+    $("#cancel-calibration").disabled = cancelling || cancelQueued || !reachable;
+    const tolerance = $("#mass-tolerance");
+    if (displayedTolerance !== configuration.massToleranceGrams) {
+      displayedTolerance = configuration.massToleranceGrams;
+      tolerance.value = displayedTolerance;
+    }
+    const canSaveTolerance =
+      reachable &&
+      !calibratingRequest &&
+      !savingTolerance &&
+      !machine.calibrationComplete &&
+      (!machine.remote || Number.isFinite(machine.massToleranceGrams)) &&
+      !["filling", "settling"].includes(machine.phase);
+    $("#save-mass-tolerance").disabled = !canSaveTolerance;
     $("#reference-controls").hidden = !active || machine.remote;
     $("#capture-zero").disabled =
       !active ||
@@ -212,7 +229,7 @@ export function setupAdmin({
         ? "Station arrêtée · voir le Live"
         : "Étalonnage inactif"
       : machine.calibrationComplete
-        ? "Étalonnage enregistré · retirez la masse"
+        ? "Référence mesurée · retirez la masse avant d’enregistrer"
         : machine.zeroCaptured
           ? `Posez la référence de ${reference} g`
           : "Validez le plateau vide";
@@ -648,6 +665,34 @@ export function setupAdmin({
   });
 
   $("#calibration-reference").addEventListener("input", renderLive);
+  $("#mass-tolerance-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if ($("#save-mass-tolerance").disabled) {
+      return;
+    }
+    const grams = $("#mass-tolerance").valueAsNumber;
+    const previous = machine.remote ? null : configuration.snapshot();
+    savingTolerance = true;
+    renderLive();
+    try {
+      if (machine.remote) {
+        await machine.saveMassTolerance(grams);
+      } else {
+        configuration.setMassTolerance(grams);
+        await saveConfiguration();
+      }
+      feedback("#tolerance-feedback", "Tolérance enregistrée.");
+      onChange();
+    } catch (error) {
+      if (previous) {
+        configuration.replace(previous);
+      }
+      feedback("#tolerance-feedback", error.message, true);
+    } finally {
+      savingTolerance = false;
+      renderLive();
+    }
+  });
   async function calibrationAction(action, message) {
     if (calibratingRequest) {
       return;
@@ -673,6 +718,10 @@ export function setupAdmin({
       }
     } finally {
       calibratingRequest = false;
+      if (cancelQueued) {
+        cancelQueued = false;
+        await cancelCalibration();
+      }
       renderLive();
     }
   }
@@ -689,17 +738,10 @@ export function setupAdmin({
     ),
   );
   $("#capture-reference").addEventListener("click", () =>
-    calibrationAction(async () => {
-      await machine.captureReference();
-      if (!machine.remote) {
-        try {
-          await saveConfiguration();
-        } catch (error) {
-          machine.calibrationComplete = false;
-          throw error;
-        }
-      }
-    }, "Étalonnage enregistré. Retirez la masse, puis reprenez le service."),
+    calibrationAction(
+      () => machine.captureReference(),
+      "Référence mesurée. Retirez la masse avant d’enregistrer.",
+    ),
   );
   $("#reference-empty").addEventListener("click", () => {
     machine.referenceMass = 0;
@@ -716,16 +758,36 @@ export function setupAdmin({
       if (!machine.remote && machine.referenceMass !== 0) {
         throw new Error("Retirez d’abord la masse de référence.");
       }
-      await machine.stopCalibration();
-    }, "Service repris."),
+      if (machine.remote) {
+        await machine.stopCalibration();
+      } else {
+        configuration.setCalibration(machine.pendingCalibration);
+        await saveConfiguration();
+        machine.cancelCalibration();
+      }
+    }, "Étalonnage enregistré."),
   );
-  $("#cancel-calibration").addEventListener("click", () =>
-    calibrationAction(
-      () => (machine.remote ? machine.cancelCalibration() : machine.stopCalibration()),
-      machine.calibrationComplete
-        ? "Étalonnage quitté. La référence enregistrée est conservée."
-        : "Étalonnage annulé. Le réglage précédent est conservé.",
-    ),
-  );
+  async function cancelCalibration() {
+    if (!machine.calibrating || cancelling) {
+      return;
+    }
+    if (calibratingRequest) {
+      cancelQueued = true;
+      feedback("#calibration-feedback", "Annulation en attente de la réponse de la station…");
+      renderLive();
+      return;
+    }
+    cancelling = true;
+    try {
+      await calibrationAction(
+        () => machine.cancelCalibration(),
+        "Étalonnage annulé. Le réglage précédent est conservé.",
+      );
+    } finally {
+      cancelling = false;
+      renderLive();
+    }
+  }
+  $("#cancel-calibration").addEventListener("click", cancelCalibration);
   return { renderLive, renderLists };
 }

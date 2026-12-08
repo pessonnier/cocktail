@@ -188,7 +188,9 @@ test("retrait à chaque étape, arrêt, étalonnage et redémarrage", () => {
   machine.placeGlass();
   machine.tick();
   machine.removeGlass();
-  assert.throws(() => machine.startCalibration());
+  machine.startCalibration();
+  assert.equal(machine.returns.length, 0);
+  machine.cancelCalibration();
   machine.stop();
   machine.tick(999, 30000);
   assert.equal(machine.forwardPump, null);

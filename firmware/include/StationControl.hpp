@@ -70,12 +70,13 @@ struct ScaleObservation {
   bool stable = false;
   bool calibrated = false;
   bool emergency = false;
+  float tolerance = limits::DEFAULT_MASS_TOLERANCE_G;
 
   bool usable() const {
     return sensorReady && sensorAge <= limits::SENSOR_TIMEOUT_MS && std::isfinite(grossMass);
   }
   bool empty() const {
-    return usable() && std::fabs(grossMass) < limits::EMPTY_PLATE_G;
+    return usable() && std::fabs(grossMass) + tolerance < limits::EMPTY_PLATE_G;
   }
 };
 
@@ -104,12 +105,15 @@ class StationControl {
     if (scale.emergency) {
       fail("Arrêt d’urgence ouvert. Vérifiez le bouton et le câblage.");
     }
+    if (calibrating_) {
+      return result;
+    }
     if (returns_.active() && !scale.usable()) {
       fail("Mesure de balance indisponible.");
     }
     if (phase_ == ServicePhase::Fault) {
       if (!scale.usable() || scale.grossMass < resumeFloor_ ||
-          scale.grossMass > limits::MAX_GROSS_G) {
+          scale.grossMass + scale.tolerance > limits::MAX_GROSS_G) {
         recoverable_ = false;
       }
       return result;
@@ -158,7 +162,9 @@ class StationControl {
   // Les messages transmis à fail() doivent vivre aussi longtemps que le contrôleur.
   void fail(const char* message) {
     returns_.cancel();
-    phase_ = ServicePhase::Fault;
+    if (!calibrating_) {
+      phase_ = ServicePhase::Fault;
+    }
     fault_ = message;
     recoverable_ = false;
     timingGlass_ = false;
@@ -168,8 +174,10 @@ class StationControl {
   bool canResume(const ScaleObservation& scale) const {
     return phase_ == ServicePhase::Fault && recoverable_ && glass_ && tareCaptured_ &&
            !scale.emergency && scale.calibrated && scale.usable() && scale.stable &&
-           scale.grossMass >= resumeFloor_ && scale.grossMass <= limits::MAX_GROSS_G &&
-           scale.stableMass >= resumeFloor_ && scale.stableMass <= limits::MAX_GROSS_G;
+           scale.grossMass >= resumeFloor_ &&
+           scale.grossMass + scale.tolerance <= limits::MAX_GROSS_G &&
+           scale.stableMass >= resumeFloor_ &&
+           scale.stableMass + scale.tolerance <= limits::MAX_GROSS_G;
   }
 
   bool resume(const ScaleObservation& scale) {
@@ -178,7 +186,7 @@ class StationControl {
     }
     fault_ = "";
     recoverable_ = false;
-    beginIngredient(scale.now, ingredientStart_);
+    beginIngredient(scale, ingredientStart_);
     return true;
   }
 
@@ -186,16 +194,16 @@ class StationControl {
     if ((phase_ != ServicePhase::Waiting && phase_ != ServicePhase::Ready) || !tareCaptured_ ||
         !scale.calibrated || !scale.usable() || !scale.stable || !std::isfinite(scale.stableMass) ||
         scale.emergency || !plan.valid() || plan.count != 1 ||
-        scale.stableMass <= limits::MIN_GLASS_G ||
-        scale.grossMass < glassTare_ - limits::MASS_DROP_G ||
-        scale.grossMass > limits::MAX_GROSS_G ||
-        scale.stableMass + plan.ingredients[0].grams > limits::MAX_GROSS_G ||
-        netMass(scale.stableMass) + plan.ingredients[0].grams > 500) {
+        scale.stableMass <= limits::MIN_GLASS_G + scale.tolerance ||
+        scale.grossMass < glassTare_ - limits::MASS_DROP_G + scale.tolerance ||
+        scale.grossMass + scale.tolerance > limits::MAX_GROSS_G ||
+        scale.stableMass + plan.ingredients[0].grams + scale.tolerance > limits::MAX_GROSS_G ||
+        std::max(0.0f, netMass(scale.stableMass)) + plan.ingredients[0].grams > 500) {
       return false;
     }
     recipe_ = plan;
     ingredientIndex_ = 0;
-    beginIngredient(scale.now, netMass(scale.stableMass));
+    beginIngredient(scale, netMass(scale.stableMass));
     return true;
   }
 
@@ -219,7 +227,7 @@ class StationControl {
     }
     fault_ = "";
     recoverable_ = false;
-    phase_ = calibrating_ ? ServicePhase::Calibrating : ServicePhase::Waiting;
+    phase_ = ServicePhase::Waiting;
     glass_ = false;
     plateLoaded_ = false;
     tareCaptured_ = false;
@@ -232,38 +240,32 @@ class StationControl {
     return phase_ == ServicePhase::Waiting && !plateLoaded_ && !calibrating_ && !returns_.active();
   }
   bool startCalibration(const ScaleObservation& scale) {
-    if (!canConfigure() || scale.emergency) {
+    if (calibrating_) {
       return false;
     }
-    tareCaptured_ = false;
+    const bool interrupted = phase_ == ServicePhase::Filling || phase_ == ServicePhase::Settling ||
+                             phase_ == ServicePhase::Ready || returns_.active();
+    releaseGlass();
+    recoverable_ = false;
     calibrating_ = true;
     phase_ = ServicePhase::Calibrating;
-    return true;
-  }
-  bool finishCalibration() {
-    if (phase_ != ServicePhase::Calibrating) {
-      return false;
+    if (scale.emergency) {
+      fail("Arrêt d’urgence ouvert. Vérifiez le bouton et le câblage.");
+    } else if (interrupted) {
+      fail("Service interrompu pour l’étalonnage. Videz le plateau avant de réarmer.");
     }
-    calibrating_ = false;
-    glass_ = false;
-    plateLoaded_ = false;
-    tareCaptured_ = false;
-    phase_ = ServicePhase::Waiting;
-    timingGlass_ = false;
     return true;
   }
-
-  bool cancelCalibration(bool safeToResume) {
+  bool finishCalibration(bool safeToResume = true) {
     if (!calibrating_) {
       return false;
     }
-    if (phase_ == ServicePhase::Fault) {
-      calibrating_ = false;
-    } else if (safeToResume) {
-      finishCalibration();
-    } else {
+    calibrating_ = false;
+    releaseGlass();
+    if (*fault_) {
+      phase_ = ServicePhase::Fault;
+    } else if (!safeToResume) {
       fail("Étalonnage quitté. Vérifiez la balance et videz le plateau avant de réarmer.");
-      calibrating_ = false;
     }
     return true;
   }
@@ -328,10 +330,10 @@ class StationControl {
   }
 
   void updateWaiting(const ScaleObservation& scale, const RecipePlan* pendingRecipe) {
-    plateLoaded_ =
-        scale.calibrated && scale.usable() && scale.grossMass >= limits::CONFIGURATION_PLATE_LOAD_G;
-    if (!plateLoaded_ || scale.grossMass <= limits::MIN_GLASS_G ||
-        scale.grossMass > limits::MAX_GLASS_G) {
+    plateLoaded_ = scale.calibrated && scale.usable() &&
+                   scale.grossMass + scale.tolerance >= limits::CONFIGURATION_PLATE_LOAD_G;
+    if (!plateLoaded_ || scale.grossMass <= limits::MIN_GLASS_G + scale.tolerance ||
+        scale.grossMass + scale.tolerance > limits::MAX_GLASS_G) {
       phase_ = ServicePhase::Waiting;
       timingGlass_ = false;
       glass_ = false;
@@ -344,8 +346,9 @@ class StationControl {
       glassSince_ = sampleAt;
       timingGlass_ = true;
     }
-    const bool stableGlass = scale.stable && scale.stableMass > limits::MIN_GLASS_G &&
-                             scale.stableMass <= limits::MAX_GLASS_G;
+    const bool stableGlass = scale.stable &&
+                             scale.stableMass > limits::MIN_GLASS_G + scale.tolerance &&
+                             scale.stableMass + scale.tolerance <= limits::MAX_GLASS_G;
     if (sampleAt - glassSince_ < limits::GLASS_DETECTION_MS || !stableGlass) {
       phase_ = ServicePhase::Stabilizing;
       glass_ = false;
@@ -363,17 +366,17 @@ class StationControl {
     }
     recipe_ = *pendingRecipe;
     ingredientIndex_ = 0;
-    beginIngredient(scale.now, 0);
+    beginIngredient(scale, 0);
   }
 
-  void beginIngredient(uint32_t now, float startNetMass) {
+  void beginIngredient(const ScaleObservation& scale, float startNetMass) {
     const auto& item = recipe_.ingredients[ingredientIndex_];
-    returns_.prepareForward(item.pump, now);
+    returns_.prepareForward(item.pump, scale.now);
     ingredientStart_ = startNetMass;
     lastNetMass_ = startNetMass;
     const uint32_t primingAllowance =
         item.returnToBottle ? hw::PUMP_RETURN_MS + limits::NO_PROGRESS_MS : 0;
-    dose_.begin(item.grams, now, item.pwm, item.flowMlMin, primingAllowance);
+    dose_.begin(item.grams, scale.now, item.pwm, item.flowMlMin, primingAllowance, scale.tolerance);
     phase_ = ServicePhase::Filling;
   }
 
@@ -387,12 +390,13 @@ class StationControl {
       fail("Mesure de balance indisponible.");
       return;
     }
-    if (scale.grossMass > limits::MAX_GROSS_G) {
+    if (scale.grossMass + scale.tolerance > limits::MAX_GROSS_G) {
       fail("Masse maximale sur le plateau dépassée.");
       return;
     }
     const auto& item = recipe_.ingredients[ingredientIndex_];
-    const bool glassPresent = scale.grossMass >= glassTare_ - limits::MASS_DROP_G;
+    const float minimumGross = glassTare_ - limits::MASS_DROP_G + scale.tolerance;
+    const bool glassPresent = scale.grossMass >= minimumGross;
     const float stableNetMass = netMass(scale.stableMass);
     const std::optional<float> stableDoseMass =
         scale.stable ? std::optional{stableNetMass - ingredientStart_} : std::nullopt;
@@ -402,8 +406,7 @@ class StationControl {
     if (decision.fault) {
       fail(decision.fault);
       recoverable_ = decision.recoverable;
-      resumeFloor_ =
-          std::max(glassTare_ - limits::MASS_DROP_G, scale.grossMass - limits::FINAL_TOLERANCE_G);
+      resumeFloor_ = std::max(minimumGross, scale.grossMass - scale.tolerance);
       return;
     }
     lastNetMass_ = std::max(0.0f, netMass(scale.grossMass));
@@ -424,7 +427,7 @@ class StationControl {
     if (++ingredientIndex_ == recipe_.count) {
       phase_ = ServicePhase::Ready;
     } else {
-      beginIngredient(scale.now, stableNetMass);
+      beginIngredient(scale, stableNetMass);
     }
   }
 

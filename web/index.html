@@ -310,17 +310,27 @@
       </section>
       <section id="panel-categories" role="region" aria-labelledby="tab-categories" hidden><div class="admin-card"><div class="admin-card-heading"><h2>Les catégories</h2><p>Organisez la carte et la bibliothèque BdD.</p></div><div id="category-list" class="admin-list"></div><form id="category-form" class="admin-form"><input id="category-id" type="hidden" /><label>Nom de la catégorie<input id="category-name" required maxlength="32" placeholder="Ex. Les favoris" /></label><div class="form-actions"><button id="category-save" type="submit" class="primary-button">Ajouter une catégorie</button><button id="category-cancel" type="button" class="secondary-button" hidden>Annuler</button></div><p id="category-feedback" class="form-feedback" role="status"></p></form></div></section>
       <section id="panel-scale" role="region" aria-labelledby="tab-scale" hidden>
+        <section class="admin-card scale-tolerance-card">
+          <div class="admin-card-heading"><h2>Tolérance de mesure</h2><p>Ce seuil en grammes sert à vérifier la stabilité, la présence du verre et la fin du dosage.</p></div>
+          <form id="mass-tolerance-form" class="form-actions">
+            <label for="mass-tolerance">Tolérance (g)</label>
+            <input id="mass-tolerance" type="number" min="0.05" max="2" step="0.01" inputmode="decimal" required aria-describedby="tolerance-feedback" />
+            <button id="save-mass-tolerance" class="secondary-button" type="submit">Enregistrer la tolérance</button>
+          </form>
+          <p id="tolerance-feedback" class="form-feedback" role="status"></p>
+        </section>
         <div class="admin-grid calibration-grid">
           <section class="admin-card">
-            <div class="admin-card-heading"><div class="eyebrow muted">ÉTALONNAGE EN DEUX POINTS</div><h2>Une balance bien réglée.</h2><p>Validez le plateau vide, puis votre masse de référence.</p></div>
+            <div class="admin-card-heading"><h2>Étalonnage de la balance</h2><p>Commencer coupe les pompes, même si un service est en cours.</p></div>
             <label class="reference-field">Masse de référence (g)<input id="calibration-reference" type="number" min="10" max="2000" step="0.1" inputmode="decimal" value="200" required /></label>
             <p id="calibration-saved" class="calibration-saved"></p>
+            <div class="form-actions"><button id="start-calibration" class="primary-button">Commencer l’étalonnage</button><button id="cancel-calibration" class="secondary-button" hidden>Annuler l’étalonnage</button><a class="text-button" href="#logs">Voir les logs</a></div>
+            <p id="calibration-feedback" class="form-feedback" role="status"></p>
             <ol class="calibration-steps">
               <li id="zero-step"><span class="step-number">1</span><div><h3>Plateau vide · 0 g</h3><p>Retirez tout du plateau et attendez la stabilité avant de valider le zéro.</p><button id="capture-zero" class="secondary-button" disabled>Valider le zéro</button></div></li>
-              <li id="reference-step"><span class="step-number">2</span><div><h3>Masse de référence · <span id="reference-label">200</span> g</h3><p>Posez la masse connue et laissez-la immobile avant de l’enregistrer.</p><button id="capture-reference" class="primary-button" disabled>Valider et enregistrer</button></div></li>
-              <li id="finish-step"><span class="step-number">3</span><div><h3>Retrait de la référence</h3><p>Retirez la masse et attendez la confirmation du plateau vide.</p><button id="finish-calibration" class="primary-button" disabled>Reprendre le service</button></div></li>
+              <li id="reference-step"><span class="step-number">2</span><div><h3>Masse de référence · <span id="reference-label">200</span> g</h3><p>Posez la masse connue et laissez-la immobile avant de la mesurer.</p><button id="capture-reference" class="secondary-button" disabled>Mesurer la référence</button></div></li>
+              <li id="finish-step"><span class="step-number">3</span><div><h3>Retrait et sauvegarde</h3><p>Retirez la masse et attendez la confirmation du plateau vide.</p><button id="finish-calibration" class="primary-button" disabled>Enregistrer l’étalonnage</button></div></li>
             </ol>
-            <div class="form-actions"><button id="start-calibration" class="primary-button">Commencer l’étalonnage</button><button id="cancel-calibration" class="secondary-button" hidden>Quitter l’étalonnage</button><a class="text-button" href="#logs">Voir les logs</a></div><p id="calibration-feedback" class="form-feedback" role="status"></p>
           </section>
           <section class="admin-card scale-monitor">
             <div class="eyebrow muted">LIVE / LA BALANCE</div><p>Masse mesurée</p><output id="admin-mass">0,0 g</output>
@@ -339,7 +349,7 @@
       ><span>
         CODE & COCKTAILS <i>·</i> ESP32 DEVKIT V4
         <span class="footer-versions">
-          Interface <span id="web-version">v0.9.1</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
+          Interface <span id="web-version">v0.9.2</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
         </span>
       </span>
     </footer>

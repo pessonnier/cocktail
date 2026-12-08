@@ -114,6 +114,17 @@ test("étalonnage : ordre 0/200, calcul des deux points et conversion d’une au
   assert.deepEqual(new BarConfiguration(config.snapshot()).calibration, calibration);
 });
 
+test("la tolérance de la balance est migrée, validée et restaurée", () => {
+  const saved = new BarConfiguration().snapshot();
+  delete saved.massToleranceGrams;
+  const config = new BarConfiguration(saved);
+  assert.equal(config.massToleranceGrams, 0.2);
+  assert.throws(() => config.setMassTolerance(0), /tolérance/);
+  assert.throws(() => config.setMassTolerance(2.01), /tolérance/);
+  config.setMassTolerance(0.65);
+  assert.equal(new BarConfiguration(config.snapshot()).massToleranceGrams, 0.65);
+});
+
 test("étalonnage : le service est suspendu, la file et le réglage précédent sont conservés", () => {
   const config = new BarConfiguration();
   const machine = new Dispenser(() => {}, config);
@@ -129,7 +140,10 @@ test("étalonnage : le service est suspendu, la file et le réglage précédent 
   assert.deepEqual(config.calibration, calibration);
   assert.equal(machine.queue.length, 1);
   assert.equal(machine.placeGlass(), true);
-  assert.throws(() => machine.startCalibration(), /Libérez le plateau/);
+  machine.startCalibration();
+  assert.equal(machine.forwardPump, null);
+  machine.cancelCalibration();
+  assert.deepEqual(config.calibration, calibration);
 });
 
 test("ingrédient et pompe sont enregistrés ensemble, remplacement cohérent", () => {

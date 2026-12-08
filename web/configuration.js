@@ -12,6 +12,7 @@ import { illustrations, defaultIllustration } from "./illustrations.js";
 export const PUMP_COUNT = pumpSlots.filter((slot) => slot.defaultEnabled).length;
 export const MAX_PUMPS = pumpSlots.length;
 export const STORAGE_KEY = "code-cocktails.config.v3";
+export const DEFAULT_MASS_TOLERANCE = 0.2;
 export const factoryCalibration = {
   zeroRaw: 8370,
   countsPerGram: 420,
@@ -139,6 +140,11 @@ export class BarConfiguration {
       ...saved.calibration,
       referenceGrams: saved.calibration?.referenceGrams ?? 200,
     });
+    this.setMassTolerance(
+      Object.hasOwn(saved, "massToleranceGrams")
+        ? saved.massToleranceGrams
+        : DEFAULT_MASS_TOLERANCE,
+    );
   }
   snapshot() {
     return copy({
@@ -150,6 +156,7 @@ export class BarConfiguration {
       categories: this.categories,
       pumps: this.pumps,
       calibration: this.calibration,
+      massToleranceGrams: this.massToleranceGrams,
     });
   }
   replace(saved) {
@@ -164,6 +171,7 @@ export class BarConfiguration {
     this.libraryRevision = next.libraryRevision;
     this.catalogUpdatePending = next.catalogUpdatePending;
     this.calibration = next.calibration;
+    this.massToleranceGrams = next.massToleranceGrams;
     this.revision = next.revision;
   }
   saveCategory({ id, name }) {
@@ -396,6 +404,12 @@ export class BarConfiguration {
   }
   unavailable(recipe) {
     return recipe.ingredients.filter((item) => !this.pump(this.liquids[item.liquid]?.pump));
+  }
+  setMassTolerance(grams) {
+    if (!Number.isFinite(grams) || grams < 0.05 || grams > 2) {
+      throw new Error("Choisissez une tolérance de masse entre 0,05 et 2 g.");
+    }
+    this.massToleranceGrams = grams;
   }
   setCalibration(value) {
     if (

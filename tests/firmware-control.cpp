@@ -27,7 +27,7 @@ int main() {
       samples[cursor++ % samples.size()] = measured;
       const auto [low, high] = std::minmax_element(samples.begin(), samples.end());
       stableMass.reset();
-      if (*high - *low < limits::MASS_STABILITY_RANGE_G) {
+      if (*high - *low < limits::DEFAULT_MASS_TOLERANCE_G) {
         stableMass = std::accumulate(samples.begin(), samples.end(), 0.0f) / samples.size();
       }
     }
@@ -46,10 +46,15 @@ int main() {
   assert(control.update(9.8f, 100, 0, true, false, std::nullopt).pwm == 0);
   const auto unstable = control.update(9.8f, 1100, 0, true, false, std::nullopt);
   assert(!unstable.done && !unstable.pwm && !unstable.fault);
-  assert(control.update(9.6f, 1200, 0, true, false, 9.49f).pwm > 0);
-  assert(control.update(9.6f, 1210, 10, true, false, 9.49f).pwm > 0);
+  assert(control.update(9.8f, 1200, 0, true, false, 9.69f).pwm > 0);
+  assert(control.update(9.8f, 1210, 10, true, false, 9.69f).pwm > 0);
   assert(!control.update(10, 1300, 0, true, false, std::nullopt).pwm);
   assert(control.update(10, 2300, 0, true, false, 10).done);
+  control.begin(10, 0, 255, 200, 0, 0.8f);
+  assert(!control.update(9.4f, 100, 0, true, false, 9.4f).pwm);
+  assert(control.update(9.4f, 1100, 0, true, false, 9.4f).done);
+  control.begin(1, 0, 255, 200, 0, 2);
+  assert(control.update(0, 100, 0, true, false, 0).pwm);
   control.begin(10, 0, 255, 200);
   assert(!control.update(10, 100, 0, true, false, std::nullopt).pwm);
   const auto timeout =
@@ -147,8 +152,8 @@ int main() {
   control.begin(1, 0, 255, 200, hw::PUMP_RETURN_MS + 5000);
   assert(control.update(0, 11000, 0, true, false, std::nullopt).pwm ==
          255);  // Pleine puissance réglée pour amorcer, même petite dose.
-  assert(!control.update(.7f, 11050, 0, true, false, std::nullopt).fault);
-  assert(control.update(.7f, 12050, 0, true, false, .7f).done);
+  assert(!control.update(.85f, 11050, 0, true, false, std::nullopt).fault);
+  assert(control.update(.85f, 12050, 0, true, false, .85f).done);
 
   const char* reference = "123456789";
   assert(crc32(reinterpret_cast<const uint8_t*>(reference), 9) == 0xCBF43926);

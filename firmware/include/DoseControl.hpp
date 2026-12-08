@@ -17,8 +17,11 @@ struct DoseDecision {
 class DoseControl {
  public:
   void begin(float target, uint32_t now, uint8_t pwm, float flowMlMin,
-             uint32_t primingAllowanceMs = 0) {
+             uint32_t primingAllowanceMs = 0,
+             float massTolerance = limits::DEFAULT_MASS_TOLERANCE_G) {
     target_ = target;
+    tolerance_ = std::min(massTolerance, target * 0.25f);
+    dropLimit_ = limits::MASS_DROP_G - massTolerance;
     start_ = lastProgress_ = now;
     lastMass_ = peak_ = 0;
     pwm_ = pwm;
@@ -52,7 +55,7 @@ class DoseControl {
     if (now - start_ > deadline_) {
       return {0, false, "Durée de dosage dépassée"};
     }
-    if (mass < peak_ - limits::MASS_DROP_G) {
+    if (mass < peak_ - dropLimit_) {
       if (!dropSince_) {
         dropSince_ = now;
       }
@@ -66,15 +69,15 @@ class DoseControl {
       lastProgress_ = now;
     }
     peak_ = std::max(peak_, mass);
-    if (mass >= std::min(1.0f, target_ * 0.5f)) {
+    if (mass >= std::min(std::max(1.0f, tolerance_), target_ * 0.5f)) {
       primed_ = true;
     }
-    if (mass >= lastMass_ + limits::PROGRESS_G) {
+    if (mass >= lastMass_ + tolerance_) {
       lastMass_ = mass;
       lastProgress_ = now;
     }
     const uint32_t sampleAt = now - sensorAge;
-    if (!settling_ && mass >= target_ - limits::STOP_MARGIN_G && topUpSampleAt_ != sampleAt) {
+    if (!settling_ && mass >= target_ - tolerance_ && topUpSampleAt_ != sampleAt) {
       settling_ = true;
       settlingSince_ = now;
     }
@@ -90,7 +93,7 @@ class DoseControl {
         }
         return {};
       }
-      if (manualStop_ || *stableMass >= target_ - limits::FINAL_TOLERANCE_G) {
+      if (manualStop_ || *stableMass >= target_ - tolerance_) {
         return {0, true, nullptr};
       }
       settling_ = false;
@@ -102,8 +105,9 @@ class DoseControl {
         (primed_ && now - lastProgress_ > limits::NO_PROGRESS_MS)) {
       return {0, false, "Le poids ne progresse plus. Vérifiez le réservoir et la pompe.", true};
     }
-    return {static_cast<uint8_t>(primed_ && mass > target_ - 6 ? std::max<int>(80, pwm_ * 0.55f)
-                                                               : pwm_),
+    return {static_cast<uint8_t>(primed_ && mass + tolerance_ > target_ - 6
+                                     ? std::max<int>(80, pwm_ * 0.55f)
+                                     : pwm_),
             false, nullptr};
   }
   bool settling() const {
@@ -115,6 +119,8 @@ class DoseControl {
 
  private:
   float target_ = 0, lastMass_ = 0, peak_ = 0;
+  float tolerance_ = limits::DEFAULT_MASS_TOLERANCE_G;
+  float dropLimit_ = limits::MASS_DROP_G;
   uint32_t start_ = 0, lastProgress_ = 0, deadline_ = 0, settlingSince_ = 0, primingAllowance_ = 0;
   std::optional<uint32_t> topUpSampleAt_, dropSince_;
   uint8_t pwm_ = 0;

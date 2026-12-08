@@ -8,6 +8,7 @@
 #include <string>
 
 #include "CatalogAdditions.hpp"
+#include "ControlLimits.hpp"
 #include "HardwarePins.hpp"
 #include "IllustrationCatalog.hpp"
 
@@ -253,6 +254,10 @@ inline bool upgradeConfig(JsonDocument& doc) {
       }
     }
   }
+  if (doc["version"] == 3 && doc["massToleranceGrams"].isUnbound()) {
+    doc["massToleranceGrams"] = static_cast<double>(limits::DEFAULT_MASS_TOLERANCE_G);
+    changed = true;
+  }
   return updateLibrary(doc) || changed;
 }
 inline bool validateConfig(JsonDocument& doc, const char*& reason) {
@@ -403,6 +408,11 @@ inline bool validateConfig(JsonDocument& doc, const char*& reason) {
     }
   }
   JsonObjectConst cal = doc["calibration"];
+  if (!doc["massToleranceGrams"].isUnbound() &&
+      !number(doc["massToleranceGrams"], limits::MIN_MASS_TOLERANCE_G,
+              limits::MAX_MASS_TOLERANCE_G)) {
+    return fail("Tolérance de masse invalide (0,05 à 2 g).");
+  }
   if (!number(cal["zeroRaw"], -8388608, 8388607) ||
       !number(cal["countsPerGram"], -10000000, 10000000) ||
       fabs(cal["countsPerGram"].as<double>()) < .001 || !number(cal["referenceGrams"], 10, 2000) ||

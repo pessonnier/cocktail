@@ -8,24 +8,25 @@ La découverte matérielle se fait par `GET /api/info`, qui identifie
 la présente à côté de la version des fichiers web. Le champ numérique `version`
 reste la version de l’API.
 
-| Route | Méthode | Objet / réponse |
-| --- | --- | --- |
-| `/api/info` | GET | Identité du firmware |
-| `/api/config` | GET | Configuration persistante v3 complète |
-| `/api/config` | PUT | Même schéma avec révision courante ; réponse canonique après sauvegarde NVS |
-| `/api/state` | GET | File, masses, état des pompes et de la balance |
-| `/api/orders` | POST | `{recipeId, name, clientId}` ; renvoie `{order, state}` |
-| `/api/orders/ID/cancel` | POST | Annulation non commencée ; `{cancelled, state}` |
-| `/api/stop` | POST | Arrêt logiciel verrouillé ; renvoie l’état |
-| `/api/reset-fault` | POST | Plateau vide, capteur prêt, NC fermé ; renvoie l’état |
-| `/api/resume` | POST | Reprise explicite après absence de débit ou poids instable ; même verre, mesure stable, tare et dose conservées |
-| `/api/manual/dose` | POST | `{liquid, grams}` de 1 à 500 g ; ingrédient raccordé, verre stable, file libre ou dosage manuel prêt |
-| `/api/manual/finish` | POST | Coupe le versement manuel en cours et attend une mesure stable pour le comptabiliser |
-| `/api/calibration/start` | POST | `{referenceGrams}` entre 10 et 2 000 ; suspend le service |
-| `/api/calibration/zero` | POST | Capture brute stable du plateau vide |
-| `/api/calibration/reference` | POST | `{calibratedAt: "ISO UTC"}` ; capture et sauvegarde ; `{configuration, state}` |
-| `/api/calibration/finish` | POST | Référence retirée, reprise du service |
-| `/api/calibration/cancel` | POST | Sortie même si la mesure est indisponible. Une référence déjà enregistrée est conservée. Si les conditions de reprise ne sont pas réunies, la station reste arrêtée jusqu’au réarmement. |
+| Route                        | Méthode | Objet / réponse                                                                                                                                                                    |
+| ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/info`                  | GET     | Identité du firmware                                                                                                                                                               |
+| `/api/config`                | GET     | Configuration persistante v3 complète                                                                                                                                              |
+| `/api/config`                | PUT     | Même schéma avec révision courante ; réponse canonique après sauvegarde NVS                                                                                                        |
+| `/api/state`                 | GET     | File, masses, état des pompes et de la balance                                                                                                                                     |
+| `/api/orders`                | POST    | `{recipeId, name, clientId}` ; renvoie `{order, state}`                                                                                                                            |
+| `/api/orders/ID/cancel`      | POST    | Annulation non commencée ; `{cancelled, state}`                                                                                                                                    |
+| `/api/stop`                  | POST    | Arrêt logiciel verrouillé ; renvoie l’état                                                                                                                                         |
+| `/api/reset-fault`           | POST    | Plateau vide, capteur prêt, NC fermé ; renvoie l’état                                                                                                                              |
+| `/api/resume`                | POST    | Reprise explicite après absence de débit ou poids instable ; même verre, mesure stable, tare et dose conservées                                                                    |
+| `/api/manual/dose`           | POST    | `{liquid, grams}` de 1 à 500 g ; ingrédient raccordé, verre stable, file libre ou dosage manuel prêt                                                                               |
+| `/api/manual/finish`         | POST    | Coupe le versement manuel en cours et attend une mesure stable pour le comptabiliser                                                                                               |
+| `/api/scale/tolerance`       | POST    | `{massToleranceGrams}` entre 0,05 et 2 g, sauvegardé en NVS ; renvoie `{configuration, state}`                                                                                     |
+| `/api/calibration/start`     | POST    | `{referenceGrams}` entre 10 et 2 000 ; accessible même en cas de défaut, coupe toutes les pompes                                                                                   |
+| `/api/calibration/zero`      | POST    | Capture brute stable du plateau vide                                                                                                                                               |
+| `/api/calibration/reference` | POST    | `{calibratedAt: "ISO UTC"}` ; capture provisoire, renvoie l’état                                                                                                                   |
+| `/api/calibration/finish`    | POST    | Référence retirée, sauvegarde NVS ; renvoie `{configuration, state}`                                                                                                               |
+| `/api/calibration/cancel`    | POST    | Sortie même si la mesure est indisponible. Les coefficients déjà enregistrés restent en vigueur. Si les conditions de reprise ne sont pas réunies, la station exige un réarmement. |
 
 Une configuration dépassée renvoie 409. Les erreurs de validation renvoient 400 ;
 une écriture NVS échouée renvoie 500 et conserve l’ancien instantané. Le serveur
@@ -35,7 +36,8 @@ au badge « Vous », pas à un contrôle de droits.
 
 L’état comporte notamment `phase`, `mass`, `measuredMass`, `grossMass`, `glass`,
 `queue`, `ingredientIndex`, `served`, `sensorReady`, `calibrationRequired`,
-`calibrating`, `zeroCaptured`, `calibrationComplete`, `calibrationReference`,
+`calibrating`, `zeroCaptured`, `calibrationComplete` (référence capturée),
+`calibrationReference`, `massToleranceGrams`,
 `fault`, `priming`, `returnRemainingMs`, `returns`, `configurationAllowed` et `configRevision`. Chaque commande inclut sa copie `recipe`.
 Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
 `calibrating` et `fault`. L’interface ne déduit pas la masse du temps écoulé.
@@ -54,6 +56,9 @@ nombre d’échantillons, leur variation brute et les actions disponibles. Les
 
 ## Nouveaux champs v3
 
+- `massToleranceGrams` fixe la tolérance de mesure et de dosage en grammes.
+  Les anciens réglages prennent la valeur 0,2 g. La station refuse le changement
+  pendant un dosage et entre la capture de référence et sa sauvegarde.
 - Un ingrédient contient `inCupboard: true|false`, indépendant de `pump`.
 - `pumps` est une liste de zéro à six objets `{number, pwm, flowMlMin}`. `number`
   est une sortie physique entre 1 et 6, unique et stable. Une affectation ne peut
@@ -68,8 +73,8 @@ nombre d’échantillons, leur variation brute et les actions disponibles. Les
   commencent après une pause de 50 ms. Le service passe immédiatement à la dose
   suivante ou à `ready`. Le retrait est alors normal et les retours continuent.
   Une nouvelle dose peut interrompre le retour de sa pompe ; une pause de 50 ms
-  sépare les sens. Les autres retours continuent. L’étalonnage et l’écriture de
-  configuration sont refusés tant qu’un retour est actif. `configurationAllowed`
+  sépare les sens. Les autres retours continuent. L’étalonnage interrompt les
+  retours actifs. Le PUT de configuration attend leur fin. `configurationAllowed`
   indique que les sorties ont effectivement été arrêtées et que la station peut
   accepter les réglages, y compris au cycle exact d’expiration d’un retour.
   Un arrêt/défaut annule tous les retours, sans reprise automatique.
@@ -87,9 +92,11 @@ configurations NVS v2 sont migrées au démarrage avant de reprendre le service.
 ## Circuit animé et tare (0.8.0)
 
 `GET /api/state` expose `glassTare` (grammes du verre capturés après une seconde
-au-dessus de 20 g et stabilisation, ou `null` avant capture et après retrait).
+au-dessus du seuil de 20 g augmenté de la tolérance et stabilisation, ou `null`
+avant capture et après retrait).
 La tare et la confirmation de chaque dose utilisent la moyenne d’un historique
-de mesures dont l’écart entre le minimum et le maximum est inférieur à 0,2 g.
+de mesures dont l’écart entre le minimum et le maximum reste inférieur à la
+tolérance configurée.
 Lorsque cette tare est disponible, `mass` et `measuredMass` correspondent à
 `grossMass - glassTare`. L’état expose aussi `motorStates`, une liste de six
 objets `{pump, direction, pwm}`. `direction` vaut `forward`, `reverse` ou `stopped` ;

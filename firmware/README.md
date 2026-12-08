@@ -81,20 +81,21 @@ le vrai `PersistentStore` avec une implémentation NVS simulée sur ordinateur.
    L’affiche de connexion pour téléphone contient les QR codes du Wi-Fi et de la
    carte. [PDF A4 à imprimer](../docs/affiches/affiche-wifi-code-cocktails-a4.pdf) ·
    [PNG à partager](../docs/affiches/affiche-wifi-code-cocktails.png)
-3. Dans **Balance**, choisir une masse de référence connue, valider le zéro sur
-   plateau vide, poser la référence, attendre la stabilisation, puis enregistrer.
-   Retirer la masse et reprendre le service. Sans étalonnage, aucune pompe ne démarre.
-   L’écran indique si le HX711 fournit assez de mesures, si elles sont instables
-   ou si le signal est saturé. **Quitter l’étalonnage** permet de sortir même
-   si la balance est indisponible. Si la station reste arrêtée, vérifier la
-   balance, libérer le plateau et réarmer depuis **Live**. Les captures, refus
-   et problèmes de signal sont visibles dans **Logs**.
+3. Dans **Balance**, lancer l’étalonnage avec une masse de référence connue.
+   Le démarrage coupe les pompes. Capturer le zéro sur plateau vide, poser la
+   référence, la capturer une fois stable, puis la retirer avant d’enregistrer.
+   **Annuler l’étalonnage** est disponible à chaque étape et conserve
+   l’étalonnage précédent, même si le HX711 ne répond plus. Si la station exige
+   un réarmement, vérifier la balance, libérer le plateau et réarmer depuis
+   **Live**. Les captures, refus et problèmes de signal sont visibles dans
+   **Logs**. La tolérance se règle dans **Balance** (0,2 g par défaut) et reste
+   enregistrée après redémarrage.
 4. Dans **Ingrédients & pompes**, choisir les ingrédients réellement raccordés,
    commencer avec une puissance adaptée aux moteurs, et vérifier les réservoirs.
 5. Tester une petite recette avec de l’eau et un verre vide. Le firmware détecte
-   le verre lorsque les mesures restent strictement au-dessus de 20 g et au plus
-   à 500 g pendant au moins une seconde et que l’écart entre le minimum et le
-   maximum des dernières mesures est inférieur à 0,2 g. Il prend
+   le verre lorsque les mesures restent dans la plage de 20 à 500 g, marge de
+   tolérance déduite, pendant au moins une seconde et que l’écart entre les
+   dernières mesures est inférieur à la tolérance. Il prend
    la masse stable du verre comme tare et la soustrait à la masse brute pour
    mesurer le liquide versé. Le dosage démarre si une commande est en attente.
 6. Tester l’arrêt d’urgence, le retrait du verre, une balance débranchée et
@@ -176,7 +177,7 @@ sur le même verre. Le total de liquide prévu est limité à 500 g.
 
 Près de la cible, la pompe s’arrête le temps de vérifier la masse. Après au moins
 une seconde d’arrêt, la dose est évaluée sur la moyenne des mesures dont l’écart
-maximum est inférieur à 0,2 g. Sans mesure stable au bout de cinq secondes,
+maximum est inférieur à la tolérance configurée. Sans mesure stable au bout de cinq secondes,
 la station signale un défaut.
 
 L’option `returnToBottle` est activée par défaut. Après validation de la dose,

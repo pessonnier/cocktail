@@ -17,11 +17,10 @@ inline constexpr float EMPTY_PLATE_G = 5;
 inline constexpr float CONFIGURATION_PLATE_LOAD_G = 15;
 inline constexpr float MIN_GLASS_G = 20;
 inline constexpr float MAX_GLASS_G = 500;
-inline constexpr double MASS_STABILITY_RANGE_G = 0.2;
+inline constexpr double DEFAULT_MASS_TOLERANCE_G = 0.2;
+inline constexpr double MIN_MASS_TOLERANCE_G = 0.05;
+inline constexpr double MAX_MASS_TOLERANCE_G = 2;
 inline constexpr float MAX_GROSS_G = 1200;
 inline constexpr float MASS_DROP_G = 8;
-inline constexpr float PROGRESS_G = 0.3f;
-inline constexpr float STOP_MARGIN_G = 0.4f;
-inline constexpr float FINAL_TOLERANCE_G = 0.5f;
 inline constexpr size_t MAX_INGREDIENTS = 16;
 }  // namespace cocktail::limits

@@ -1,4 +1,5 @@
 #include <cassert>
+#include <cmath>
 #include <iostream>
 #include <string>
 using String = std::string;
@@ -20,6 +21,7 @@ int main() {
   JsonDocument legacy;
   assert(!deserializeJson(legacy, DEFAULT_CONFIG));
   legacy.remove("libraryRevision");
+  legacy.remove("massToleranceGrams");
   legacy["recipes"].as<JsonArray>().remove(4);
   legacy["liquids"].remove("menthe-concentree");
   legacy["liquids"].remove("coca-cola");
@@ -46,6 +48,7 @@ int main() {
   assert(store.load(loaded));
   assert(store.needsMigration());
   assert(loaded["revision"] == 7 && loaded["version"] == 3);
+  assert(loaded["massToleranceGrams"] == limits::DEFAULT_MASS_TOLERANCE_G);
   assert(loaded["calibration"]["referenceGrams"] == 500);
   assert(loaded["pumps"][2]["number"] == 3);
   assert(loaded["pumps"][0]["returnToBottle"] == true);
@@ -67,6 +70,7 @@ int main() {
   assert(afterReboot["liquids"].size() == 72);
   loaded["liquids"]["ananas"]["inCupboard"] = true;
   loaded["recipes"][0]["illustration"] = "tiki";
+  loaded["massToleranceGrams"] = 0.65;
   loaded["revision"] = 9;
   assert(store.save(loaded));
   PersistentStore secondReboot;
@@ -74,6 +78,7 @@ int main() {
   assert(secondReboot.load(afterReboot));
   assert(afterReboot["liquids"]["ananas"]["inCupboard"] == true);
   assert(afterReboot["recipes"][0]["illustration"] == "tiki");
+  assert(std::fabs(afterReboot["massToleranceGrams"].as<double>() - 0.65) < 1e-6);
   fakeNvs::failWrite = true;
   loaded["revision"] = 10;
   assert(!store.save(loaded));

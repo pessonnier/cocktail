@@ -161,6 +161,9 @@ export class RemoteDispenser {
   stopCalibration() {
     return this.command("calibration/finish");
   }
+  saveMassTolerance(grams) {
+    return this.command("scale/tolerance", { massToleranceGrams: grams });
+  }
   cancelCalibration() {
     return this.command(
       Array.isArray(this.calibrationEvents) ? "calibration/cancel" : "calibration/finish",

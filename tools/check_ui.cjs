@@ -315,6 +315,9 @@ async function open({
   assert.equal($("#recipe-grid svg").getAttribute("data-illustration"), "tiki");
   await click("#tab-drinks");
   await click("#tab-scale");
+  fill("#mass-tolerance", "0.65");
+  await submit("#mass-tolerance-form");
+  assert.equal(JSON.parse(app.saved()).massToleranceGrams, 0.65);
   fill("#calibration-reference", "500");
   await click("#start-calibration");
   await click("#capture-zero");
@@ -322,11 +325,18 @@ async function open({
   await click("#reference-loaded");
   assert.equal($("#admin-mass").textContent, "500,0 g");
   await click("#capture-reference");
-  assert.equal(JSON.parse(app.saved()).calibration.referenceGrams, 500);
+  assert.equal(JSON.parse(app.saved()).calibration.referenceGrams, 200);
+  await click("#cancel-calibration");
+  assert.equal(JSON.parse(app.saved()).calibration.referenceGrams, 200);
+  await click("#start-calibration");
+  await click("#capture-zero");
+  await click("#reference-loaded");
+  await click("#capture-reference");
   await click("#finish-calibration");
   assert.match($("#calibration-feedback").textContent, /Retirez/);
   await click("#reference-empty");
   await click("#finish-calibration");
+  assert.equal(JSON.parse(app.saved()).calibration.referenceGrams, 500);
   await click("#start-calibration");
   await click("#cancel-calibration");
   assert.match($("#calibration-feedback").textContent, /Étalonnage annulé/);
@@ -334,6 +344,7 @@ async function open({
   await restored.click("#tab-drinks");
   await restored.click("#tab-scale");
   assert.equal(restored.$("#calibration-reference").value, "500");
+  assert.equal(restored.$("#mass-tolerance").value, "0.65");
   assert.equal(JSON.parse(restored.saved()).recipes.at(-1).illustration, "tiki");
   assert.equal(JSON.parse(restored.saved()).liquids[ingredientId].inCupboard, true);
   const blocked = await open({ storageBlocked: true });
@@ -359,7 +370,8 @@ async function open({
     calibrating: false,
     zeroCaptured: false,
     calibrationComplete: false,
-    calibrationReference: 200,
+    calibrationReference: persisted.calibration.referenceGrams,
+    massToleranceGrams: persisted.massToleranceGrams,
     sensorReady: true,
     calibrationRequired: true,
     calibrationEvents: [],
@@ -371,6 +383,7 @@ async function open({
     configRevision: persisted.revision,
   });
   let state = initial(),
+    stagedCalibration,
     rejectSave = false,
     failState = false,
     writes = 0,
@@ -400,6 +413,13 @@ async function open({
           throw new Error("Station indisponible");
         }
         result = state;
+      } else if (path === "scale/tolerance") {
+        persisted.massToleranceGrams = body.massToleranceGrams;
+        persisted.revision++;
+        state.massToleranceGrams = persisted.massToleranceGrams;
+        state.configRevision = persisted.revision;
+        writes++;
+        result = { configuration: persisted, state };
       } else if (path === "calibration/start") {
         state.calibrating = true;
         state.phase = "calibrating";
@@ -409,20 +429,19 @@ async function open({
         state.zeroCaptured = true;
         result = state;
       } else if (path === "calibration/reference") {
-        persisted.calibration = {
+        stagedCalibration = {
           zeroRaw: 1000,
           countsPerGram: 250,
           referenceGrams: state.calibrationReference,
           calibratedAt: body.calibratedAt,
         };
-        persisted.revision++;
-        state.configRevision = persisted.revision;
         state.calibrationComplete = true;
-        writes++;
-        result = { configuration: persisted, state };
+        result = state;
       } else if (path === "calibration/cancel") {
+        stagedCalibration = null;
         state.calibrating = false;
         state.zeroCaptured = false;
+        state.calibrationComplete = false;
         state.calibrationDiagnostic = null;
         state.phase = state.sensorReady ? "waiting" : "fault";
         state.fault = state.sensorReady ? "" : "Balance indisponible. Réarmez la station.";
@@ -432,11 +451,16 @@ async function open({
           status = 409;
           result = { error: "Retirez la masse." };
         } else {
+          persisted.calibration = stagedCalibration;
+          stagedCalibration = null;
+          persisted.revision++;
+          state.configRevision = persisted.revision;
+          writes++;
           state.calibrating = false;
           state.zeroCaptured = false;
           state.calibrationComplete = false;
           state.phase = "waiting";
-          result = state;
+          result = { configuration: persisted, state };
         }
       } else if (path === "resume") {
         state.phase = "filling";
@@ -508,6 +532,9 @@ async function open({
   await device.click("#drink-cancel");
   rejectSave = false;
   await device.click("#tab-scale");
+  state.phase = "fault";
+  await device.tick();
+  assert.equal(device.$("#start-calibration").disabled, false);
   device.fill("#calibration-reference", "500");
   await device.click("#start-calibration");
   state.sensorReady = false;
@@ -547,12 +574,18 @@ async function open({
   await device.tick();
   assert.equal(device.$("#reference-controls").hidden, true);
   await device.click("#capture-reference");
-  assert.equal(persisted.calibration.referenceGrams, 500);
-  assert.equal(writes, 2, "One persistent calibration write");
+  assert.equal(persisted.calibration.referenceGrams, 200);
+  assert.equal(writes, 1, "Reference capture is provisional");
   state.measuredMass = state.grossMass = 0;
   await device.tick();
   assert.equal(device.$("#finish-step").getAttribute("aria-current"), "step");
   await device.click("#finish-calibration");
+  assert.equal(persisted.calibration.referenceGrams, 500);
+  assert.equal(writes, 2, "One persistent calibration write");
+  device.fill("#mass-tolerance", "0.65");
+  await device.submit("#mass-tolerance-form");
+  assert.equal(persisted.massToleranceGrams, 0.65);
+  assert.equal(writes, 3, "One persistent tolerance write");
   await device.click("#nav-logs");
   assert.match(device.$("#logs-source").textContent, /ESP32/);
   state.queue = [{ id: 1, name: "Alex", recipe: copy(persisted.recipes[0]) }];
@@ -623,6 +656,7 @@ async function open({
   assert.equal(rebooted.$("#firmware-version-value").textContent, "version inconnue");
   await rebooted.click("#tab-drinks");
   await rebooted.click("#tab-scale");
+  assert.equal(rebooted.$("#mass-tolerance").value, "0.65");
   assert.equal(
     rebooted.$("#calibration-reference").value,
     "500",
