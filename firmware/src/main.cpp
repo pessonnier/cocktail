@@ -68,6 +68,7 @@ float lastInterruptedMass = 0;
 std::array<float, hw::PUMP_SLOTS> manualMasses{};
 std::array<String, hw::PUMP_SLOTS> manualLiquids{};
 float lastManualDoseMass = 0;
+uint32_t manualRecipeOrderId = 0;
 uint32_t nextOrderId = 1;
 bool zeroCaptured = false, calibrationComplete = false, storageReady = false;
 bool scaleSaturated = false;
@@ -300,6 +301,7 @@ void controlTask(void*) {
         if (queue.front().manual) {
           manualMasses[dose.pump - 1] += dose.measured;
           lastManualDoseMass = dose.measured;
+          manualRecipeOrderId = queue.front().id;
         }
         if (dose.measured > dose.target + massTolerance()) {
           if (doseWarnings.size() == 16) {
@@ -328,6 +330,16 @@ void appendOrder(JsonObject object, const Order& order) {
   object["manual"] = order.manual;
   object["recipe"].set(order.recipe.as<JsonObjectConst>());
 }
+double measuredRecipeGrams(double grams) {
+  return std::round(grams * 10) / 10;
+}
+bool canStoreManualRecipe() {
+  return storageReady && manualRecipeOrderId && !emergencyActive() &&
+         station.canStoreManualRecipe() &&
+         std::any_of(manualMasses.begin(), manualMasses.end(), [](float grams) {
+           return measuredRecipeGrams(grams) >= limits::MIN_RECIPE_DOSE_G;
+         });
+}
 void appendState(JsonObject object) {
   object["phase"] = phaseName(station.phase());
   if (lastInterruptedOrderId) {
@@ -345,6 +357,8 @@ void appendState(JsonObject object) {
                               !scale.emergency && station.tareCaptured() &&
                               ((queue.empty() && phase == ServicePhase::Waiting) ||
                                (manual && phase == ServicePhase::Ready));
+  object["manualRecipeOrderId"] = manualRecipeOrderId;
+  object["manualRecipeAvailable"] = canStoreManualRecipe();
   JsonArray masses = object["manualMasses"].to<JsonArray>();
   for (size_t i = 0; i < manualMasses.size(); ++i) {
     if (manualLiquids[i].length()) {
@@ -637,6 +651,7 @@ void handleFaultReset() {
     manualMasses = {};
     manualLiquids = {};
     lastManualDoseMass = 0;
+    manualRecipeOrderId = 0;
     manualLiquids[queue.front().plan.ingredients[0].pump - 1] =
         queue.front().recipe["ingredients"][0]["liquid"].as<String>();
   }
@@ -693,6 +708,7 @@ void handleManualDose() {
   }
   order.id = nextOrderId++;
   lastManualDoseMass = 0;
+  manualRecipeOrderId = 0;
   if (newGlass) {
     manualMasses = {};
     manualLiquids = {};
@@ -852,6 +868,63 @@ void sendConfigurationState(StateLock& guard) {
   sendJson(200, result, guard);
 }
 
+void handleManualRecipeSave() {
+  StateLock guard;
+  JsonDocument request;
+  if (!readBody(request, guard)) {
+    return;
+  }
+  if (!text(request["name"], 48) || !request["orderId"].is<uint32_t>()) {
+    sendError(guard, 400, "Indiquez le nom du cocktail mesuré.");
+    return;
+  }
+  if (request["orderId"].as<uint32_t>() != manualRecipeOrderId || !canStoreManualRecipe()) {
+    sendError(guard, 409, "Retrouvez la composition mesurée et attendez l’arrêt des pompes.");
+    return;
+  }
+
+  JsonDocument next = configuration;
+  const uint32_t revision = configuration["revision"].as<uint32_t>() + 1;
+  next["revision"] = revision;
+  JsonObject recipe = next["recipes"].as<JsonArray>().add<JsonObject>();
+  String name = request["name"].as<String>();
+  name.trim();
+  recipe["id"] = String("manuel-") + String(revision);
+  recipe["name"] = name;
+  recipe["description"] = "";
+  recipe["tag"] = "";
+  recipe["code"] = "mix";
+  recipe["color"] = "green";
+  recipe["illustration"] = "highball";
+  JsonArray categories = next["categories"].as<JsonArray>();
+  if (!categories.size()) {
+    JsonObject category = categories.add<JsonObject>();
+    category["id"] = "cocktails";
+    category["name"] = "Cocktails";
+  }
+  recipe["family"] = categories[0]["id"];
+  JsonArray doses = recipe["ingredients"].to<JsonArray>();
+  for (size_t i = 0; i < manualMasses.size(); ++i) {
+    const double grams = measuredRecipeGrams(manualMasses[i]);
+    if (grams >= limits::MIN_RECIPE_DOSE_G) {
+      JsonObject dose = doses.add<JsonObject>();
+      dose["liquid"] = manualLiquids[i];
+      dose["grams"] = grams;
+    }
+  }
+  const char* reason = nullptr;
+  if (!validateConfig(next, reason)) {
+    sendError(guard, 400, reason);
+    return;
+  }
+  if (!store.save(next)) {
+    sendError(guard, 500, "Le cocktail n’a pas pu être enregistré en mémoire persistante.");
+    return;
+  }
+  configuration = std::move(next);
+  sendConfigurationState(guard);
+}
+
 void handleCalibrationFinish() {
   StateLock guard;
   if (!calibrationComplete && station.calibrating()) {
@@ -936,6 +1009,7 @@ void configureApi() {
   server.on("/api/resume", HTTP_POST, handleResume);
   server.on("/api/manual/dose", HTTP_POST, handleManualDose);
   server.on("/api/manual/finish", HTTP_POST, handleManualFinish);
+  server.on("/api/manual/recipe", HTTP_POST, handleManualRecipeSave);
   server.on("/api/calibration/start", HTTP_POST, handleCalibrationStart);
   server.on("/api/calibration/zero", HTTP_POST, handleCalibrationZero);
   server.on("/api/calibration/reference", HTTP_POST, handleCalibrationReference);

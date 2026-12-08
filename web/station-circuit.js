@@ -59,7 +59,13 @@ export function circuitState(machine, configuration) {
 }
 
 /** Garde les mêmes éléments SVG entre les mesures pour ne pas relancer les animations. */
-export function setupStationCircuit({ root, escapeHtml, formatMass, idPrefix = "" }) {
+export function setupStationCircuit({
+  root,
+  escapeHtml,
+  formatMass,
+  idPrefix = "",
+  selectable = false,
+}) {
   let signature = "";
   let glassY = 0;
   const id = (name) => idPrefix + name;
@@ -71,7 +77,7 @@ export function setupStationCircuit({ root, escapeHtml, formatMass, idPrefix = "
       .map((pump, index) => {
         const y = 24 + index * 40;
         const nozzle = 266 + index * 9;
-        return `<g class="circuit-channel" data-pump="${pump.number}" data-direction="unknown">
+        return `<g class="circuit-channel" data-pump="${pump.number}" data-direction="unknown"${selectable ? ' role="button" tabindex="-1" aria-disabled="true"' : ""}>
         <title>Pompe ${pump.number} · ${escapeHtml(pump.name)}</title>
         <path class="tube-track" d="M25 ${y} H${nozzle - 8} Q${nozzle} ${y} ${nozzle} ${y + 8} V${glassY - 12}"/>
         <path class="tube-flow" d="M25 ${y} H${nozzle - 8} Q${nozzle} ${y} ${nozzle} ${y + 8} V${glassY - 12}"/>
@@ -84,10 +90,11 @@ export function setupStationCircuit({ root, escapeHtml, formatMass, idPrefix = "
           <text class="motor-number" x="29" y="-8">P${pump.number}</text>
         </g>
         <text class="circuit-arrow" x="213" y="${y + 5}" text-anchor="middle">·</text>
+        ${selectable ? `<rect class="circuit-pick-area" x="1" y="${y - 20}" width="238" height="40" rx="4" aria-hidden="true"/>` : ""}
       </g>`;
       })
       .join("");
-    root.innerHTML = `<svg class="station-circuit" viewBox="0 0 340 ${height}" role="img" aria-labelledby="${id("circuit-title")} ${id("circuit-description")}">
+    root.innerHTML = `<svg class="station-circuit" viewBox="0 0 340 ${height}" role="${selectable ? "group" : "img"}" aria-labelledby="${id("circuit-title")} ${id("circuit-description")}">
       <title id="${id("circuit-title")}">Bouteilles, moteurs, tuyaux et verre sur la balance</title><desc id="${id("circuit-description")}"></desc>
       <defs><clipPath id="${id("circuit-label-clip")}"><rect x="34" width="105" height="${height}"/></clipPath><clipPath id="${id("circuit-glass-clip")}"><path d="M263 ${glassY + 4}h58l-7 58q-1 5-6 5h-32q-5 0-6-5z"/></clipPath></defs>
       ${channels}

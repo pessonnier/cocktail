@@ -377,8 +377,8 @@ export class BarConfiguration {
       if (!Object.hasOwn(this.liquids, item.liquid) || ids.has(item.liquid)) {
         throw new Error("Chaque ingrédient doit être existant et distinct.");
       }
-      if (!Number.isFinite(item.grams) || item.grams < 1 || item.grams > 500) {
-        throw new Error("La masse de chaque ingrédient doit être comprise entre 1 et 500 g.");
+      if (!Number.isFinite(item.grams) || item.grams < 0.1 || item.grams > 500) {
+        throw new Error("La masse de chaque ingrédient doit être comprise entre 0,1 et 500 g.");
       }
       ids.add(item.liquid);
     }

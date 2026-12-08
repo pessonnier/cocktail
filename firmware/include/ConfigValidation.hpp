@@ -389,7 +389,7 @@ inline bool validateConfig(JsonDocument& doc, const char*& reason) {
     float total = 0;
     for (JsonObjectConst dose : recipe["ingredients"].as<JsonArrayConst>()) {
       if (!text(dose["liquid"], 64) || liquids[dose["liquid"].as<const char*>()].isNull() ||
-          !number(dose["grams"], 1, 500)) {
+          !number(dose["grams"], limits::MIN_RECIPE_DOSE_G, 500)) {
         return fail("Ingrédient ou masse invalide.");
       }
       size_t count = 0;

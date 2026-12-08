@@ -1,13 +1,20 @@
-export function setupManualDose({ machine, formatMass, onChange }) {
+export function setupManualDose({ machine, configuration, formatMass, onChange, onRecipeSaved }) {
   const $ = (selector) => document.querySelector(selector);
-  const target = $("#manual-grams");
   const status = $("#manual-status");
   const feedback = $("#manual-feedback");
   const list = $("#manual-pumps");
   const template = $("#manual-pump-template");
+  const diagram = $("#manual-circuit");
+  const save = $("#manual-save");
+  const saveDialog = $("#manual-save-dialog");
+  const saveForm = $("#manual-save-form");
+  const saveFeedback = $("#manual-save-feedback");
+  const saveStatus = $("#manual-save-status");
   let busy = false;
   let previousPumps;
   let cards = [];
+  let recipeOrderId;
+  let savedRecipeOrderId;
 
   function message() {
     if (!machine.remote) {
@@ -48,19 +55,18 @@ export function setupManualDose({ machine, formatMass, onChange }) {
     row.dataset.manualPump = pump.number;
     row.querySelector(".manual-pump-number").textContent = `Pompe ${pump.number}`;
     row.querySelector(".manual-pump-name").textContent = pump.name;
-    const start = row.querySelector(".manual-pump-start");
+    const starts = [...row.querySelectorAll(".manual-pump-start")];
     const stop = row.querySelector(".manual-pump-stop");
-    start.setAttribute("aria-label", `Verser ${pump.name}, pompe ${pump.number}`);
     stop.setAttribute("aria-label", `Arrêter ${pump.name}, pompe ${pump.number}`);
-    start.addEventListener("click", () => {
-      if (target.reportValidity()) {
-        send(() => machine.manualDose(pump.liquidId, target.valueAsNumber));
-      }
-    });
+    for (const button of starts) {
+      const grams = Number(button.dataset.grams);
+      button.setAttribute("aria-label", `Ajouter ${grams} g de ${pump.name}, pompe ${pump.number}`);
+      button.addEventListener("click", () => send(() => machine.manualDose(pump.liquidId, grams)));
+    }
     stop.addEventListener("click", () => send(() => machine.manualFinish(machine.current.id)));
     return {
       row,
-      start,
+      starts,
       stop,
       reading: row.querySelector(".manual-pump-mass"),
       state: row.querySelector(".manual-pump-status"),
@@ -98,10 +104,12 @@ export function setupManualDose({ machine, formatMass, onChange }) {
     }
     $("#manual-empty").hidden = pumps.length > 0;
     const totals = new Map(
-      currentManual ? machine.manualMasses?.map(({ liquid, grams }) => [liquid, grams]) : [],
+      currentManual || machine.manualRecipeOrderId
+        ? machine.manualMasses?.map(({ liquid, grams }) => [liquid, grams])
+        : [],
     );
     for (const [index, pump] of pumps.entries()) {
-      const { row, start, stop, reading, state } = cards[index];
+      const { row, starts, stop, reading, state } = cards[index];
       const active = Boolean(pump.liquidId && pump.liquidId === activeLiquid);
       const measured =
         active && Number.isFinite(machine.manualDoseMass) ? machine.manualDoseMass : 0;
@@ -110,27 +118,101 @@ export function setupManualDose({ machine, formatMass, onChange }) {
       reading.textContent = `${formatMass(
         reachable && pump.liquidId ? (totals.get(pump.liquidId) || 0) + measured : null,
       )} g`;
-      start.disabled = !pump.liquidId || busy || !reachable || !machine.manualAvailable;
+      const canPour = Boolean(pump.liquidId && !busy && reachable && machine.manualAvailable);
+      for (const button of starts) {
+        button.disabled = !canPour;
+      }
       stop.disabled = !active || busy || !reachable || machine.phase !== "filling";
+      const circuitRow = diagram.querySelector(`[data-pump="${pump.number}"]`);
+      circuitRow.setAttribute("aria-label", `Ajouter 1 g de ${pump.name}, pompe ${pump.number}`);
+      circuitRow.setAttribute("aria-disabled", String(!canPour));
+      circuitRow.setAttribute("tabindex", canPour ? "0" : "-1");
+    }
+    save.disabled = busy || !reachable || !machine.manualRecipeAvailable;
+    $("#manual-save-confirm").disabled =
+      save.disabled || recipeOrderId !== machine.manualRecipeOrderId;
+    $("#manual-save-cancel").disabled = busy;
+    $("#manual-saved-recipes").hidden =
+      !savedRecipeOrderId || savedRecipeOrderId !== machine.manualRecipeOrderId;
+    const saveHint = $("#manual-saved-recipes").hidden
+      ? reachable && machine.manualRecipeOrderId && machine.returns?.length
+        ? "La recette peut être enregistrée après le retour bouteille."
+        : ""
+      : "Cocktail enregistré dans les recettes.";
+    if (saveStatus.textContent !== saveHint) {
+      saveStatus.textContent = saveHint;
+    }
+    if (saveDialog.open && recipeOrderId !== machine.manualRecipeOrderId) {
+      saveFeedback.textContent = "La composition a changé. Fermez puis rouvrez l’enregistrement.";
     }
   }
 
-  async function send(action) {
+  async function send(action, message = feedback) {
     if (busy) {
       return;
     }
     busy = true;
-    feedback.textContent = "";
+    message.textContent = "";
     onChange();
     try {
       await action();
     } catch (error) {
-      feedback.textContent = error.message;
+      message.textContent = error.message;
     } finally {
       busy = false;
       onChange();
     }
   }
 
+  function selectPump(event) {
+    const row = event.target.closest('[data-pump][aria-disabled="false"]');
+    if (row) {
+      list.querySelector(`[data-manual-pump="${row.dataset.pump}"] [data-grams="1"]`).click();
+    }
+  }
+  diagram.addEventListener("click", selectPump);
+  diagram.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (!event.repeat) {
+        selectPump(event);
+      }
+    }
+  });
+  save.addEventListener("click", () => {
+    recipeOrderId = machine.manualRecipeOrderId;
+    saveForm.reset();
+    saveFeedback.textContent = "";
+    const ingredients = machine.manualMasses.filter(({ grams }) => Math.round(grams * 10) > 0);
+    $("#manual-recipe-ingredients").replaceChildren(
+      ...ingredients.map(({ liquid, grams }) => {
+        const row = document.createElement("li");
+        const reading = document.createElement("strong");
+        reading.textContent = `${formatMass(grams)} g`;
+        row.append(configuration.liquids[liquid]?.name || liquid, reading);
+        return row;
+      }),
+    );
+    saveDialog.showModal();
+    $("#manual-recipe-name").focus();
+    onChange();
+  });
+  $("#manual-save-cancel").addEventListener("click", () => saveDialog.close());
+  saveDialog.addEventListener("cancel", (event) => {
+    if (busy) {
+      event.preventDefault();
+    }
+  });
+  saveForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!$("#manual-save-confirm").disabled) {
+      send(async () => {
+        await machine.saveManualRecipe(recipeOrderId, $("#manual-recipe-name").value.trim());
+        savedRecipeOrderId = recipeOrderId;
+        saveDialog.close();
+        onRecipeSaved();
+      }, saveFeedback);
+    }
+  });
   return render;
 }

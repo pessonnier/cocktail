@@ -170,11 +170,13 @@ conserve la tare et la quantité déjà versée si le même verre est resté en 
 et que la mesure est stable. Pour repartir du premier ingrédient, retirez et
 videz le verre puis choisissez **Recommencer avec un verre vide**.
 
-Dans **Manuel**, libérez la file et posez un verre vide. Après la tare, réglez
-la dose par appui et appuyez sur **+** à côté de l’ingrédient à verser.
-Le bouton **−** de la pompe active termine le versement avant la cible. Le
-direct affiche la balance, la rotation des pompes et le cumul par ingrédient
-pour ce verre. Le total de liquide prévu est limité à 500 g.
+Dans **Manuel**, libérez la file et posez un verre vide. Après la tare, utilisez
+**+1 g**, **+5 g** ou **+20 g** sur la ligne de l’ingrédient. Un appui sur la
+bouteille ou la pompe dans le schéma demande 1 g. Le bouton **−** de la pompe
+active termine le versement avant la cible. Le direct affiche le cumul mesuré
+par ingrédient. Une fois les pompes arrêtées, **Enregistrer le cocktail** copie
+les masses mesurées au dixième de gramme dans une recette. Le total de liquide
+prévu est limité à 500 g.
 
 Près de la cible, la pompe s’arrête le temps de vérifier la masse. Après au moins
 une seconde d’arrêt, la dose est évaluée sur la moyenne des mesures dont l’écart

@@ -67,6 +67,12 @@ int main() {
   value["liquids"]["citron"]["pump"] = 1;
   assert(!validateConfig(value, reason));
   value = defaults();
+  value["recipes"][0]["ingredients"][0]["grams"] = 0.1;
+  assert(validateConfig(value, reason));
+  assert(buildRecipePlan(value.as<JsonObjectConst>(), value["recipes"][0]).valid());
+  value["recipes"][0]["ingredients"][0]["grams"] = 0.09;
+  assert(!validateConfig(value, reason));
+  value = defaults();
   value["recipes"][0]["ingredients"][0]["grams"] = -1;
   assert(!validateConfig(value, reason));
   value = defaults();

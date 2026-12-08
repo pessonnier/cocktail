@@ -22,5 +22,6 @@ inline constexpr double MIN_MASS_TOLERANCE_G = 0.05;
 inline constexpr double MAX_MASS_TOLERANCE_G = 2;
 inline constexpr float MAX_GROSS_G = 1200;
 inline constexpr float MASS_DROP_G = 8;
+inline constexpr double MIN_RECIPE_DOSE_G = 0.1;
 inline constexpr size_t MAX_INGREDIENTS = 16;
 }  // namespace cocktail::limits

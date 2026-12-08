@@ -28,6 +28,7 @@ async function startApplication() {
   const renderManualCircuit = setupStationCircuit({
     root: $("#manual-circuit"),
     idPrefix: "manual-",
+    selectable: true,
     escapeHtml,
     formatMass,
   });
@@ -154,7 +155,13 @@ async function startApplication() {
       /* La prochaine lecture retentera la connexion. */
     }
   }
-  const renderManual = setupManualDose({ machine, formatMass, onChange: renderStation });
+  const renderManual = setupManualDose({
+    machine,
+    configuration,
+    formatMass,
+    onChange: renderStation,
+    onRecipeSaved: renderRecipes,
+  });
   const admin = setupAdmin({
     machine,
     configuration,

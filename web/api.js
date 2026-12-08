@@ -184,4 +184,7 @@ export class RemoteDispenser {
   manualFinish(orderId) {
     return this.command("manual/finish", { orderId });
   }
+  saveManualRecipe(orderId, name) {
+    return this.command("manual/recipe", { orderId, name });
+  }
 }

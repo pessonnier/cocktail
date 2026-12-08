@@ -453,7 +453,7 @@ export function setupAdmin({
       recipeDoses
         .map(
           (item) =>
-            `<div class="recipe-dose-row"><div><strong>${safe(configuration.liquids[item.liquid].name)}</strong><small>${configuration.liquids[item.liquid].pump ? `Pompe ${configuration.liquids[item.liquid].pump}` : "Sans pompe"}</small></div><label>Masse (g)<input data-dose="${item.liquid}" type="number" min="1" max="500" step="0.1" inputmode="decimal" required value="${item.grams}" /></label><button type="button" class="delete-button" data-remove-dose="${item.liquid}" aria-label="Retirer ${safe(configuration.liquids[item.liquid].name)}">Retirer</button></div>`,
+            `<div class="recipe-dose-row"><div><strong>${safe(configuration.liquids[item.liquid].name)}</strong><small>${configuration.liquids[item.liquid].pump ? `Pompe ${configuration.liquids[item.liquid].pump}` : "Sans pompe"}</small></div><label>Masse (g)<input data-dose="${item.liquid}" type="number" min="0.1" max="500" step="0.1" inputmode="decimal" required value="${item.grams}" /></label><button type="button" class="delete-button" data-remove-dose="${item.liquid}" aria-label="Retirer ${safe(configuration.liquids[item.liquid].name)}">Retirer</button></div>`,
         )
         .join("") || '<p class="subtle">Ajoutez le premier ingrédient de votre recette.</p>';
     $("#recipe-editor-total").textContent =

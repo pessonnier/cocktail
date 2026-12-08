@@ -1582,17 +1582,13 @@ footer > span:last-child { font-size: 11px; }
 .manual-live .weight-row { margin: 0; }
 .manual-controls { grid-area: controls; }
 .manual-circuit-panel { grid-area: circuit; min-width: 0; margin: 0; }
-.manual-target { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: 14px; }
-.manual-target input {
-  width: 100px;
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid #bdc9b2;
-  border-radius: 6px;
-  background: var(--card);
-  color: var(--ink);
-  font: 16px var(--mono);
-}
+.manual-save-actions { margin-top: 16px; }
+.manual-circuit-hint { color: #d7e5c7; font-size: 13px; margin: 8px 3px; }
+#manual-circuit .tube-track, #manual-circuit .tube-flow { pointer-events: none; }
+.circuit-pick-area { fill: transparent; }
+.circuit-channel[aria-disabled="false"] { cursor: pointer; }
+.circuit-channel[aria-disabled="false"]:hover .circuit-pick-area,
+.circuit-channel:focus-visible .circuit-pick-area { stroke: #c1d0b9; fill: #b7c8b019; }
 #manual-status { margin-top: 14px; color: var(--muted); font-size: 14px; }
 .manual-pumps { display: grid; gap: 8px; list-style: none; padding: 0; margin: 14px 0 0; }
 .manual-pump {
@@ -1611,19 +1607,20 @@ footer > span:last-child { font-size: 11px; }
 .manual-pump-info { flex: 1 1 115px; min-width: 0; overflow-wrap: anywhere; }
 .manual-pump-number, .manual-pump-status { display: block; color: #53644c; font-size: 12px; }
 .manual-pump-name { margin: 2px 0 4px; font-size: 17px; font-weight: 600; }
-.manual-pump-actions { display: flex; gap: 8px; align-items: center; margin-inline-start: auto; }
+.manual-pump-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-inline-start: auto; }
 .manual-pump-mass { margin-inline-end: 4px; white-space: nowrap; font: 600 15px var(--mono); }
 .manual-pump-button {
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
+  min-width: 46px;
+  min-height: 49px;
+  padding: 0 6px;
   border: 1px solid #4d6549;
   border-radius: 9px;
-  font: 600 30px/1 var(--sans);
+  font: 600 16px/1 var(--sans);
 }
 .manual-pump-start { background: #3b593d; color: #fffefa; }
-.manual-pump-stop { background: #fffefa; color: #3b593d; }
+.manual-pump-stop { background: #fffefa; color: #3b593d; font-size: 25px; }
 .manual-pump-button:disabled { background: #ecede4; color: #60695a; border-color: #c9cfc1; }
 @media (max-width: 760px) {
   .manual-layout {

@@ -264,9 +264,8 @@
         <section class="admin-card manual-controls" aria-labelledby="manual-controls-title">
           <div class="admin-card-heading">
             <h2 id="manual-controls-title">Pompes</h2>
-            <p><strong>+</strong> verse la dose choisie. <strong>−</strong> termine le versement en cours.</p>
+            <p>Ajoutez 1, 5 ou 20 g. <strong>−</strong> arrête le versement avant la cible.</p>
           </div>
-          <label class="manual-target">Dose par appui (g)<input id="manual-grams" type="number" min="1" max="500" step="0.1" inputmode="decimal" value="20" required /></label>
           <p id="manual-status" role="status"></p>
           <p id="manual-feedback" class="form-feedback" role="status"></p>
           <p id="manual-empty" class="subtle" hidden>Aucune pompe configurée.</p>
@@ -278,17 +277,25 @@
                 <h3 class="manual-pump-name"></h3>
                 <span class="manual-pump-status"></span>
               </div>
+              <strong class="manual-pump-mass"></strong>
               <div class="manual-pump-actions">
-                <strong class="manual-pump-mass"></strong>
                 <button class="manual-pump-button manual-pump-stop" type="button" disabled>−</button>
-                <button class="manual-pump-button manual-pump-start" type="button" disabled>+</button>
+                <button class="manual-pump-button manual-pump-start" data-grams="1" type="button" disabled>+1 g</button>
+                <button class="manual-pump-button manual-pump-start" data-grams="5" type="button" disabled>+5 g</button>
+                <button class="manual-pump-button manual-pump-start" data-grams="20" type="button" disabled>+20 g</button>
               </div>
             </li>
           </template>
+          <div class="form-actions manual-save-actions">
+            <button id="manual-save" class="primary-button" type="button" disabled>Enregistrer le cocktail</button>
+            <a id="manual-saved-recipes" class="secondary-button" href="#recettes" hidden>Voir les recettes</a>
+          </div>
+          <p id="manual-save-status" class="form-feedback" role="status"></p>
         </section>
         <figure class="circuit-panel manual-circuit-panel" aria-labelledby="manual-circuit-heading">
           <div class="circuit-heading"><strong id="manual-circuit-heading">Pompes & tuyaux</strong><span>Rotation commandée</span></div>
           <div id="manual-circuit"></div>
+          <p class="manual-circuit-hint">Appuyez sur une bouteille ou une pompe pour verser 1 g.</p>
           <figcaption class="circuit-legend"><span><i class="legend-forward"></i>Vers le verre</span><span><i class="legend-reverse"></i>Retour bouteille</span><small>Circulation symbolique</small></figcaption>
         </figure>
       </div>
@@ -381,11 +388,23 @@
       ><span>
         CODE & COCKTAILS <i>·</i> ESP32 DEVKIT V4
         <span class="footer-versions">
-          Interface <span id="web-version">v0.9.3</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
+          Interface <span id="web-version">v0.9.4</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
         </span>
       </span>
     </footer>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <dialog id="manual-save-dialog" aria-labelledby="manual-save-title">
+      <h2 id="manual-save-title">Enregistrer le cocktail</h2>
+      <form id="manual-save-form" class="admin-form">
+        <label>Nom du cocktail<input id="manual-recipe-name" maxlength="48" autocomplete="off" required /></label>
+        <ul id="manual-recipe-ingredients" aria-label="Masses mesurées"></ul>
+        <p id="manual-save-feedback" class="form-feedback" role="status"></p>
+        <div class="form-actions">
+          <button id="manual-save-confirm" class="primary-button" type="submit">Enregistrer la recette</button>
+          <button id="manual-save-cancel" class="secondary-button" type="button">Annuler</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="recipe-dialog" aria-labelledby="dialog-title">
       <button
         id="dialog-close"

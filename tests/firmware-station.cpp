@@ -225,18 +225,29 @@ void testResumeAndManualDoses() {
   stopped(manual.tick());
   stopped(manual.tick(limits::GLASS_DETECTION_MS));
   assert(manual.station.startManual(manual.scale, plan));
+  assert(!manual.station.canStoreManualRecipe());
   manual.orders = {plan};
   assert(manual.tick()[2].in1);
   manual.scale.grossMass = 56;
   assert(manual.station.finishManual(manual.scale.now));
+  assert(!manual.station.canStoreManualRecipe());
   stopped(manual.tick(limits::DOSE_SETTLE_MS));
   assert(manual.result.dose && manual.result.dose->measured == 1);
+  assert(manual.station.canStoreManualRecipe());
   assert(manual.station.startManual(manual.scale, plan));
   assert(manual.station.ingredientMass(56) == 0 && manual.station.glassTare() == 55);
   assert(manual.tick()[2].in1);
   manual.completeDose();
   assert(manual.result.dose && manual.result.dose->measured == 2);
   assert(manual.station.netMass(manual.scale.grossMass) == 3);
+
+  const auto withReturn = recipe({3});
+  assert(manual.station.startManual(manual.scale, withReturn));
+  manual.orders = {withReturn};
+  manual.completeDose();
+  assert(!manual.station.canStoreManualRecipe());
+  stopped(manual.tick(hw::DIRECTION_PAUSE_MS + hw::PUMP_RETURN_MS));
+  assert(manual.station.canStoreManualRecipe());
 }
 
 void testWithdrawalAdvancesQueue() {

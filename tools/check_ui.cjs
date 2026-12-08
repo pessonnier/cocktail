@@ -378,11 +378,14 @@ async function open({
     calibrationDiagnostic: null,
     manualMasses: [],
     manualAvailable: false,
+    manualRecipeAvailable: false,
+    manualRecipeOrderId: 0,
     doseWarnings: [],
     fault: "",
     configRevision: persisted.revision,
   });
   let state = initial(),
+    manualOrderId = 2,
     stagedCalibration,
     rejectSave = false,
     failState = false,
@@ -469,11 +472,14 @@ async function open({
         result = state;
       } else if (path === "manual/dose") {
         const recipe = { ...persisted.recipes[0], ingredients: [body] };
-        state.queue = [{ id: 2, name: "Dosage manuel", manual: true, recipe }];
+        state.queue = [{ id: manualOrderId++, name: "Dosage manuel", manual: true, recipe }];
         state.phase = "filling";
         state.manualAvailable = false;
-        state.manualDoseMass = 7.5;
-        state.mass = state.measuredMass = 7.5;
+        state.manualRecipeAvailable = false;
+        state.manualRecipeOrderId = 0;
+        state.manualDoseMass = { 1: 0.8, 5: 4.7, 20: 7.5 }[body.grams];
+        state.mass = state.measuredMass =
+          state.manualDoseMass + state.manualMasses.reduce((sum, item) => sum + item.grams, 0);
         state.motorStates = [
           { pump: persisted.liquids[body.liquid].pump, direction: "forward", pwm: 120 },
         ];
@@ -482,10 +488,31 @@ async function open({
         assert.equal(body.orderId, state.queue[0].id);
         state.phase = "ready";
         state.manualAvailable = true;
-        state.manualMasses = [{ liquid: state.queue[0].recipe.ingredients[0].liquid, grams: 7.5 }];
+        const { liquid } = state.queue[0].recipe.ingredients[0];
+        const previous = state.manualMasses.find((item) => item.liquid === liquid);
+        if (previous) {
+          previous.grams += state.manualDoseMass;
+        } else {
+          state.manualMasses.push({ liquid, grams: state.manualDoseMass });
+        }
         state.manualDoseMass = null;
+        state.manualRecipeOrderId = body.orderId;
+        state.returns = [{ pump: state.motorStates[0].pump, remainingMs: 10000 }];
         state.motorStates = [{ pump: state.motorStates[0].pump, direction: "reverse", pwm: 120 }];
         result = state;
+      } else if (path === "manual/recipe") {
+        assert.deepEqual(body, { orderId: state.manualRecipeOrderId, name: "Cocktail mesuré" });
+        assert.equal(state.manualRecipeAvailable, true);
+        const recipe = {
+          ...persisted.recipes[0],
+          id: "manuel-test",
+          name: body.name,
+          ingredients: copy(state.manualMasses),
+        };
+        persisted.recipes.push(recipe);
+        persisted.revision++;
+        state.configRevision = persisted.revision;
+        result = { configuration: persisted, state };
       } else if (path === "orders") {
         const recipe = persisted.recipes.find((item) => item.id === body.recipeId);
         const order = { id: state.queue.length + 1, ...body, recipe: copy(recipe) };
@@ -658,23 +685,26 @@ async function open({
   assert.equal(device.$("#manual").hidden, false);
   const firstLiquid = Object.keys(persisted.liquids).find((id) => persisted.liquids[id].pump === 1);
   const firstPump = '[data-manual-pump="1"]';
-  const startFirst = firstPump + " .manual-pump-start";
+  const startFirst = firstPump + ' [data-grams="20"]';
   const stopFirst = firstPump + " .manual-pump-stop";
-  const startSecond = '[data-manual-pump="2"] .manual-pump-start';
+  const startSecond = '[data-manual-pump="2"] [data-grams="5"]';
   const stopSecond = '[data-manual-pump="2"] .manual-pump-stop';
   assert.equal(
     device.$(firstPump + " .manual-pump-name").textContent,
     persisted.liquids[firstLiquid].name,
   );
-  assert.equal(device.$(startFirst).textContent, "+");
+  assert.equal(device.$(startFirst).textContent, "+20 g");
+  assert.equal(device.$(firstPump + ' [data-grams="1"]').textContent, "+1 g");
+  assert.equal(device.$(startSecond).textContent, "+5 g");
   assert.equal(device.$(stopFirst).textContent, "−");
   assert.equal(device.$(startFirst).disabled, false);
   assert.equal(device.$(stopFirst).disabled, true);
   assert.equal(device.$("#manual-live-tare").textContent, "55,0 g");
   assert.equal(device.$('#manual-circuit svg [id="circuit-title"]'), null);
-  device.fill("#manual-grams", "12.5");
+  assert.equal(device.$("#manual-grams"), null);
+  assert.equal(device.$("#manual-save").disabled, true);
   await device.click(startFirst);
-  assert.deepEqual(state.queue[0].recipe.ingredients[0], { liquid: firstLiquid, grams: 12.5 });
+  assert.deepEqual(state.queue[0].recipe.ingredients[0], { liquid: firstLiquid, grams: 20 });
   assert.equal(device.$(startSecond).disabled, true);
   assert.equal(device.$(stopSecond).disabled, true);
   assert.equal(device.$(stopFirst).disabled, false);
@@ -686,6 +716,37 @@ async function open({
   assert.equal(device.$(startSecond).disabled, false);
   assert.equal(device.$(firstPump + " .manual-pump-mass").textContent, "7,5 g");
   assert.equal(device.$('#manual-circuit [data-pump="1"]').dataset.direction, "reverse");
+  assert.equal(device.$("#manual-save").disabled, true, "Le retour bouteille est encore actif");
+  const secondLiquid = Object.keys(persisted.liquids).find(
+    (id) => persisted.liquids[id].pump === 2,
+  );
+  const circuitSecond = '#manual-circuit [data-pump="2"]';
+  const activateSecond = (event) => device.$(circuitSecond).dispatchEvent(event);
+  activateSecond(new device.dom.window.MouseEvent("click", { bubbles: true }));
+  await settle();
+  assert.deepEqual(state.queue[0].recipe.ingredients[0], { liquid: secondLiquid, grams: 1 });
+  await device.click(stopSecond);
+  await device.click(startSecond);
+  assert.deepEqual(state.queue[0].recipe.ingredients[0], { liquid: secondLiquid, grams: 5 });
+  await device.click(stopSecond);
+  state.returns = [];
+  state.manualRecipeAvailable = true;
+  await device.tick();
+  await device.click("#manual-save");
+  assert.equal(device.$("#manual-save-dialog").open, true);
+  assert.match(device.$("#manual-recipe-ingredients").textContent, /7,5 g/);
+  assert.match(device.$("#manual-recipe-ingredients").textContent, /5,5 g/);
+  device.fill("#manual-recipe-name", "Cocktail mesuré");
+  await device.submit("#manual-save-form");
+  assert.equal(device.$("#manual-save-dialog").open, false);
+  assert.deepEqual(persisted.recipes.at(-1).ingredients, [
+    { liquid: firstLiquid, grams: 7.5 },
+    { liquid: secondLiquid, grams: 5.5 },
+  ]);
+  assert.equal(device.$("#manual-saved-recipes").hidden, false);
+  await device.click("#tab-recipes");
+  assert.match(device.$("#admin-recipe-list").textContent, /Cocktail mesuré/);
+  await device.click("#nav-manual");
   failState = true;
   await device.tick();
   assert.equal(device.$(startFirst).disabled, true);
@@ -696,6 +757,8 @@ async function open({
   firmwareVersion = undefined;
   const rebooted = await open({ station });
   assert.equal(rebooted.$("#firmware-version-value").textContent, "version inconnue");
+  await rebooted.click("#tab-recipes");
+  assert.match(rebooted.$("#admin-recipe-list").textContent, /Cocktail mesuré/);
   await rebooted.click("#tab-drinks");
   await rebooted.click("#tab-scale");
   assert.equal(rebooted.$("#mass-tolerance").value, "0.65");

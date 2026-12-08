@@ -51,8 +51,8 @@ struct RecipePlan {
     for (size_t i = 0; i < count; ++i) {
       const auto& item = ingredients[i];
       if (item.pump < 1 || item.pump > hw::PUMP_SLOTS || !std::isfinite(item.grams) ||
-          item.grams < 1 || item.grams > 500 || item.pwm < 80 || !std::isfinite(item.flowMlMin) ||
-          item.flowMlMin < 10 || item.flowMlMin > 1000) {
+          item.grams < limits::MIN_RECIPE_DOSE_G || item.grams > 500 || item.pwm < 80 ||
+          !std::isfinite(item.flowMlMin) || item.flowMlMin < 10 || item.flowMlMin > 1000) {
         return false;
       }
       total += item.grams;
@@ -238,6 +238,9 @@ class StationControl {
   // active() inclut le retour échu dont la sortie n'a pas encore été coupée par update().
   bool canConfigure() const {
     return phase_ == ServicePhase::Waiting && !plateLoaded_ && !calibrating_ && !returns_.active();
+  }
+  bool canStoreManualRecipe() const {
+    return (phase_ == ServicePhase::Waiting || phase_ == ServicePhase::Ready) && !returns_.active();
   }
   bool startCalibration(const ScaleObservation& scale) {
     if (calibrating_) {

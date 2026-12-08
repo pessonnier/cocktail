@@ -45,6 +45,12 @@ Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
 `canResume` indique si la dose interrompue peut reprendre sur le verre présent.
 `POST /api/manual/finish` accepte `{orderId}` pour arrêter le versement désigné.
 Si le versement a changé entre-temps, l’ESP32 renvoie 409.
+`POST /api/manual/recipe` reçoit `{orderId, name}` et renvoie
+`{configuration, state}` après enregistrement en NVS. `manualRecipeOrderId`
+identifie le dernier cumul mesuré. `manualRecipeAvailable` indique si ce cumul
+est prêt à être enregistré et si les pompes sont arrêtées. Les masses de la
+recette viennent de l’ESP32, au dixième de gramme, avec un minimum de 0,1 g par
+ingrédient et un total maximal de 500 g.
 `manualAvailable` autorise une nouvelle dose manuelle. `manualDoseMass` est
 la masse de la dose manuelle en cours ou validée. `manualMasses` contient les
 totaux validés par ingrédient, sous forme de `{liquid, grams}`. La station
