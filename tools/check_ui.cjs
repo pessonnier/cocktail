@@ -214,6 +214,14 @@ async function open({
   assert.ok($("#logs-list time").dateTime);
   await click("#nav-queue");
   await click("#reset-demo");
+  assert.match($("#queue-list li:first-child").textContent, /Alex.*Verre attendu/);
+  await click('#queue-list [data-cancel="1"]');
+  assert.match($("#queue-list li:first-child").textContent, /Camille.*Verre attendu/);
+  assert.equal($("#queue-count").textContent, "1");
+  await click("#cancel-waiting-order");
+  assert.equal($("#queue-count").textContent, "0");
+  assert.equal($("#cancel-waiting-order").hidden, true);
+  assert.equal($("#served-count").textContent, "0 boisson servie");
   await click("#tab-drinks");
   assert.equal($("#logs").hidden, true);
   assert.equal($("#ingredient-count").textContent, "72");
@@ -513,6 +521,16 @@ async function open({
         persisted.revision++;
         state.configRevision = persisted.revision;
         result = { configuration: persisted, state };
+      } else if (/^orders\/\d+\/cancel$/.test(path)) {
+        const orderId = Number(path.split("/")[1]);
+        const index = state.queue.findIndex((order) => order.id === orderId);
+        if (index < 0 || (index === 0 && state.phase !== "waiting" && !state.calibrating)) {
+          status = 409;
+          result = { error: "Cette commande ne peut plus être annulée." };
+        } else {
+          state.queue.splice(index, 1);
+          result = { cancelled: true, state };
+        }
       } else if (path === "orders") {
         const recipe = persisted.recipes.find((item) => item.id === body.recipeId);
         const order = { id: state.queue.length + 1, ...body, recipe: copy(recipe) };
@@ -529,6 +547,30 @@ async function open({
   assert.equal(device.$("#firmware-version-value").textContent, "v0.8.9");
   assert.equal(device.$("#simulation-controls").hidden, true);
   assert.equal(device.$("#queue-count").textContent, "0", "No fake orders on device");
+  state.calibrationRequired = false;
+  state.queue = [
+    { id: 101, name: "Alex", recipe: copy(persisted.recipes[0]), clientId: "another-client" },
+    { id: 102, name: "Camille", recipe: copy(persisted.recipes[1]), clientId: "another-client" },
+  ];
+  await device.tick();
+  assert.equal(device.$("#queue-list .you-badge"), null);
+  assert.equal(device.$('#queue-list [data-cancel="101"]').textContent, "Annuler");
+  state.phase = "filling";
+  await device.click("#cancel-waiting-order");
+  assert.match(device.$("#toast").textContent, /ne peut plus être annulée/);
+  assert.equal(device.$("#queue-count").textContent, "2");
+  await device.tick();
+  assert.equal(device.$("#cancel-waiting-order").hidden, true);
+  assert.equal(device.$('#queue-list [data-cancel="101"]'), null);
+  state.phase = "waiting";
+  await device.tick();
+  await device.click('#queue-list [data-cancel="101"]');
+  assert.match(device.$("#station-description").textContent, /Camille.*posez un verre vide/);
+  await device.click("#cancel-waiting-order");
+  assert.equal(device.$("#queue-count").textContent, "0");
+  assert.equal(state.served, 0);
+  assert.match(device.$("#logs-list li").textContent, /Commande #102.*Commande annulée/);
+  state = initial();
   await device.click("#tab-drinks");
   await device.click("#new-drink");
   device.fill("#drink-existing", "Sauvegarde ESP32");

@@ -36,6 +36,7 @@ async function startApplication() {
     selectedRecipe,
     interrupted = false,
     seeding = false,
+    cancellingOrder = false,
     page = 0;
   const notifications = [];
   function showToast(message, warning = false) {
@@ -220,7 +221,17 @@ async function startApplication() {
     $("#catalog-prev").disabled = page === 0;
     $("#catalog-next").disabled = page >= pages - 1;
   }
+  function waitingOrderId() {
+    const order = machine.current;
+    return order && !order.manual && !machine.calibrating && machine.phase === "waiting"
+      ? order.id
+      : null;
+  }
+  function canSendCancellation() {
+    return !cancellingOrder && (!machine.remote || machine.connected);
+  }
   function renderQueue() {
+    const awaitingGlass = waitingOrderId();
     $("#queue-count").textContent = $("#nav-count").textContent = machine.queue.length;
     $("#served-count").textContent =
       `${machine.served} boisson${machine.served > 1 ? "s" : ""} servie${machine.served > 1 ? "s" : ""}`;
@@ -241,8 +252,11 @@ async function startApplication() {
                   ready: "À retirer",
                   fault: "Arrêtée",
                 }[machine.phase] || "En attente";
-          const cancellable = order.mine && (index > 0 || machine.phase === "waiting");
-          return `<li class="queue-item"><span class="queue-number">${String(index + 1).padStart(2, "0")}</span><div class="queue-avatar ${recipe.color}">${escapeHtml(recipe.code)}</div><div class="queue-info"><strong>${escapeHtml(order.name)} ${order.mine ? '<span class="you-badge">Vous</span>' : ""}</strong><p>${escapeHtml(recipe.name)} · #${String(order.id).padStart(3, "0")}</p></div><span class="queue-status">${status}</span>${cancellable ? `<button class="cancel-order" data-cancel="${order.id}" aria-label="Annuler la commande ${order.id}">×</button>` : ""}</li>`;
+          const cancellable = order.id === awaitingGlass || (index > 0 && order.mine);
+          const cancelButton = cancellable
+            ? `<button type="button" class="cancel-order" data-cancel="${order.id}" aria-label="Annuler la commande ${order.id} de ${escapeHtml(order.name)}"${canSendCancellation() ? "" : " disabled"}>Annuler</button>`
+            : "";
+          return `<li class="queue-item"><span class="queue-number">${String(index + 1).padStart(2, "0")}</span><div class="queue-avatar ${recipe.color}">${escapeHtml(recipe.code)}</div><div class="queue-info"><strong>${escapeHtml(order.name)} ${order.mine ? '<span class="you-badge">Vous</span>' : ""}</strong><p>${escapeHtml(recipe.name)} · #${String(order.id).padStart(3, "0")}</p></div><div class="queue-actions"><span class="queue-status">${status}</span>${cancelButton}</div></li>`;
         })
         .join("") || '<li class="empty-queue">La file est vide.<br>Choisissez votre boisson.</li>';
     if ($("#queue-list").innerHTML !== queueHtml) {
@@ -257,6 +271,8 @@ async function startApplication() {
     const circuit = circuitState(machine, configuration);
     $("#station-title").textContent = view.title;
     $("#station-description").textContent = view.description;
+    $("#cancel-waiting-order").hidden = waitingOrderId() === null;
+    $("#cancel-waiting-order").disabled = !canSendCancellation();
     $("#station-led").className = `station-state ${view.phase}`;
     $("#station-led").innerHTML = `<i></i> ${view.label}`;
     $("#current-mass").textContent = formatMass(machine.measuredMass);
@@ -378,20 +394,34 @@ async function startApplication() {
     $("#recipe-dialog").close();
     addOrder(selectedRecipe.id);
   });
-  $("#queue-list").addEventListener("click", async (event) => {
-    const button = event.target.closest("[data-cancel]");
-    if (!button) {
+  async function cancelOrder(id) {
+    if (id === null || !canSendCancellation()) {
       return;
     }
+    const order = machine.queue.find((item) => item.id === id);
+    cancellingOrder = true;
+    render();
     try {
-      if (await machine.cancel(Number(button.dataset.cancel))) {
+      if (await machine.cancel(id)) {
+        logs.write("Commande annulée.", order);
         showToast("Commande annulée.");
+      } else {
+        showToast("Cette commande ne peut plus être annulée.", true);
       }
-      render();
     } catch (error) {
       showToast(error.message, true);
+    } finally {
+      cancellingOrder = false;
+      render();
+    }
+  }
+  $("#queue-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-cancel]");
+    if (button && !button.disabled) {
+      cancelOrder(Number(button.dataset.cancel));
     }
   });
+  $("#cancel-waiting-order").addEventListener("click", () => cancelOrder(waitingOrderId()));
   $("#place-glass").addEventListener("click", () => {
     try {
       if (machine.placeGlass()) {

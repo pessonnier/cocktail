@@ -955,12 +955,16 @@ h1 > span {
   color: var(--orange);
 }
 .cancel-order {
-  background: none;
-  border: 0;
-  color: #a08b7b;
-  font-size: 17px;
-  padding: 0 2px;
+  background: #fffefa;
+  border: 1px solid #d6b7a6;
+  border-radius: 6px;
+  color: #8d4127;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 8px;
 }
+.queue-actions { display: flex; align-items: center; gap: 8px; }
 .queue-footer {
   border-top: 1px solid var(--line);
   padding: 11px 16px;
@@ -1201,6 +1205,7 @@ main { max-width: 1448px; }
 .station-card .pump-status { font-size: 12px; color: #cad3bf; overflow-wrap: anywhere; line-height: 1.6; }
 .simulation-controls > span { font-size: 11px; color: #c1ceb6; }
 .station-button { font-size: 14px; padding: 10px 8px; }
+#cancel-waiting-order { min-height: 44px; margin-top: 12px; }
 .station-card .interruption-message { font-size: 14px; }
 .queue-heading { padding: 20px 20px 0; }
 .queue-heading h2 { font-size: 20px; flex-wrap: wrap; }
@@ -1212,7 +1217,6 @@ main { max-width: 1448px; }
 .queue-number { font-size: 12px; }
 .queue-avatar { flex-shrink: 0; font-size: 12px; }
 .you-badge { font-size: 11px; }
-.cancel-order { min-width: 36px; min-height: 44px; font-size: 24px; }
 .queue-footer { font-size: 12px; flex-wrap: wrap; padding: 10px 16px; }
 .queue-footer .text-button { font-size: 12px; }
 .demo-note p { font-size: 13px; color: #65735d; }
@@ -1385,7 +1389,7 @@ footer > span:last-child { font-size: 11px; }
   .queue-avatar { display: none; }
   .queue-info p { max-width: 180px; }
   .queue-status { flex-shrink: 0; }
-  .cancel-order { min-width: 40px; }
+  .queue-actions { flex-direction: column; align-items: flex-end; gap: 4px; }
   .queue-footer { gap: 2px 8px; }
   .queue-card ol { max-height: none; }
   .demo-note { padding: 0; }
