@@ -124,7 +124,7 @@
             <span id="recipe-count" class="recipe-count">4 recettes à compiler</span>
           </div>
           <div class="catalog-toolbar">
-            <div class="catalog-selectors"><label>Catégorie<select id="catalog-category"><option value="all">Toutes</option></select></label><label>Rechercher<input id="catalog-search" type="search" placeholder="Une boisson…" /></label></div>
+            <div class="catalog-selectors"><label>Catégorie<select id="catalog-category"><option value="all">Toutes</option></select></label><label>Rechercher<input id="catalog-search" type="search" placeholder="Nom ou description…" /></label></div>
             <label class="name-field"
               >Votre prénom
               <input
@@ -331,15 +331,14 @@
       <section id="panel-recipes" role="region" aria-labelledby="tab-recipes" hidden>
         <div class="admin-card">
           <div class="admin-card-heading heading-with-action"><div><div class="eyebrow muted">LA CARTE DU BAR</div><h2>Les recettes</h2><p>Choisissez les ingrédients, puis indiquez leurs masses.</p></div><button id="new-recipe" class="primary-button">Ajouter une recette</button></div>
-          <label class="admin-search">Rechercher une recette<input id="admin-recipe-search" type="search" placeholder="Nom de la recette…" /></label>
+          <label class="admin-search">Rechercher une recette<input id="admin-recipe-search" type="search" placeholder="Nom ou description…" /></label>
           <div id="admin-recipe-list" class="admin-list ingredient-list"></div>
           <form id="recipe-form" class="admin-form recipe-editor" hidden>
             <h3 id="recipe-form-title">Nouvelle recette</h3><input id="edit-recipe-id" type="hidden" />
             <div class="form-grid"><label>Nom<input id="edit-recipe-name" required maxlength="48" /></label><label>Catégorie<select id="edit-recipe-family" required></select></label></div>
             <label>Description et préparation<input id="edit-recipe-description" maxlength="160" placeholder="Ex. À mélanger sur glace après le dosage." /></label>
-            <div class="form-grid"><label>Code court<input id="edit-recipe-code" required maxlength="12" value="mix" /></label><label>Couleur<select id="edit-recipe-color"><option value="orange">Orange</option><option value="green">Verte</option><option value="red">Rouge</option><option value="yellow">Jaune</option></select></label></div>
+            <div class="form-grid"><label><span>Extension <small class="subtle">ex. .java</small></span><input id="edit-recipe-extension" required maxlength="13" value=".mix" /></label><label>Couleur<select id="edit-recipe-color"><option value="orange">Orange</option><option value="green">Verte</option><option value="red">Rouge</option><option value="yellow">Jaune</option></select></label></div>
             <fieldset class="illustration-fieldset"><legend>Illustration de la boisson</legend><div id="recipe-illustration-current" class="recipe-illustration-current"></div><details id="illustration-options"><summary>Choisir une illustration</summary><div id="recipe-illustrations" class="illustration-grid" role="radiogroup" aria-label="Illustration de la recette"></div></details></fieldset>
-            <label>Étiquette<input id="edit-recipe-tag" maxlength="32" placeholder="Ex. Le tropical" /></label>
             <fieldset><legend>Composition</legend><div class="ingredient-picker"><label>Rechercher<input id="ingredient-search" type="search" placeholder="Chercher dans les ingrédients…" /></label><label>Ingrédient<select id="ingredient-picker"></select></label><button id="add-recipe-ingredient" type="button" class="secondary-button">Ajouter à la recette</button><button id="quick-new-ingredient" type="button" class="text-button">Créer un ingrédient</button></div><div id="recipe-dose-fields" class="recipe-dose-rows"></div><p class="recipe-total">Masse totale : <strong id="recipe-editor-total">0 g</strong></p></fieldset>
             <div class="form-actions"><button type="submit" class="primary-button">Enregistrer la recette</button><button id="recipe-cancel" type="button" class="secondary-button">Annuler</button></div><p id="recipe-feedback" class="form-feedback" role="status"></p>
           </form>
@@ -386,7 +385,7 @@
       ><span>
         CODE & COCKTAILS <i>·</i> ESP32 DEVKIT V4
         <span class="footer-versions">
-          Interface <span id="web-version">v0.9.6</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
+          Interface <span id="web-version">v0.9.7</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
         </span>
       </span>
     </footer>

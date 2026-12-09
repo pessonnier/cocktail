@@ -1,6 +1,6 @@
 import { circuitState, setupStationCircuit } from "./station-circuit.js";
 import { stationPresentation } from "./station-view.js";
-import { totalMass } from "./recipes.js";
+import { searchRecipes, totalMass } from "./recipes.js";
 import { drinkIllustration } from "./illustrations.js";
 import { Dispenser } from "./simulator.js";
 import { BarConfiguration, STORAGE_KEY } from "./configuration.js";
@@ -194,19 +194,15 @@ async function startApplication() {
     $("#catalog-category").value = configuration.categories.some((item) => item.id === filter)
       ? filter
       : "all";
-    const query = $("#catalog-search").value.trim().toLocaleLowerCase("fr");
-    const list = configuration.recipes
-      .filter(
-        (recipe) =>
-          ($("#catalog-category").value === "all" ||
-            recipe.family === $("#catalog-category").value) &&
-          recipe.name.toLocaleLowerCase("fr").includes(query),
-      )
+    const category = $("#catalog-category").value;
+    const eligible = configuration.recipes
+      .filter((recipe) => category === "all" || recipe.family === category)
       .sort(
         (a, b) =>
           Number(configuration.unavailable(a).length > 0) -
           Number(configuration.unavailable(b).length > 0),
       );
+    const list = searchRecipes(eligible, $("#catalog-search").value);
     const pages = Math.max(1, Math.ceil(list.length / 6));
     page = Math.min(page, pages - 1);
     $("#recipe-count").textContent = `${list.length} recettes`;
@@ -214,7 +210,7 @@ async function startApplication() {
       .slice(page * 6, page * 6 + 6)
       .map((recipe) => {
         const unavailable = configuration.unavailable(recipe);
-        return `<article class="recipe-card ${recipe.color}"><button type="button" class="drink-art recipe-image-button" data-add="${recipe.id}" aria-label="Ajouter ${escapeHtml(recipe.name)} à la file en cliquant sur son illustration" ${unavailable.length ? "disabled" : ""}><span class="recipe-code">.${escapeHtml(recipe.code)}</span>${drinkIllustration(recipe)}<span class="recipe-tag">${escapeHtml(configuration.categories.find((category) => category.id === recipe.family)?.name || recipe.tag)}</span></button><div class="recipe-body"><div class="recipe-title-row"><h3>${escapeHtml(recipe.name)}</h3><span class="mass-tag">${totalMass(recipe)} g</span></div><p>${escapeHtml(recipe.description)}</p><div class="ingredients-summary">${recipe.ingredients.map((item) => `<span>${escapeHtml(configuration.liquids[item.liquid].name)} · ${item.grams} g</span>`).join("")}</div>${unavailable.length ? `<p class="unavailable-note">${unavailable.length} ingrédient${unavailable.length > 1 ? "s" : ""} à affecter à une pompe</p>` : ""}<div class="recipe-actions"><button class="add-button" data-add="${recipe.id}" aria-label="Ajouter ${escapeHtml(recipe.name)} à la file" ${unavailable.length ? "disabled" : ""}>Ajouter à la file <span>＋</span></button><button class="recipe-details" data-details="${recipe.id}">Recette</button></div></div></article>`;
+        return `<article class="recipe-card ${recipe.color}"><button type="button" class="drink-art recipe-image-button" data-add="${recipe.id}" aria-label="Ajouter ${escapeHtml(recipe.name)} à la file en cliquant sur son illustration" ${unavailable.length ? "disabled" : ""}><span class="recipe-code">.${escapeHtml(recipe.code)}</span>${drinkIllustration(recipe)}<span class="recipe-tag">${escapeHtml(configuration.categories.find((category) => category.id === recipe.family)?.name || "")}</span></button><div class="recipe-body"><div class="recipe-title-row"><h3>${escapeHtml(recipe.name)}</h3><span class="mass-tag">${totalMass(recipe)} g</span></div><p>${escapeHtml(recipe.description)}</p><div class="ingredients-summary">${recipe.ingredients.map((item) => `<span>${escapeHtml(configuration.liquids[item.liquid].name)} · ${item.grams} g</span>`).join("")}</div>${unavailable.length ? `<p class="unavailable-note">${unavailable.length} ingrédient${unavailable.length > 1 ? "s" : ""} à affecter à une pompe</p>` : ""}<div class="recipe-actions"><button class="add-button" data-add="${recipe.id}" aria-label="Ajouter ${escapeHtml(recipe.name)} à la file" ${unavailable.length ? "disabled" : ""}>Ajouter à la file <span>＋</span></button><button class="recipe-details" data-details="${recipe.id}">Recette</button></div></div></article>`;
       })
       .join("");
     $("#catalog-page").textContent = `${page + 1} / ${pages}`;

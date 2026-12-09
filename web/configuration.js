@@ -355,15 +355,13 @@ export class BarConfiguration {
       throw new Error("Catégorie ou couleur inconnue.");
     }
     if (typeof next.code !== "string" || !/^[a-z0-9+#.-]{1,12}$/i.test(next.code)) {
-      throw new Error("Code court invalide.");
+      throw new Error("Extension invalide. Saisissez une extension comme .java.");
     }
-    if (
-      typeof next.description !== "string" ||
-      next.description.length > 160 ||
-      typeof next.tag !== "string" ||
-      next.tag.length > 32
-    ) {
-      throw new Error("Description ou étiquette trop longue.");
+    if (typeof next.description !== "string" || next.description.length > 160) {
+      throw new Error("La description est limitée à 160 caractères.");
+    }
+    if (typeof next.tag !== "string" || next.tag.length > 32) {
+      throw new Error("Données de recette invalides.");
     }
     if (
       !Array.isArray(next.ingredients) ||

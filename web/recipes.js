@@ -498,3 +498,20 @@ for (const recipe of recipes) {
   recipe.illustration = defaultIllustration(recipe.id);
 }
 export const totalMass = (recipe) => recipe.ingredients.reduce((sum, item) => sum + item.grams, 0);
+
+export function searchRecipes(recipes, query) {
+  const term = query.trim().toLocaleLowerCase("fr");
+  if (!term) {
+    return recipes;
+  }
+  const byName = [];
+  const byDescription = [];
+  for (const recipe of recipes) {
+    if (recipe.name.toLocaleLowerCase("fr").includes(term)) {
+      byName.push(recipe);
+    } else if (recipe.description.toLocaleLowerCase("fr").includes(term)) {
+      byDescription.push(recipe);
+    }
+  }
+  return [...byName, ...byDescription];
+}

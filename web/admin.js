@@ -1,6 +1,6 @@
 import { canEditConfiguration } from "./station-state.js";
 import { MAX_PUMPS } from "./configuration.js";
-import { totalMass } from "./recipes.js";
+import { searchRecipes, totalMass } from "./recipes.js";
 import { illustrations, drinkIllustration } from "./illustrations.js";
 
 export function setupAdmin({
@@ -120,9 +120,10 @@ export function setupAdmin({
             `<div class="admin-item"><div><strong>${safe(liquid.name)}</strong><small>${safe(liquid.group)} · ${liquid.pump ? `Pompe ${liquid.pump}` : "Sans pompe"} · ${liquid.inCupboard ? "Dans le placard" : "Absent du placard"}</small></div><div class="item-actions"><button class="secondary-button" data-edit-drink="${id}" aria-label="Modifier ${safe(liquid.name)}">Modifier</button><button class="delete-button" data-delete-drink="${id}" aria-label="Supprimer ${safe(liquid.name)}">Supprimer</button></div></div>`,
         )
         .join("") || '<p class="empty-queue">Aucun ingrédient trouvé.</p>';
-    const recipeQuery = $("#admin-recipe-search").value.trim().toLocaleLowerCase("fr");
-    $("#admin-recipe-list").innerHTML = configuration.recipes
-      .filter((recipe) => recipe.name.toLocaleLowerCase("fr").includes(recipeQuery))
+    $("#admin-recipe-list").innerHTML = searchRecipes(
+      configuration.recipes,
+      $("#admin-recipe-search").value,
+    )
       .map(
         (recipe) =>
           `<div class="admin-item"><div><strong>${safe(recipe.name)}</strong><small>${safe(configuration.categories.find((category) => category.id === recipe.family)?.name || "")} · ${totalMass(recipe)} g · ${recipe.ingredients.length} ingrédients</small></div><div class="item-actions"><button class="secondary-button" data-edit-recipe="${recipe.id}" aria-label="Modifier ${safe(recipe.name)}">Modifier</button><button class="delete-button" data-delete-recipe="${recipe.id}" aria-label="Supprimer ${safe(recipe.name)}">Supprimer</button></div></div>`,
@@ -489,10 +490,10 @@ export function setupAdmin({
     $("#recipe-form-title").textContent = recipe ? `Modifier ${recipe.name}` : "Nouvelle recette";
     $("#edit-recipe-id").value = recipe?.id || "";
     $("#edit-recipe-family").innerHTML = categoryOptions(recipe?.family);
-    for (const key of ["name", "code", "description", "tag", "color"]) {
-      $(`#edit-recipe-${key}`).value =
-        recipe?.[key] ?? ({ code: "mix", color: "orange" }[key] || "");
-    }
+    $("#edit-recipe-name").value = recipe?.name ?? "";
+    $("#edit-recipe-description").value = recipe?.description ?? "";
+    $("#edit-recipe-extension").value = `.${recipe?.code ?? "mix"}`;
+    $("#edit-recipe-color").value = recipe?.color ?? "orange";
     recipeDoses = recipe ? recipe.ingredients.map((item) => ({ ...item })) : [];
     renderIllustrations(recipe?.illustration || "highball");
     $("#illustration-options").open = false;
@@ -551,12 +552,15 @@ export function setupAdmin({
   $("#recipe-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
+      const id = $("#edit-recipe-id").value || newId("recette");
       const recipe = {
-        id: $("#edit-recipe-id").value || newId("recette"),
+        id,
+        code: $("#edit-recipe-extension").value.trim().replace(/^\./, ""),
+        tag: configuration.recipes.find((item) => item.id === id)?.tag ?? "",
         illustration: $("input[name='recipe-illustration']:checked")?.value,
         ingredients: recipeDoses.map((item) => ({ ...item })),
       };
-      for (const key of ["name", "code", "description", "tag", "family", "color"]) {
+      for (const key of ["name", "description", "family", "color"]) {
         recipe[key] = $(`#edit-recipe-${key}`).value;
       }
       await commit(

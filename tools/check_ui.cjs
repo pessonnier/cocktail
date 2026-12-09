@@ -311,12 +311,16 @@ async function open({
   const categoryId = saved.categories.find((item) => item.name === "Favoris").id;
   await click("#tab-recipes");
   await click("#new-recipe");
+  assert.equal($("#edit-recipe-tag"), null);
+  assert.match($("#edit-recipe-extension").closest("label").textContent, /Extension.*\.java/);
   assert.equal($("#recipe-illustrations").querySelectorAll('input[type="radio"]').length, 28);
   assert.equal($("#illustration-options").open, false);
   await click("#illustration-options summary");
   await click('[name="recipe-illustration"][value="tiki"]');
   assert.match($("#recipe-illustration-current").textContent, /Tiki/);
   fill("#edit-recipe-name", "Test portrait");
+  fill("#edit-recipe-description", "Secouer avec des glaçons avant de servir.");
+  fill("#edit-recipe-extension", ".tiki");
   change("#edit-recipe-family", categoryId);
   change("#ingredient-picker", ingredientId);
   await click("#add-recipe-ingredient");
@@ -328,9 +332,17 @@ async function open({
   assert.equal(saved.recipes.at(-1).ingredients[0].grams, 85.5);
   assert.equal(saved.recipes.at(-1).family, categoryId);
   assert.equal(saved.recipes.at(-1).illustration, "tiki");
+  assert.equal(saved.recipes.at(-1).code, "tiki");
+  assert.equal(saved.recipes.at(-1).tag, "");
+  fill("#admin-recipe-search", "GLAÇONS");
+  assert.match($("#admin-recipe-list").textContent, /Test portrait/);
+  fill("#admin-recipe-search", "");
   await click("#nav-menu");
   change("#catalog-category", categoryId);
+  fill("#catalog-search", "des glaçons");
   assert.equal($("#recipe-grid svg").getAttribute("data-illustration"), "tiki");
+  assert.equal($("#recipe-grid .recipe-code").textContent, ".tiki");
+  fill("#catalog-search", "");
   await click("#tab-drinks");
   await click("#tab-scale");
   fill("#mass-tolerance", "0.65");
@@ -908,7 +920,8 @@ async function open({
   prioritySettings.recipes = Array.from({ length: 8 }, (_, index) => ({
     ...prioritySettings.recipes[0],
     id: "priority-" + index,
-    name: "Boisson " + index,
+    name: index === 7 ? "Boisson 7 aux épices" : "Boisson " + index,
+    description: index === 6 ? "Mélanger avec des épices." : "",
     family: index < 4 ? "bdd" : "fizz",
     ingredients: [{ liquid: index < 6 ? "gin" : "tonic", grams: 60 }],
   }));
@@ -929,6 +942,17 @@ async function open({
   assert.deepEqual(displayed(), ["priority-6", "priority-7", "priority-4", "priority-5"]);
   priority.fill("#catalog-search", "Boisson");
   assert.deepEqual(displayed().slice(0, 2), ["priority-6", "priority-7"]);
+  priority.fill("#catalog-search", "  ÉPICES ");
+  assert.deepEqual(displayed(), ["priority-7", "priority-6"]);
+  await priority.click("#tab-recipes");
+  priority.fill("#admin-recipe-search", "épices");
+  assert.deepEqual(
+    [...priority.dom.window.document.querySelectorAll("[data-edit-recipe]")].map(
+      (button) => button.dataset.editRecipe,
+    ),
+    ["priority-7", "priority-6"],
+  );
+  await priority.click("#nav-menu");
   priority.fill("#catalog-search", "");
   priority.change("#catalog-category", "all");
   await priority.click("#catalog-next");
