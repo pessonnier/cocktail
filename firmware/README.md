@@ -186,6 +186,11 @@ la station signale un défaut.
 L’option `returnToBottle` est activée par défaut. Après validation de la dose,
 `PumpReturnControl` coupe les sorties 50 ms puis autorise le sens inverse pendant
 10 s au PWM configuré, en arrière-plan, sans phase `returning`.
+L’annulation du cocktail en tête quand la station affiche **Verre attendu**
+lance un retour de 10 s pour toutes les pompes configurées, après la même pause.
+Il s’applique aussi aux pompes dont le retour après dose est désactivé.
+Le prochain dosage attend l’arrêt de toutes les pompes. Les commandes suivantes
+peuvent être retirées de la file sans modifier les sorties.
 La balance reste surveillée : perte de mesure et
 arrêt d’urgence interrompent tous les retours et verrouillent la station.
 Pendant le dosage, un poids à moins de 5 g du zéro coupe les pompes et les

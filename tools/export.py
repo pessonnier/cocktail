@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import re
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 # Les dépendances précèdent leurs utilisateurs dans ce petit assemblage sans bundler.
@@ -47,6 +48,8 @@ def export_demo(root=ROOT):
         available.add(name)
 
     html = (web / "index.html").read_text(encoding="utf-8")
+    icon = quote((web / "favicon.svg").read_text(encoding="utf-8"))
+    html = html.replace('"favicon.svg"', f'"data:image/svg+xml,{icon}"')
     html, mode_count = re.subn(
         r"<html\b([^>]*)>", r'<html\1 data-dispenser-mode="demo">', html, count=1
     )

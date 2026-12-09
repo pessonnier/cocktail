@@ -31,6 +31,9 @@ function description(machine, phase) {
   if (phase === "calibrating") {
     return "Terminez l’étalonnage pour reprendre le service.";
   }
+  if (machine.returningAfterCancellation) {
+    return "Les pompes ramènent le liquide vers les bouteilles avant le prochain service.";
+  }
   if (machine.remote && machine.calibrationRequired) {
     return "Étalonnez la balance avant la première préparation.";
   }
@@ -63,7 +66,7 @@ function pumpStatus(machine, configuration, phase) {
   const liquid = configuration.liquids[ingredient?.liquid];
   let status = "Pompes arrêtées";
   // Compatibilité d'affichage avec un ancien firmware à retour séquentiel.
-  if (phase === "returning" && ingredient) {
+  if (phase === "returning" && ingredient && !machine.returningAfterCancellation) {
     status = `Pompe ${liquid?.pump} · retour bouteille · ${Math.ceil((machine.returnRemainingMs || 0) / 1000)} s`;
   } else if (phase === "filling" && ingredient) {
     status = `Pompe ${liquid?.pump} · ${machine.priming ? "amorçage du tuyau" : liquid?.name}`;

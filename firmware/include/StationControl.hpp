@@ -8,7 +8,16 @@
 #include "PumpReturnControl.hpp"
 
 namespace cocktail {
-enum class ServicePhase { Waiting, Stabilizing, Filling, Settling, Ready, Calibrating, Fault };
+enum class ServicePhase {
+  Waiting,
+  Stabilizing,
+  Filling,
+  Settling,
+  Returning,
+  Ready,
+  Calibrating,
+  Fault
+};
 
 inline const char* phaseName(ServicePhase phase) {
   switch (phase) {
@@ -20,6 +29,8 @@ inline const char* phaseName(ServicePhase phase) {
       return "filling";
     case ServicePhase::Settling:
       return "settling";
+    case ServicePhase::Returning:
+      return "returning";
     case ServicePhase::Ready:
       return "ready";
     case ServicePhase::Calibrating:
@@ -144,6 +155,7 @@ class StationControl {
         updateWaiting(scale, pendingRecipe);
         break;
       case ServicePhase::Calibrating:
+      case ServicePhase::Returning:
       case ServicePhase::Fault:
         break;
     }
@@ -156,7 +168,28 @@ class StationControl {
       result.outputs[pump - 1] =
           returns_.output(pump, scale.now, reversePwm_[pump - 1], forwardPump, forwardPwm, mayPour);
     }
+    if (phase_ == ServicePhase::Returning && !returns_.active()) {
+      phase_ = ServicePhase::Waiting;
+    }
     return result;
+  }
+
+  void beginCancellationReturn(const ScaleObservation& scale,
+                               const std::array<uint8_t, hw::PUMP_SLOTS>& pwm) {
+    if (phase_ != ServicePhase::Waiting || scale.emergency || !scale.usable()) {
+      return;
+    }
+    for (int pump = 1; pump <= hw::PUMP_SLOTS; ++pump) {
+      if (pwm[pump - 1]) {
+        reversePwm_[pump - 1] = pwm[pump - 1];
+        needsPriming_[pump - 1] = true;
+        returns_.begin(pump, scale.now);
+      }
+    }
+    if (returns_.active()) {
+      releaseGlass();
+      phase_ = ServicePhase::Returning;
+    }
   }
 
   // Les messages transmis à fail() doivent vivre aussi longtemps que le contrôleur.
@@ -377,8 +410,9 @@ class StationControl {
     returns_.prepareForward(item.pump, scale.now);
     ingredientStart_ = startNetMass;
     lastNetMass_ = startNetMass;
-    const uint32_t primingAllowance =
-        item.returnToBottle ? hw::PUMP_RETURN_MS + limits::NO_PROGRESS_MS : 0;
+    const uint32_t primingAllowance = item.returnToBottle || needsPriming_[item.pump - 1]
+                                          ? hw::PUMP_RETURN_MS + limits::NO_PROGRESS_MS
+                                          : 0;
     dose_.begin(item.grams, scale.now, item.pwm, item.flowMlMin, primingAllowance, scale.tolerance);
     phase_ = ServicePhase::Filling;
   }
@@ -421,6 +455,7 @@ class StationControl {
     }
 
     completed = TickResult::CompletedDose{item.pump, item.grams, std::max(0.0f, *stableDoseMass)};
+    needsPriming_[item.pump - 1] = false;
     if (item.returnToBottle) {
       reversePwm_[item.pump - 1] = item.pwm;
       returns_.begin(item.pump, scale.now);
@@ -453,6 +488,7 @@ class StationControl {
   RecipePlan recipe_;
   DoseControl dose_;
   PumpReturnControl returns_;
+  std::array<bool, hw::PUMP_SLOTS> needsPriming_{};
   std::array<uint8_t, hw::PUMP_SLOTS> reversePwm_{};
 };
 }  // namespace cocktail

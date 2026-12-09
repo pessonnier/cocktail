@@ -142,6 +142,9 @@ async function open({
   assert.equal(demoRequests, 0, "The exported demo never probes the hosting server API");
   const app = await open();
   const { $, click, fill, change, submit, tick, dom } = app;
+  assert.match($('link[rel="icon"]').href, /^data:image\/svg\+xml,/);
+  assert.equal($(".brand-icon").src, $('link[rel="icon"]').href);
+  assert.match(decodeURIComponent($(".brand-icon").src), /\{;\}/);
   assert.equal(dom.window.document.querySelectorAll(".recipe-card").length, 6);
   assert.ok(
     !dom.window.document.body.textContent.includes("Réglages enregistrés dans ce navigateur"),
@@ -216,12 +219,19 @@ async function open({
   await click("#reset-demo");
   assert.match($("#queue-list li:first-child").textContent, /Alex.*Verre attendu/);
   await click('#queue-list [data-cancel="1"]');
+  assert.match($("#queue-list li:first-child").textContent, /Camille.*Retour bouteille/);
+  assert.equal($("#place-glass").disabled, true);
+  await tick();
+  const returningPumps = $("#station-circuit").querySelectorAll('[data-direction="reverse"]');
+  assert.equal(returningPumps.length, 4);
+  await tick(100);
   assert.match($("#queue-list li:first-child").textContent, /Camille.*Verre attendu/);
   assert.equal($("#queue-count").textContent, "1");
   await click("#cancel-waiting-order");
   assert.equal($("#queue-count").textContent, "0");
   assert.equal($("#cancel-waiting-order").hidden, true);
   assert.equal($("#served-count").textContent, "0 boisson servie");
+  await tick(101);
   await click("#tab-drinks");
   assert.equal($("#logs").hidden, true);
   assert.equal($("#ingredient-count").textContent, "72");
@@ -386,6 +396,7 @@ async function open({
     calibrationDiagnostic: null,
     manualMasses: [],
     manualAvailable: false,
+    returningAfterCancellation: false,
     manualRecipeAvailable: false,
     manualRecipeOrderId: 0,
     doseWarnings: [],
@@ -529,6 +540,15 @@ async function open({
           result = { error: "Cette commande ne peut plus être annulée." };
         } else {
           state.queue.splice(index, 1);
+          if (index === 0 && state.phase === "waiting") {
+            state.phase = "returning";
+            state.returningAfterCancellation = true;
+            state.returnRemainingMs = 10000;
+            state.returns = persisted.pumps.map(({ number }) => ({
+              pump: number,
+              remainingMs: 10000,
+            }));
+          }
           result = { cancelled: true, state };
         }
       } else if (path === "orders") {
@@ -565,12 +585,21 @@ async function open({
   state.phase = "waiting";
   await device.tick();
   await device.click('#queue-list [data-cancel="101"]');
+  assert.match(device.$("#live-summary").textContent, /Retour bouteille.*10 s/);
+  assert.match(device.$("#station-description").textContent, /ramènent le liquide/);
+  assert.equal(device.$("#cancel-waiting-order").hidden, true);
+  state.phase = "waiting";
+  state.returningAfterCancellation = false;
+  state.returnRemainingMs = 0;
+  state.returns = [];
+  await device.tick();
   assert.match(device.$("#station-description").textContent, /Camille.*posez un verre vide/);
   await device.click("#cancel-waiting-order");
   assert.equal(device.$("#queue-count").textContent, "0");
   assert.equal(state.served, 0);
   assert.match(device.$("#logs-list li").textContent, /Commande #102.*Commande annulée/);
   state = initial();
+  await device.tick();
   await device.click("#tab-drinks");
   await device.click("#new-drink");
   device.fill("#drink-existing", "Sauvegarde ESP32");

@@ -142,23 +142,9 @@ button {
   line-height: 1.1;
 }
 .brand-icon {
-  width: 43px;
+  width: 44px;
   height: 44px;
-  background: var(--orange);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  font-family: var(--mono);
-  font-size: 22px;
-  font-weight: 400;
-  letter-spacing: -3px;
-  padding-right: 3px;
-}
-.brand-icon span {
-  font-size: 19px;
-  color: #f8bf82;
+  flex-shrink: 0;
 }
 .brand-amp {
   color: var(--orange);
@@ -1340,7 +1326,7 @@ footer > span:last-child { font-size: 11px; }
 @media (max-width: 640px) {
   .topbar { padding: 16px 16px 0; min-height: 116px; }
   .brand { font-size: 17px; gap: 8px; }
-  .brand-icon { width: 34px; height: 36px; font-size: 20px; border-radius: 9px; }
+  .brand-icon { width: 36px; height: 36px; }
   .brand small { font-size: 7px; letter-spacing: 1px; }
   .header-actions { gap: 0; }
   #notification-toggle { position: absolute; right: 12px; bottom: 1px; }

@@ -48,6 +48,9 @@ export class Dispenser {
   get returnRemainingMs() {
     return Math.max(0, ...this.returns.map((job) => job.remainingMs));
   }
+  get returningAfterCancellation() {
+    return this.phase === "returning";
+  }
   get forwardPump() {
     if (!this.glass || this.phase !== "filling") {
       return null;
@@ -159,7 +162,7 @@ export class Dispenser {
       recipe: JSON.parse(JSON.stringify(recipe)),
     };
     this.queue.push(order);
-    if (this.queue.length === 1) {
+    if (this.queue.length === 1 && !this.returningAfterCancellation) {
       this.onEvent("turn", order);
     }
     return order;
@@ -171,8 +174,15 @@ export class Dispenser {
       return false;
     }
     const [order] = this.queue.splice(index, 1);
-    if (index === 0 && this.current) {
-      this.onEvent("turn", this.current);
+    if (index === 0) {
+      for (const { number } of this.configuration.pumps) {
+        this.pumpReturns.begin(number, this.clockMs);
+      }
+      if (this.returns.length) {
+        this.phase = "returning";
+      } else if (this.current) {
+        this.onEvent("turn", this.current);
+      }
     }
     this.onEvent("cancelled", order);
     return true;
@@ -224,6 +234,12 @@ export class Dispenser {
     const previousPump = this.forwardPump;
     this.clockMs += Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
     this.pumpReturns.advance(this.clockMs);
+    if (this.returningAfterCancellation && !this.returns.length) {
+      this.phase = "waiting";
+      if (this.current) {
+        this.onEvent("turn", this.current);
+      }
+    }
     if (!this.forwardPump) {
       return;
     }

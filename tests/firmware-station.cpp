@@ -390,6 +390,50 @@ void testCancelCalibrationWithoutScale() {
   assert(bench.orders.size() == 1 && !bench.station.canResume(bench.scale));
 }
 
+void testCancellationReturn() {
+  const std::array<uint8_t, hw::PUMP_SLOTS> pwm{180, 0, 200, 80, 175, 255};
+  Bench bench;
+  bench.orders = {recipe({1}, false)};
+  bench.station.beginCancellationReturn(bench.scale, pwm);
+  assert(bench.station.phase() == ServicePhase::Returning);
+  assert(!bench.station.canConfigure() && !bench.station.canStoreManualRecipe());
+  bench.scale.grossMass = 60;
+  stopped(bench.tick(hw::DIRECTION_PAUSE_MS - 1));
+  const auto& returning = bench.tick(1);
+  for (size_t pump = 0; pump < pwm.size(); ++pump) {
+    assert(!returning[pump].in1 && returning[pump].in2 == pwm[pump]);
+  }
+  assert(!bench.station.tareCaptured());
+  noPour(bench.tick(hw::PUMP_RETURN_MS - 1));
+  assert(bench.station.phase() == ServicePhase::Returning);
+  stopped(bench.tick(1));
+  assert(bench.station.phase() == ServicePhase::Waiting);
+  stopped(bench.tick());
+  noPour(bench.tick(limits::GLASS_DETECTION_MS));
+  assert(bench.station.phase() == ServicePhase::Filling && bench.station.priming());
+  assert(bench.tick(limits::NO_PROGRESS_MS + 1)[0].in1);
+  assert(bench.station.served() == 0);
+
+  for (bool emergency : {false, true}) {
+    Bench fault;
+    fault.station.beginCancellationReturn(fault.scale, pwm);
+    assert(fault.tick(hw::DIRECTION_PAUSE_MS)[0].in2);
+    fault.scale.emergency = emergency;
+    fault.scale.sensorReady = emergency;
+    stopped(fault.tick());
+    assert(fault.station.phase() == ServicePhase::Fault);
+    fault.scale.emergency = false;
+    fault.scale.sensorReady = true;
+    assert(fault.station.resetFault(fault.scale));
+    stopped(fault.tick());
+  }
+  Bench unavailable;
+  unavailable.scale.sensorReady = false;
+  unavailable.station.beginCancellationReturn(unavailable.scale, pwm);
+  assert(unavailable.station.phase() == ServicePhase::Waiting);
+  stopped(unavailable.tick(hw::DIRECTION_PAUSE_MS));
+}
+
 void testInvalidInputs() {
   for (int invalid = 0; invalid < 7; ++invalid) {
     Bench bench;
@@ -522,6 +566,7 @@ int main() {
   testSixParallelReturns();
   testSettingsFaultAndReboot();
   testCancelCalibrationWithoutScale();
+  testCancellationReturn();
   testInvalidInputs();
   simulatePhysicalService(-1, 0);
   for (int fault = 0; fault < 3; ++fault) {

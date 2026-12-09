@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Dispenser } from "../web/simulator.js";
 import { BarConfiguration } from "../web/configuration.js";
 import { recipes, liquids, totalMass } from "../web/recipes.js";
+import { pumpDirectionPauseMs, pumpReturnDurationMs } from "../web/hardware.js";
 
 function finish(machine) {
   for (let i = 0; i < 500 && machine.phase === "filling"; i++) {
@@ -86,6 +87,7 @@ test("annulation, file vide, capacité et entrées invalides", () => {
   const second = machine.add("python", "Camille");
   assert.equal(machine.cancel(second.id), true);
   assert.equal(machine.cancel(second.id), false);
+  assert.equal(machine.returns.length, 0);
   machine.placeGlass();
   finish(machine);
   assert.equal(machine.cancel(first.id), false);
@@ -100,6 +102,27 @@ test("annulation, file vide, capacité et entrées invalides", () => {
   assert.equal(machine.queue.length, 0);
   assert.equal(machine.glass, false);
   assert.equal(machine.served, 0);
+});
+
+test("annuler le cocktail attendu ramène le liquide de toutes les pompes configurées", () => {
+  const config = new BarConfiguration();
+  config.setPump(2, { ...config.pump(2), returnToBottle: false });
+  const machine = new Dispenser(() => {}, config);
+  const first = machine.add("java", "Alex");
+  const next = machine.add("java", "Camille");
+  assert.equal(machine.cancel(first.id), true);
+  assert.equal(machine.current.id, next.id);
+  assert.equal(machine.phase, "returning");
+  assert.equal(machine.placeGlass(), false);
+  machine.tick(0, pumpDirectionPauseMs - 1);
+  assert.ok(machine.motorStates.every((motor) => motor.direction === "stopped"));
+  machine.tick(0, 1);
+  assert.ok(machine.motorStates.every((motor) => motor.direction === "reverse"));
+  machine.tick(0, pumpReturnDurationMs);
+  assert.equal(machine.phase, "waiting");
+  assert.ok(machine.motorStates.every((motor) => motor.direction === "stopped"));
+  assert.equal(machine.served, 0);
+  assert.equal(machine.placeGlass(), true);
 });
 
 test("référentiel : identifiants uniques, pompes existantes et masses positives", () => {

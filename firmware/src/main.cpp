@@ -352,6 +352,7 @@ void appendState(JsonObject object) {
   const auto scale = observation();
   const bool manual = !queue.empty() && queue.front().manual;
   const auto phase = station.phase();
+  object["returningAfterCancellation"] = phase == ServicePhase::Returning;
   object["canResume"] = !queue.empty() && storageReady && station.canResume(scale);
   object["manualAvailable"] = storageReady && scale.calibrated && scale.usable() && scale.stable &&
                               !scale.emergency && station.tareCaptured() &&
@@ -1041,11 +1042,20 @@ void handleOther() {
     StateLock guard;
     auto found = std::find_if(queue.begin(), queue.end(),
                               [&](const Order& order) { return order.id == id; });
+    const bool atHead = found == queue.begin();
+    const bool waiting = station.phase() == ServicePhase::Waiting;
     if (found == queue.end() ||
-        (found == queue.begin() && station.phase() != ServicePhase::Waiting &&
-         !station.calibrating())) {
+        (atHead && (found->manual || (!waiting && !station.calibrating())))) {
       sendError(guard, 409, "Cette commande ne peut plus être annulée.");
       return;
+    }
+    if (atHead && waiting) {
+      std::array<uint8_t, hw::PUMP_SLOTS> pwm{};
+      for (JsonObjectConst pump : configuration["pumps"].as<JsonArrayConst>()) {
+        pwm[pump["number"].as<int>() - 1] = pump["pwm"].as<uint8_t>();
+      }
+      allOff();
+      station.beginCancellationReturn(observation(), pwm);
     }
     queue.erase(found);
     JsonDocument result;

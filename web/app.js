@@ -399,12 +399,17 @@ async function startApplication() {
       return;
     }
     const order = machine.queue.find((item) => item.id === id);
+    const wasHead = machine.current?.id === id;
     cancellingOrder = true;
     render();
     try {
       if (await machine.cancel(id)) {
-        logs.write("Commande annulée.", order);
-        showToast("Commande annulée.");
+        const message =
+          wasHead && machine.returningAfterCancellation
+            ? "Commande annulée. Retour bouteille lancé."
+            : "Commande annulée.";
+        logs.write(message, order);
+        showToast(message);
       } else {
         showToast("Cette commande ne peut plus être annulée.", true);
       }

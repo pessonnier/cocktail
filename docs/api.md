@@ -39,8 +39,15 @@ L’état comporte notamment `phase`, `mass`, `measuredMass`, `grossMass`, `glas
 `calibrating`, `zeroCaptured`, `calibrationComplete` (référence capturée),
 `calibrationReference`, `massToleranceGrams`,
 `fault`, `priming`, `returnRemainingMs`, `returns`, `configurationAllowed` et `configRevision`. Chaque commande inclut sa copie `recipe`.
-Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `ready`,
+Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `returning`, `ready`,
 `calibrating` et `fault`. L’interface ne déduit pas la masse du temps écoulé.
+
+Annuler le cocktail en tête lorsqu’un verre est attendu retire la commande et
+déclenche le retour de toutes les pompes configurées. Le champ
+`returningAfterCancellation` signale ce retour général. Après la pause de 50 ms,
+les pompes tournent en sens inverse pendant 10 s et le dosage suivant attend
+leur arrêt. L’annulation d’une commande plus loin dans la file laisse les pompes
+dans leur état courant.
 
 `canResume` indique si la dose interrompue peut reprendre sur le verre présent.
 `POST /api/manual/finish` accepte `{orderId}` pour arrêter le versement désigné.

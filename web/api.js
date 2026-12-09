@@ -89,6 +89,7 @@ export class RemoteDispenser {
     this.acceptedSequence = sequence;
     const previousId = this.current?.id;
     const previousPhase = this.phase;
+    const previousCancellationReturn = this.returningAfterCancellation;
     const previousInterruption = this.lastInterruption?.orderId;
     const previous = this.initialized
       ? {
@@ -105,6 +106,7 @@ export class RemoteDispenser {
         }
       : null;
     Object.assign(this, state);
+    this.returningAfterCancellation = state.returningAfterCancellation === true;
     this.motorStates = Array.isArray(state.motorStates) ? state.motorStates : null;
     this.glassTare = Number.isFinite(state.glassTare) ? state.glassTare : null;
     this.returns = Array.isArray(state.returns) ? state.returns : [];
@@ -113,7 +115,12 @@ export class RemoteDispenser {
     this.connected = true;
     this.onStationEvent("station-state", this.current, { previous, state });
     if (this.initialized) {
-      if (this.current && this.current.id !== previousId && !this.calibrating) {
+      if (
+        this.current &&
+        !this.calibrating &&
+        !this.returningAfterCancellation &&
+        (this.current.id !== previousId || (previousCancellationReturn && this.phase === "waiting"))
+      ) {
         this.onEvent("turn", this.current);
       }
       if (
