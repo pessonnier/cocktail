@@ -2,5 +2,5 @@
 #pragma once
 
 namespace cocktail {
-inline constexpr char FIRMWARE_VERSION[] = "0.9.7";
+inline constexpr char FIRMWARE_VERSION[] = "0.9.8";
 }  // namespace cocktail

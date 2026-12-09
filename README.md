@@ -60,9 +60,9 @@ que l’intervalle entre deux lectures peuvent ne pas apparaître.
 - **Ingrédients & pompes** : **72 ingrédients liquides** regroupés par famille,
   liste extensible jusqu’à 120. Un seul champ choisit ou crée l’ingrédient,
   sans champ « Nom » séparé. La case **Disponible dans le placard** mémorise le
-  stock indépendamment du raccordement. Le formulaire affecte aussi la pompe
-  et règle PWM / débit estimé. Affecter un ingrédient à une pompe occupée détache
-  son précédent ingrédient.
+  stock indépendamment du raccordement. Le formulaire affecte la pompe. La carte
+  de chaque pompe donne accès au PWM et au débit estimé dans **Réglages avancés**.
+  Affecter un ingrédient à une pompe occupée détache son précédent ingrédient.
 - **Pompes** : ajouter ou supprimer des pompes, de zéro à six, avec quatre pompes
   au départ. Le numéro identifie une sortie physique : supprimer P2 ne change
   ni P3, ni P4. Les ingrédients de la pompe supprimée deviennent sans pompe,
@@ -76,12 +76,13 @@ que l’intervalle entre deux lectures peuvent ne pas apparaître.
   Réutiliser une pompe interrompt son retour avec 50 ms de pause entre les sens.
   Le live affiche les retours par pompe et la masse mesurée. Pompe
   réversible requise ; garder la sortie hors du liquide dans le verre.
-- **Recettes** : choisir les ingrédients dans la liste, ajouter des lignes et
-  définir les masses. Les ingrédients absents du référentiel peuvent être créés
-  sans quitter la composition. Maximum 16 ingrédients, 500 g par recette et
-  100 recettes. Seules les recettes dont tous les ingrédients sont affectés à
-  une pompe peuvent être commandées. Un ingrédient présent au placard mais non
-  raccordé ne sera pas dosé automatiquement.
+- **Recettes** : toucher un résultat de recherche pour ajouter l’ingrédient
+  et saisir sa masse. **Créer et ajouter** crée un ingrédient absent depuis la
+  composition. L’**Aperçu code** suit les changements et **Vérifier la recette**
+  contrôle les masses et les raccordements avant l’enregistrement.
+  **Dupliquer** ouvre une nouvelle recette avec les différences par rapport
+  à l’original. Maximum 16 ingrédients, 500 g par recette et 100 recettes.
+  Une recette peut être commandée quand tous ses ingrédients sont raccordés.
 - **Illustrations** : **28 dessins vectoriels** de verres et boissons, visibles
   dans [le catalogue graphique](docs/illustrations.svg). Choisir un dessin depuis
   l’éditeur de recette ; l’aperçu reprend la couleur sélectionnée. L’illustration

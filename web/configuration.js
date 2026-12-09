@@ -334,7 +334,7 @@ export class BarConfiguration {
       returnToBottle: next.returnToBottle,
     });
   }
-  saveRecipe(recipe) {
+  validateRecipe(recipe) {
     const next = copy(recipe);
     next.illustration ??= defaultIllustration(next.id);
     if (!illustrations.some((item) => item.id === next.illustration)) {
@@ -383,11 +383,15 @@ export class BarConfiguration {
     if (next.ingredients.reduce((sum, item) => sum + item.grams, 0) > 500) {
       throw new Error("Une recette ne peut pas dépasser 500 g.");
     }
+    if (this.recipes.length >= 100 && !this.recipes.some((item) => item.id === next.id)) {
+      throw new Error("La station accepte 100 recettes.");
+    }
+    return next;
+  }
+  saveRecipe(recipe) {
+    const next = this.validateRecipe(recipe);
     const index = this.recipes.findIndex((item) => item.id === next.id);
     if (index < 0) {
-      if (this.recipes.length >= 100) {
-        throw new Error("La station accepte 100 recettes.");
-      }
       this.recipes.push(next);
     } else {
       this.recipes[index] = next;

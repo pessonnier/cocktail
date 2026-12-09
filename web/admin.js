@@ -19,6 +19,8 @@ export function setupAdmin({
     `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   let pendingDelete,
     recipeDoses = [],
+    recipeSource,
+    addDrinkToRecipe = false,
     saving = false,
     calibratingRequest = false,
     cancelQueued = false,
@@ -57,36 +59,32 @@ export function setupAdmin({
       saving = false;
     }
   }
-  function ingredientOptions(selected = "", excluded = []) {
-    const groups = new Map();
-    const search = $("#ingredient-search").value.trim().toLocaleLowerCase("fr");
-    for (const [id, liquid] of Object.entries(configuration.liquids).sort((a, b) =>
-      a[1].name.localeCompare(b[1].name, "fr"),
-    )) {
-      if (
-        excluded.includes(id) ||
-        (search && !liquid.name.toLocaleLowerCase("fr").includes(search))
-      ) {
-        continue;
-      }
-      if (!groups.has(liquid.group)) {
-        groups.set(liquid.group, []);
-      }
-      groups
-        .get(liquid.group)
-        .push(
-          `<option value="${id}" ${selected === id ? "selected" : ""}>${safe(liquid.name)}</option>`,
-        );
-    }
-    return [...groups]
-      .map(([group, values]) => `<optgroup label="${safe(group)}">${values.join("")}</optgroup>`)
-      .join("");
-  }
-  function renderPicker(selected = $("#ingredient-picker").value) {
-    $("#ingredient-picker").innerHTML = ingredientOptions(
-      selected,
-      recipeDoses.map((item) => item.liquid),
+  function renderPicker() {
+    const query = $("#ingredient-search").value.trim();
+    const search = query.toLocaleLowerCase("fr");
+    const matches = Object.entries(configuration.liquids).filter(([, liquid]) =>
+      liquid.name.toLocaleLowerCase("fr").includes(search),
     );
+    const used = new Set(recipeDoses.map((item) => item.liquid));
+    const results = matches
+      .filter(([id]) => !used.has(id))
+      .sort(([, a], [, b]) => a.name.localeCompare(b.name, "fr"));
+    const list = $("#recipe-ingredient-results");
+    list.innerHTML = results
+      .map(
+        ([id, liquid]) =>
+          `<li><button type="button" class="recipe-ingredient-result" data-add-ingredient="${id}"><strong>${safe(liquid.name)}</strong><small>${liquid.pump ? `P${liquid.pump} · raccordé` : liquid.inCupboard ? "En réserve" : "Sans pompe"}</small></button></li>`,
+      )
+      .join("");
+    list.hidden = !results.length;
+    const create = $("#quick-new-ingredient");
+    create.hidden = !query || matches.length > 0;
+    create.textContent = `Créer et ajouter « ${query} »`;
+    const message = $("#recipe-ingredient-message");
+    message.hidden = results.length > 0 || !create.hidden;
+    message.textContent = matches.length
+      ? "Ces ingrédients sont déjà dans la recette."
+      : "Saisissez le nom d’un ingrédient à créer.";
   }
   function categoryOptions(selected) {
     return configuration.categories
@@ -105,7 +103,7 @@ export function setupAdmin({
       configuration.pumps
         .map((pump) => {
           const entry = entries.find(([, liquid]) => liquid.pump === pump.number);
-          return `<article class="pump-tile"><span class="pump-number">P${pump.number}</span><strong>${entry ? safe(entry[1].name) : "Non affectée"}</strong><small>${pump.flowMlMin} ml/min · PWM ${pump.pwm}</small><small>${pump.returnToBottle ? "Retour bouteille · 10 s" : "Retour bouteille désactivé"}</small><div class="pump-tile-actions"><button class="secondary-button" data-configure-pump="${pump.number}" aria-label="Configurer la pompe ${pump.number}">Configurer</button><button class="delete-button" data-delete-pump="${pump.number}" aria-label="Supprimer la pompe ${pump.number}">Supprimer</button></div></article>`;
+          return `<article class="pump-tile"><span class="pump-number">P${pump.number}</span><strong>${entry ? safe(entry[1].name) : "Non affectée"}</strong><small>${pump.returnToBottle ? "Retour bouteille · 10 s" : "Retour bouteille désactivé"}</small><div class="pump-tile-actions"><button class="secondary-button" data-configure-pump="${pump.number}" aria-label="Configurer la pompe ${pump.number}">Configurer</button><button class="secondary-button" data-advanced-pump="${pump.number}" aria-label="Réglages avancés de la pompe ${pump.number}">Réglages avancés</button><button class="delete-button" data-delete-pump="${pump.number}" aria-label="Supprimer la pompe ${pump.number}">Supprimer</button></div></article>`;
         })
         .join("") || '<p class="subtle">Ajoutez une pompe pour raccorder un ingrédient.</p>';
     const query = $("#drink-search").value.trim().toLocaleLowerCase("fr");
@@ -126,7 +124,7 @@ export function setupAdmin({
     )
       .map(
         (recipe) =>
-          `<div class="admin-item"><div><strong>${safe(recipe.name)}</strong><small>${safe(configuration.categories.find((category) => category.id === recipe.family)?.name || "")} · ${totalMass(recipe)} g · ${recipe.ingredients.length} ingrédients</small></div><div class="item-actions"><button class="secondary-button" data-edit-recipe="${recipe.id}" aria-label="Modifier ${safe(recipe.name)}">Modifier</button><button class="delete-button" data-delete-recipe="${recipe.id}" aria-label="Supprimer ${safe(recipe.name)}">Supprimer</button></div></div>`,
+          `<div class="admin-item"><div><strong>${safe(recipe.name)}</strong><small>${safe(configuration.categories.find((category) => category.id === recipe.family)?.name || "")} · ${totalMass(recipe)} g · ${recipe.ingredients.length} ingrédients</small></div><div class="item-actions"><button class="secondary-button" data-edit-recipe="${recipe.id}" aria-label="Modifier ${safe(recipe.name)}">Modifier</button><button class="secondary-button" data-duplicate-recipe="${recipe.id}" aria-label="Dupliquer ${safe(recipe.name)}">Dupliquer</button><button class="delete-button" data-delete-recipe="${recipe.id}" aria-label="Supprimer ${safe(recipe.name)}">Supprimer</button></div></div>`,
       )
       .join("");
     $("#category-list").innerHTML = configuration.categories
@@ -138,6 +136,9 @@ export function setupAdmin({
     const selectedCategory = $("#edit-recipe-family").value;
     $("#edit-recipe-family").innerHTML = categoryOptions(selectedCategory);
     renderPicker();
+    if (!$("#recipe-form").hidden) {
+      renderRecipeTools();
+    }
     renderLive();
   }
   function renderLive() {
@@ -326,12 +327,10 @@ export function setupAdmin({
   $("#admin-recipe-search").addEventListener("input", renderLists);
 
   function updatePumpFields() {
-    const pump = Number($("#drink-pump").value);
+    const pump = configuration.pump(Number($("#drink-pump").value));
     $("#drink-pump-settings").hidden = !pump;
     if (pump) {
-      $("#drink-pwm").value = configuration.pump(pump).pwm;
-      $("#drink-flow").value = configuration.pump(pump).flowMlMin;
-      $("#drink-return-to-bottle").checked = configuration.pump(pump).returnToBottle;
+      $("#drink-return-to-bottle").checked = pump.returnToBottle;
     }
   }
   function populateDrink(id, pumpOverride) {
@@ -343,8 +342,9 @@ export function setupAdmin({
     $("#drink-pump").value = pumpOverride || item?.pump || "";
     updatePumpFields();
   }
-  function editDrink(id, pump) {
+  function editDrink(id, pump, ingredientToAdd = "") {
     $("#drink-form").reset();
+    addDrinkToRecipe = Boolean(ingredientToAdd);
     $("#ingredient-options").innerHTML = Object.values(configuration.liquids)
       .sort((a, b) => a.name.localeCompare(b.name, "fr"))
       .map((item) => `<option value="${safe(item.name)}"></option>`)
@@ -363,11 +363,24 @@ export function setupAdmin({
       .map((group) => `<option value="${safe(group)}"></option>`)
       .join("");
     populateDrink(id, pump);
+    if (addDrinkToRecipe) {
+      $("#drink-existing").value = ingredientToAdd;
+    }
+    $("#drink-dialog-title").textContent = addDrinkToRecipe
+      ? "Créer un ingrédient pour la recette"
+      : "Ingrédient et pompe";
+    $("#drink-save").textContent = addDrinkToRecipe ? "Enregistrer et ajouter" : "Enregistrer";
     feedback("#drink-feedback", "");
     $("#drink-dialog").showModal();
   }
   $("#new-drink").addEventListener("click", () => editDrink());
-  $("#quick-new-ingredient").addEventListener("click", () => editDrink());
+  $("#quick-new-ingredient").addEventListener("click", () => {
+    if (recipeDoses.length >= 16) {
+      feedback("#recipe-feedback", "Une recette accepte 16 ingrédients.", true);
+      return;
+    }
+    editDrink(undefined, undefined, $("#ingredient-search").value.trim());
+  });
   $("#drink-existing").addEventListener("input", () => {
     const value = $("#drink-existing").value.trim().toLocaleLowerCase("fr");
     const id = Object.entries(configuration.liquids).find(
@@ -397,9 +410,39 @@ export function setupAdmin({
         pump,
       );
     }
+    const advanced = event.target.closest("[data-advanced-pump]");
+    if (advanced) {
+      const pump = configuration.pump(Number(advanced.dataset.advancedPump));
+      $("#pump-advanced-title").textContent = `Réglages avancés · Pompe ${pump.number}`;
+      $("#pump-advanced-number").value = pump.number;
+      $("#pump-advanced-pwm").value = pump.pwm;
+      $("#pump-advanced-flow").value = pump.flowMlMin;
+      feedback("#pump-advanced-feedback", "");
+      $("#pump-advanced-dialog").showModal();
+    }
     const remove = event.target.closest("[data-delete-pump]");
     if (remove) {
       askDelete("pump", Number(remove.dataset.deletePump), `Pompe ${remove.dataset.deletePump}`);
+    }
+  });
+  $("#pump-advanced-cancel").addEventListener("click", () => $("#pump-advanced-dialog").close());
+  $("#pump-advanced-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const number = Number($("#pump-advanced-number").value);
+      await commit(
+        () =>
+          configuration.setPump(number, {
+            pwm: $("#pump-advanced-pwm").valueAsNumber,
+            flowMlMin: $("#pump-advanced-flow").valueAsNumber,
+          }),
+        "#pump-advanced-feedback",
+        "Réglages enregistrés.",
+      );
+      $("#pump-advanced-dialog").close();
+      showToast(`Réglages de la pompe ${number} enregistrés.`);
+    } catch (error) {
+      feedback("#pump-advanced-feedback", error.message, true);
     }
   });
   $("#drink-form").addEventListener("submit", async (event) => {
@@ -407,6 +450,10 @@ export function setupAdmin({
     try {
       const id = $("#drink-id").value || newId("ingredient");
       const pump = Number($("#drink-pump").value) || null;
+      const addToRecipe = addDrinkToRecipe;
+      if (addToRecipe && recipeDoses.length >= 16) {
+        throw new Error("Une recette accepte 16 ingrédients.");
+      }
       await commit(
         () => {
           configuration.saveLiquid({
@@ -418,8 +465,7 @@ export function setupAdmin({
           });
           if (pump) {
             configuration.setPump(pump, {
-              pwm: Number($("#drink-pwm").value),
-              flowMlMin: Number($("#drink-flow").value),
+              ...configuration.pump(pump),
               returnToBottle: $("#drink-return-to-bottle").checked,
             });
           }
@@ -428,7 +474,11 @@ export function setupAdmin({
         "Ingrédient enregistré.",
       );
       $("#drink-dialog").close();
-      renderPicker(id);
+      if (addToRecipe) {
+        addRecipeIngredient(id);
+      } else if (!$("#recipe-form").hidden) {
+        renderDoses();
+      }
       showToast("Ingrédient et affectation enregistrés.");
     } catch (error) {
       feedback("#drink-feedback", error.message, true);
@@ -452,15 +502,138 @@ export function setupAdmin({
   function renderDoses() {
     $("#recipe-dose-fields").innerHTML =
       recipeDoses
-        .map(
-          (item) =>
-            `<div class="recipe-dose-row"><div><strong>${safe(configuration.liquids[item.liquid].name)}</strong><small>${configuration.liquids[item.liquid].pump ? `Pompe ${configuration.liquids[item.liquid].pump}` : "Sans pompe"}</small></div><label>Masse (g)<input data-dose="${item.liquid}" type="number" min="0.1" max="500" step="0.1" inputmode="decimal" required value="${item.grams}" /></label><button type="button" class="delete-button" data-remove-dose="${item.liquid}" aria-label="Retirer ${safe(configuration.liquids[item.liquid].name)}">Retirer</button></div>`,
-        )
+        .map((item) => {
+          const liquid = configuration.liquids[item.liquid];
+          const name = safe(liquid?.name || item.liquid);
+          return `<div class="recipe-dose-row"><div><strong>${name}</strong><small>${liquid?.pump ? `Pompe ${liquid.pump}` : "Sans pompe"}</small></div><label>Masse (g)<input data-dose="${item.liquid}" type="number" min="0.1" max="500" step="0.1" inputmode="decimal" required value="${item.grams}" /></label><button type="button" class="delete-button" data-remove-dose="${item.liquid}" aria-label="Retirer ${name}">Retirer</button></div>`;
+        })
         .join("") || '<p class="subtle">Ajoutez le premier ingrédient de votre recette.</p>';
-    $("#recipe-editor-total").textContent =
-      `${formatMass(recipeDoses.reduce((sum, item) => sum + item.grams, 0))} g`;
     renderPicker();
+    clearRecipeVerification();
+    renderRecipeTools();
   }
+  function recipeDraft() {
+    const id = $("#edit-recipe-id").value;
+    return {
+      id,
+      name: $("#edit-recipe-name").value,
+      description: $("#edit-recipe-description").value,
+      code: $("#edit-recipe-extension").value.trim().replace(/^\./, ""),
+      family: $("#edit-recipe-family").value,
+      color: $("#edit-recipe-color").value,
+      tag: configuration.recipes.find((item) => item.id === id)?.tag ?? "",
+      illustration: $("input[name='recipe-illustration']:checked")?.value,
+      ingredients: recipeDoses.map((item) => ({ ...item })),
+    };
+  }
+  function renderRecipeTools() {
+    const recipe = recipeDraft();
+    $("#recipe-editor-total").textContent = `${formatMass(totalMass(recipe))} g`;
+    const filename = recipe.name
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    $("#recipe-code-filename").textContent = `${filename || "recette"}.${recipe.code || "mix"}`;
+    $("#recipe-code-preview").textContent = [
+      "// Masses en grammes",
+      ...recipe.ingredients.map(({ liquid, grams }) => {
+        const item = configuration.liquids[liquid];
+        const pump = item?.pump ? `P${item.pump}` : "À raccorder";
+        return `verser(${JSON.stringify(item?.name || liquid)}, ${grams})  // ${pump}`;
+      }),
+    ].join("\n");
+
+    if (!recipeSource) {
+      return;
+    }
+    const changes = [];
+    const before = new Map(recipeSource.ingredients.map(({ liquid, grams }) => [liquid, grams]));
+    const after = new Map(recipe.ingredients.map(({ liquid, grams }) => [liquid, grams]));
+    for (const id of new Set([...before.keys(), ...after.keys()])) {
+      if (before.get(id) !== after.get(id)) {
+        const mass = (value) => (value === undefined ? "—" : `${formatMass(value)} g`);
+        changes.push(
+          `${configuration.liquids[id]?.name || id} · ${mass(before.get(id))} → ${mass(after.get(id))}`,
+        );
+      }
+    }
+    const previousOrder = [...before.keys()].filter((id) => after.has(id));
+    const nextOrder = [...after.keys()].filter((id) => before.has(id));
+    if (previousOrder.some((id, index) => id !== nextOrder[index])) {
+      const names = (order) => order.map((id) => configuration.liquids[id]?.name || id).join(", ");
+      changes.push(`Ordre de versement · ${names(previousOrder)} → ${names(nextOrder)}`);
+    }
+    const category = (id) => configuration.categories.find((item) => item.id === id)?.name;
+    const color = (id) =>
+      [...$("#edit-recipe-color").options].find((item) => item.value === id)?.text;
+    const illustration = (id) => illustrations.find((item) => item.id === id)?.name;
+    for (const [label, old, updated] of [
+      ["Nom", recipeSource.name, recipe.name],
+      ["Extension", `.${recipeSource.code}`, `.${recipe.code}`],
+      ["Catégorie", category(recipeSource.family), category(recipe.family)],
+      ["Description", recipeSource.description, recipe.description],
+      ["Couleur", color(recipeSource.color), color(recipe.color)],
+      ["Illustration", illustration(recipeSource.illustration), illustration(recipe.illustration)],
+    ]) {
+      if (old !== updated) {
+        changes.push(`${label} · ${old || "—"} → ${updated || "—"}`);
+      }
+    }
+    $("#recipe-diff").replaceChildren(
+      ...(changes.length ? changes : ["Aucune différence avec l’original."]).map((change) => {
+        const item = document.createElement("li");
+        item.textContent = change;
+        return item;
+      }),
+    );
+  }
+  function clearRecipeVerification() {
+    feedback("#recipe-verification", "");
+    $("#recipe-verification-actions").hidden = true;
+    $("#recipe-verification-actions").replaceChildren();
+  }
+  $("#verify-recipe").addEventListener("click", () => {
+    clearRecipeVerification();
+    try {
+      const recipe = configuration.validateRecipe(recipeDraft());
+      if (!$("#recipe-form").checkValidity()) {
+        $("#recipe-form").reportValidity();
+        throw new Error("Corrigez les valeurs signalées dans le formulaire.");
+      }
+      const unavailable = configuration.unavailable(recipe);
+      if (unavailable.length) {
+        feedback(
+          "#recipe-verification",
+          "Raccordez les ingrédients ci-dessous pour servir cette recette.",
+          true,
+        );
+        const actions = $("#recipe-verification-actions");
+        actions.innerHTML = unavailable
+          .map(
+            ({ liquid }) =>
+              `<button type="button" class="secondary-button" data-connect-ingredient="${liquid}">Raccorder ${safe(configuration.liquids[liquid].name)}</button>`,
+          )
+          .join("");
+        actions.hidden = false;
+        return;
+      }
+      const count = recipe.ingredients.length;
+      feedback(
+        "#recipe-verification",
+        `✓ Compilation réussie · ${count} ingrédient${count > 1 ? "s" : ""} · ${formatMass(totalMass(recipe))} g`,
+      );
+    } catch (error) {
+      feedback("#recipe-verification", error.message, true);
+    }
+  });
+  $("#recipe-verification-actions").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-connect-ingredient]");
+    if (button) {
+      editDrink(button.dataset.connectIngredient);
+    }
+  });
   function renderIllustrations(
     selected = $("input[name='recipe-illustration']:checked")?.value || "highball",
   ) {
@@ -483,20 +656,45 @@ export function setupAdmin({
   }
   $("#recipe-illustrations").addEventListener("change", renderSelectedIllustration);
   $("#edit-recipe-color").addEventListener("change", () => renderIllustrations());
-  function editRecipe(id) {
+  function copyName(name) {
+    const names = new Set(
+      configuration.recipes.map((recipe) => recipe.name.toLocaleLowerCase("fr")),
+    );
+    for (let count = 1; ; count++) {
+      const suffix = count === 1 ? " (copie)" : ` (copie ${count})`;
+      const candidate = name.slice(0, 48 - suffix.length) + suffix;
+      if (!names.has(candidate.toLocaleLowerCase("fr"))) {
+        return candidate;
+      }
+    }
+  }
+  function editRecipe(id, duplicate = false) {
     const recipe = configuration.recipes.find((item) => item.id === id);
+    recipeSource = duplicate ? recipe : null;
     $("#recipe-form").reset();
     $("#recipe-form").hidden = false;
-    $("#recipe-form-title").textContent = recipe ? `Modifier ${recipe.name}` : "Nouvelle recette";
-    $("#edit-recipe-id").value = recipe?.id || "";
+    $("#recipe-form-title").textContent = recipeSource
+      ? `Dupliquer ${recipeSource.name}`
+      : recipe
+        ? `Modifier ${recipe.name}`
+        : "Nouvelle recette";
+    $("#edit-recipe-id").value = recipe && !duplicate ? recipe.id : newId("recette");
     $("#edit-recipe-family").innerHTML = categoryOptions(recipe?.family);
-    $("#edit-recipe-name").value = recipe?.name ?? "";
+    $("#edit-recipe-name").value = recipeSource
+      ? copyName(recipeSource.name)
+      : (recipe?.name ?? "");
     $("#edit-recipe-description").value = recipe?.description ?? "";
     $("#edit-recipe-extension").value = `.${recipe?.code ?? "mix"}`;
     $("#edit-recipe-color").value = recipe?.color ?? "orange";
     recipeDoses = recipe ? recipe.ingredients.map((item) => ({ ...item })) : [];
     renderIllustrations(recipe?.illustration || "highball");
     $("#illustration-options").open = false;
+    $("#recipe-code-panel").open = false;
+    $("#recipe-diff-panel").hidden = !recipeSource;
+    $("#recipe-diff-panel").open = Boolean(recipeSource);
+    if (recipeSource) {
+      $("#recipe-diff-title").textContent = `Comparer avec ${recipeSource.name}`;
+    }
     renderDoses();
     feedback("#recipe-feedback", "");
     $("#edit-recipe-name").focus();
@@ -507,17 +705,38 @@ export function setupAdmin({
     $("#new-recipe").focus();
   });
   $("#ingredient-search").addEventListener("input", () => renderPicker());
-  $("#add-recipe-ingredient").addEventListener("click", () => {
-    const id = $("#ingredient-picker").value;
-    if (!id) {
-      return;
+  $("#ingredient-search").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      const results = $("#recipe-ingredient-results").querySelectorAll("button");
+      if (results.length === 1) {
+        results[0].click();
+      } else if (results.length) {
+        results[0].focus();
+      } else if (!$("#quick-new-ingredient").hidden) {
+        $("#quick-new-ingredient").click();
+      }
     }
-    if (recipeDoses.length >= 16) {
-      feedback("#recipe-feedback", "Une recette accepte 16 ingrédients.", true);
-      return;
+  });
+  function addRecipeIngredient(id) {
+    if (!recipeDoses.some((item) => item.liquid === id)) {
+      if (recipeDoses.length >= 16) {
+        feedback("#recipe-feedback", "Une recette accepte 16 ingrédients.", true);
+        return;
+      }
+      recipeDoses.push({ liquid: id, grams: 20 });
+      $("#ingredient-search").value = "";
+      renderDoses();
     }
-    recipeDoses.push({ liquid: id, grams: 20 });
-    renderDoses();
+    const mass = $(`[data-dose="${id}"]`);
+    mass.focus();
+    mass.select();
+  }
+  $("#recipe-ingredient-results").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-add-ingredient]");
+    if (button) {
+      addRecipeIngredient(button.dataset.addIngredient);
+    }
   });
   $("#recipe-dose-fields").addEventListener("input", (event) => {
     const input = event.target.closest("[data-dose]");
@@ -525,8 +744,12 @@ export function setupAdmin({
       return;
     }
     recipeDoses.find((item) => item.liquid === input.dataset.dose).grams = Number(input.value);
-    $("#recipe-editor-total").textContent =
-      `${formatMass(recipeDoses.reduce((sum, item) => sum + item.grams, 0))} g`;
+  });
+  $("#recipe-form").addEventListener("input", (event) => {
+    if (event.target.id !== "ingredient-search") {
+      clearRecipeVerification();
+      renderRecipeTools();
+    }
   });
   $("#recipe-dose-fields").addEventListener("click", (event) => {
     const button = event.target.closest("[data-remove-dose]");
@@ -540,6 +763,10 @@ export function setupAdmin({
     if (edit) {
       editRecipe(edit.dataset.editRecipe);
     }
+    const duplicate = event.target.closest("[data-duplicate-recipe]");
+    if (duplicate) {
+      editRecipe(duplicate.dataset.duplicateRecipe, true);
+    }
     const remove = event.target.closest("[data-delete-recipe]");
     if (remove) {
       askDelete(
@@ -552,17 +779,7 @@ export function setupAdmin({
   $("#recipe-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
-      const id = $("#edit-recipe-id").value || newId("recette");
-      const recipe = {
-        id,
-        code: $("#edit-recipe-extension").value.trim().replace(/^\./, ""),
-        tag: configuration.recipes.find((item) => item.id === id)?.tag ?? "",
-        illustration: $("input[name='recipe-illustration']:checked")?.value,
-        ingredients: recipeDoses.map((item) => ({ ...item })),
-      };
-      for (const key of ["name", "description", "family", "color"]) {
-        recipe[key] = $(`#edit-recipe-${key}`).value;
-      }
+      const recipe = recipeDraft();
       await commit(
         () => configuration.saveRecipe(recipe),
         "#recipe-feedback",

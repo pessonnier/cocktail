@@ -256,10 +256,21 @@ async function open({
   assert.equal(saved.liquids[ingredientId].inCupboard, true);
   assert.equal(saved.liquids.orange.pump, null);
   assert.equal($("#place-glass").disabled, true);
+  assert.equal($("#drink-pwm"), null);
+  await click('[data-advanced-pump="1"]');
+  assert.match($("#pump-advanced-title").textContent, /Réglages avancés.*Pompe 1/);
+  fill("#pump-advanced-pwm", "180");
+  fill("#pump-advanced-flow", "240");
+  await submit("#pump-advanced-form");
+  assert.equal($("#pump-advanced-dialog").open, false);
+  assert.equal(JSON.parse(app.saved()).pumps[0].pwm, 180);
+  assert.equal(JSON.parse(app.saved()).pumps[0].flowMlMin, 240);
+  assert.equal(JSON.parse(app.saved()).pumps[0].returnToBottle, true);
   await click('[data-configure-pump="1"]');
   change("#drink-existing", "Jus d’orange");
   await submit("#drink-form");
   assert.equal(JSON.parse(app.saved()).liquids.orange.pump, 1);
+  assert.equal(JSON.parse(app.saved()).pumps[0].pwm, 180);
   await click('[data-edit-drink="' + ingredientId + '"]');
   assert.equal($("#drink-in-cupboard").checked, true);
   await click("#drink-cancel");
@@ -322,11 +333,23 @@ async function open({
   fill("#edit-recipe-description", "Secouer avec des glaçons avant de servir.");
   fill("#edit-recipe-extension", ".tiki");
   change("#edit-recipe-family", categoryId);
-  change("#ingredient-picker", ingredientId);
-  await click("#add-recipe-ingredient");
+  fill("#ingredient-search", "litchi");
+  assert.match(
+    $(`[data-add-ingredient="${ingredientId}"]`).textContent,
+    /Jus de litchi.*P5.*raccordé/,
+  );
+  await click(`[data-add-ingredient="${ingredientId}"]`);
+  assert.equal(dom.window.document.activeElement, $(`[data-dose="${ingredientId}"]`));
   fill(`[data-dose="${ingredientId}"]`, "85.5");
   assert.equal($("#recipe-editor-total").textContent, "85,5 g");
   assert.equal($("#recipe-dose-fields").querySelectorAll("[data-dose]").length, 1);
+  await click("#recipe-code-panel summary");
+  assert.equal($("#recipe-code-filename").textContent, "test-portrait.tiki");
+  assert.match($("#recipe-code-preview").textContent, /verser\("Jus de litchi", 85\.5\).*P5/);
+  const beforeVerification = app.saved();
+  await click("#verify-recipe");
+  assert.match($("#recipe-verification").textContent, /Compilation réussie.*85,5 g/);
+  assert.equal(app.saved(), beforeVerification);
   await submit("#recipe-form");
   saved = JSON.parse(app.saved());
   assert.equal(saved.recipes.at(-1).ingredients[0].grams, 85.5);
@@ -343,6 +366,43 @@ async function open({
   assert.equal($("#recipe-grid svg").getAttribute("data-illustration"), "tiki");
   assert.equal($("#recipe-grid .recipe-code").textContent, ".tiki");
   fill("#catalog-search", "");
+  const original = saved.recipes.at(-1);
+  await click("#tab-recipes");
+  await click(`[data-duplicate-recipe="${original.id}"]`);
+  assert.equal($("#recipe-diff-panel").open, true);
+  assert.equal($("#edit-recipe-name").value, "Test portrait (copie)");
+  fill(`[data-dose="${ingredientId}"]`, "501");
+  await click("#verify-recipe");
+  assert.match($("#recipe-verification").textContent, /500 g/);
+  fill(`[data-dose="${ingredientId}"]`, "90");
+  assert.match($("#recipe-diff").textContent, /Jus de litchi.*85,5 g → 90,0 g/);
+  fill("#ingredient-search", "Sirop de yuzu");
+  assert.equal($("#quick-new-ingredient").textContent, "Créer et ajouter « Sirop de yuzu »");
+  await click("#quick-new-ingredient");
+  assert.equal($("#drink-existing").value, "Sirop de yuzu");
+  await submit("#drink-form");
+  const [yuzu] = Object.entries(JSON.parse(app.saved()).liquids).find(
+    ([, liquid]) => liquid.name === "Sirop de yuzu",
+  );
+  assert.equal($(`[data-dose="${yuzu}"]`).value, "20");
+  assert.equal(dom.window.document.activeElement, $(`[data-dose="${yuzu}"]`));
+  assert.match($("#recipe-diff").textContent, /Sirop de yuzu.*— → 20,0 g/);
+  await click("#verify-recipe");
+  assert.match($("#recipe-verification").textContent, /Raccordez les ingrédients/);
+  await click(`[data-connect-ingredient="${yuzu}"]`);
+  assert.equal($("#drink-existing").value, "Sirop de yuzu");
+  await click("#drink-cancel");
+  await submit("#recipe-form");
+  saved = JSON.parse(app.saved());
+  assert.deepEqual(
+    saved.recipes.find((recipe) => recipe.id === original.id),
+    original,
+  );
+  assert.notEqual(saved.recipes.at(-1).id, original.id);
+  assert.deepEqual(saved.recipes.at(-1).ingredients, [
+    { liquid: ingredientId, grams: 90 },
+    { liquid: yuzu, grams: 20 },
+  ]);
   await click("#tab-drinks");
   await click("#tab-scale");
   fill("#mass-tolerance", "0.65");

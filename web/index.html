@@ -339,8 +339,34 @@
             <label>Description et préparation<input id="edit-recipe-description" maxlength="160" placeholder="Ex. À mélanger sur glace après le dosage." /></label>
             <div class="form-grid"><label><span>Extension <small class="subtle">ex. .java</small></span><input id="edit-recipe-extension" required maxlength="13" value=".mix" /></label><label>Couleur<select id="edit-recipe-color"><option value="orange">Orange</option><option value="green">Verte</option><option value="red">Rouge</option><option value="yellow">Jaune</option></select></label></div>
             <fieldset class="illustration-fieldset"><legend>Illustration de la boisson</legend><div id="recipe-illustration-current" class="recipe-illustration-current"></div><details id="illustration-options"><summary>Choisir une illustration</summary><div id="recipe-illustrations" class="illustration-grid" role="radiogroup" aria-label="Illustration de la recette"></div></details></fieldset>
-            <fieldset><legend>Composition</legend><div class="ingredient-picker"><label>Rechercher<input id="ingredient-search" type="search" placeholder="Chercher dans les ingrédients…" /></label><label>Ingrédient<select id="ingredient-picker"></select></label><button id="add-recipe-ingredient" type="button" class="secondary-button">Ajouter à la recette</button><button id="quick-new-ingredient" type="button" class="text-button">Créer un ingrédient</button></div><div id="recipe-dose-fields" class="recipe-dose-rows"></div><p class="recipe-total">Masse totale : <strong id="recipe-editor-total">0 g</strong></p></fieldset>
-            <div class="form-actions"><button type="submit" class="primary-button">Enregistrer la recette</button><button id="recipe-cancel" type="button" class="secondary-button">Annuler</button></div><p id="recipe-feedback" class="form-feedback" role="status"></p>
+            <fieldset>
+              <legend>Composition</legend>
+              <div class="ingredient-picker">
+                <label>Rechercher un ingrédient<input id="ingredient-search" type="search" maxlength="48" autocomplete="off" placeholder="Ex. yuzu" /></label>
+                <ul id="recipe-ingredient-results" class="recipe-ingredient-results" aria-label="Ingrédients à ajouter"></ul>
+                <p id="recipe-ingredient-message" class="subtle" role="status" hidden></p>
+                <button id="quick-new-ingredient" type="button" class="secondary-button" hidden></button>
+              </div>
+              <div id="recipe-dose-fields" class="recipe-dose-rows"></div>
+              <p class="recipe-total">Masse totale : <strong id="recipe-editor-total">0 g</strong></p>
+            </fieldset>
+            <details id="recipe-code-panel" class="recipe-tool">
+              <summary>Aperçu code</summary>
+              <p id="recipe-code-filename" class="recipe-code-filename"></p>
+              <pre><code id="recipe-code-preview"></code></pre>
+            </details>
+            <details id="recipe-diff-panel" class="recipe-tool" hidden>
+              <summary id="recipe-diff-title">Comparer avec l’original</summary>
+              <ul id="recipe-diff"></ul>
+            </details>
+            <div class="form-actions">
+              <button type="submit" class="primary-button">Enregistrer la recette</button>
+              <button id="verify-recipe" type="button" class="secondary-button">Vérifier la recette</button>
+              <button id="recipe-cancel" type="button" class="secondary-button">Annuler</button>
+            </div>
+            <p id="recipe-verification" class="form-feedback" role="status"></p>
+            <div id="recipe-verification-actions" class="form-actions" hidden></div>
+            <p id="recipe-feedback" class="form-feedback" role="status"></p>
           </form>
         </div>
       </section>
@@ -385,7 +411,7 @@
       ><span>
         CODE & COCKTAILS <i>·</i> ESP32 DEVKIT V4
         <span class="footer-versions">
-          Interface <span id="web-version">v0.9.7</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
+          Interface <span id="web-version">v0.9.8</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
         </span>
       </span>
     </footer>
@@ -424,8 +450,23 @@
         Ajouter à la file <span>＋</span>
       </button>
     </dialog>
-    <dialog id="drink-dialog" aria-labelledby="drink-dialog-title"><h2 id="drink-dialog-title">Ingrédient et pompe</h2><form id="drink-form" class="admin-form"><label>Ingrédient<input id="drink-existing" list="ingredient-options" required maxlength="48" autocomplete="off" placeholder="Choisir ou saisir un ingrédient" /></label><datalist id="ingredient-options"></datalist><input id="drink-id" type="hidden" /><label class="checkbox-field"><input id="drink-in-cupboard" type="checkbox" />Disponible dans le placard</label><label>Famille<input id="drink-group" required maxlength="32" list="ingredient-groups" value="Autres" /></label><datalist id="ingredient-groups"></datalist><label>Pompe<select id="drink-pump"><option value="">En réserve · aucune pompe</option></select></label><div id="drink-pump-settings" class="form-grid" hidden><label>Puissance PWM (80–255)<input id="drink-pwm" type="number" min="80" max="255" step="1" value="255" /></label><label>Débit estimé (ml/min)<input id="drink-flow" type="number" min="10" max="1000" step="1" value="200" /></label><div class="pump-return-setting"><label class="checkbox-field"><input id="drink-return-to-bottle" type="checkbox" />Retour bouteille après chaque dose · 10 s</label><p class="subtle">Pompe réversible requise. Gardez la sortie du tuyau hors du liquide.</p></div></div><p id="drink-feedback" class="form-feedback" role="status"></p><div class="form-actions"><button id="drink-save" type="submit" class="primary-button">Enregistrer</button><button id="drink-cancel" type="button" class="secondary-button">Annuler</button></div></form></dialog>
+    <dialog id="drink-dialog" aria-labelledby="drink-dialog-title"><h2 id="drink-dialog-title">Ingrédient et pompe</h2><form id="drink-form" class="admin-form"><label>Ingrédient<input id="drink-existing" list="ingredient-options" required maxlength="48" autocomplete="off" placeholder="Choisir ou saisir un ingrédient" /></label><datalist id="ingredient-options"></datalist><input id="drink-id" type="hidden" /><label class="checkbox-field"><input id="drink-in-cupboard" type="checkbox" />Disponible dans le placard</label><label>Famille<input id="drink-group" required maxlength="32" list="ingredient-groups" value="Autres" /></label><datalist id="ingredient-groups"></datalist><label>Pompe<select id="drink-pump"><option value="">En réserve · aucune pompe</option></select></label><div id="drink-pump-settings" class="pump-return-setting" hidden><label class="checkbox-field"><input id="drink-return-to-bottle" type="checkbox" />Retour bouteille après chaque dose · 10 s</label><p class="subtle">Pompe réversible requise. Gardez la sortie du tuyau hors du liquide.</p></div><p id="drink-feedback" class="form-feedback" role="status"></p><div class="form-actions"><button id="drink-save" type="submit" class="primary-button">Enregistrer</button><button id="drink-cancel" type="button" class="secondary-button">Annuler</button></div></form></dialog>
     <dialog id="delete-dialog" aria-labelledby="delete-title"><h2 id="delete-title">Supprimer cet élément ?</h2><p id="delete-description"></p><p id="delete-feedback" class="form-feedback" role="status"></p><div class="form-actions"><button id="delete-confirm" class="danger-button">Supprimer</button><button id="delete-cancel" class="secondary-button" autofocus>Annuler</button></div></dialog>
+    <dialog id="pump-advanced-dialog" aria-labelledby="pump-advanced-title">
+      <h2 id="pump-advanced-title">Réglages avancés</h2>
+      <form id="pump-advanced-form" class="admin-form">
+        <input id="pump-advanced-number" type="hidden" />
+        <div class="form-grid">
+          <label>Puissance PWM (80–255)<input id="pump-advanced-pwm" type="number" min="80" max="255" step="1" required /></label>
+          <label>Débit estimé (ml/min)<input id="pump-advanced-flow" type="number" min="10" max="1000" step="1" required /></label>
+        </div>
+        <p id="pump-advanced-feedback" class="form-feedback" role="status"></p>
+        <div class="form-actions">
+          <button type="submit" class="primary-button">Enregistrer</button>
+          <button id="pump-advanced-cancel" type="button" class="secondary-button">Annuler</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="app.js"></script>
   </body>
 </html>
