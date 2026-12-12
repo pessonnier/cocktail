@@ -11,6 +11,7 @@
 #include "ControlLimits.hpp"
 #include "HardwarePins.hpp"
 #include "IllustrationCatalog.hpp"
+#include "PumpWiring.hpp"
 
 namespace cocktail {
 constexpr size_t MAX_CONFIG_BYTES = 32768;
@@ -260,7 +261,8 @@ inline bool upgradeConfig(JsonDocument& doc) {
   }
   return updateLibrary(doc) || changed;
 }
-inline bool validateConfig(JsonDocument& doc, const char*& reason) {
+inline bool validateConfig(JsonDocument& doc, const char*& reason,
+                           PumpWiringMap* wiring = nullptr) {
   auto fail = [&](const char* message) {
     reason = message;
     return false;
@@ -311,6 +313,10 @@ inline bool validateConfig(JsonDocument& doc, const char*& reason) {
       return fail("Numéro de pompe en double.");
     }
     active[id] = true;
+  }
+  PumpWiringMap decoded;
+  if (!decodePumpWiring(doc["pumps"].as<JsonArrayConst>(), decoded, reason)) {
+    return false;
   }
   bool assigned[hw::PUMP_SLOTS + 1] = {};
   JsonObjectConst liquids = doc["liquids"].as<JsonObjectConst>();
@@ -418,6 +424,9 @@ inline bool validateConfig(JsonDocument& doc, const char*& reason) {
       fabs(cal["countsPerGram"].as<double>()) < .001 || !number(cal["referenceGrams"], 10, 2000) ||
       !validTimestamp(cal["calibratedAt"])) {
     return fail("Étalonnage invalide.");
+  }
+  if (wiring) {
+    *wiring = decoded;
   }
   return true;
 }

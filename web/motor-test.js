@@ -53,7 +53,7 @@ export function setupMotorTest({ machine, configuration, escapeHtml, onChange })
       : "Ajoutez une pompe dans les réglages.";
   }
 
-  function render(pumps) {
+  function render(pumps, wiringPending) {
     const pumpsKey = JSON.stringify(
       pumps.map(({ number, name }) => [number, name, configuration.pump(number).pwm]),
     );
@@ -75,30 +75,48 @@ export function setupMotorTest({ machine, configuration, escapeHtml, onChange })
     const reachable = machine.remote && machine.connected;
     const active = Boolean(machine.motorTest);
     for (const button of starts) {
-      button.disabled = busy || !reachable || active || !machine.motorTestAvailable || !selected;
+      button.disabled =
+        busy || !reachable || active || wiringPending || !machine.motorTestAvailable || !selected;
     }
     stop.disabled = busy || !reachable || !active;
     pwm.disabled = selector.disabled = busy || active || !selected;
-    const hint = description();
+    const hint =
+      wiringPending && !active
+        ? "Enregistrez ou annulez le câblage avant un essai."
+        : description();
     if (status.textContent !== hint) {
       status.textContent = hint;
     }
 
     $("#motor-test-empty").hidden = pumps.length > 0;
     $("#motor-outputs").hidden = !pumps.length;
-    const rows = pumps.map(({ number, name, direction, pwm }) => ({
-      number,
-      name,
-      direction,
-      in1: direction === "unknown" ? "—" : direction === "forward" ? pwm : 0,
-      in2: direction === "unknown" ? "—" : direction === "reverse" ? pwm : 0,
-    }));
+    const rows = pumps.map(({ number, name, direction, pwm }) => {
+      const wiring = wiringForPump(configuration.pump(number));
+      const { inputs } = pumpTerminals(wiring);
+      const l298n = wiring.driver === "l298n";
+      const values = [
+        direction === "forward" ? (l298n ? 1 : pwm) : 0,
+        direction === "reverse" ? (l298n ? 1 : pwm) : 0,
+        pwm,
+      ];
+      const pins = [wiring.in1, wiring.in2, wiring.enable];
+      return {
+        number,
+        name,
+        direction,
+        driver: l298n ? `L298N ${wiring.channel}` : "DRV8871",
+        signals: inputs.map(
+          (input, index) =>
+            `${input} · GPIO${pins[index]} = ${direction === "unknown" ? "—" : values[index]}`,
+        ),
+      };
+    });
     const rowsKey = JSON.stringify(rows);
     if (rowsKey !== previousOutputs) {
       outputs.innerHTML = rows
         .map(
-          ({ number, name, direction, in1, in2 }) =>
-            `<tr data-test-pump="${number}" data-direction="${direction}"><th scope="row">P${number}<small>${escapeHtml(name)}</small></th><td>${DIRECTIONS[direction]}</td><td>${in1}</td><td>${in2}</td></tr>`,
+          ({ number, name, direction, driver, signals }) =>
+            `<tr data-test-pump="${number}" data-direction="${direction}"><th scope="row">P${number}<small>${escapeHtml(name)} · ${driver}</small></th><td>${DIRECTIONS[direction]}</td><td>${signals.map((signal) => `<span>${signal}</span>`).join("")}</td></tr>`,
         )
         .join("");
       previousOutputs = rowsKey;
@@ -143,3 +161,5 @@ export function setupMotorTest({ machine, configuration, escapeHtml, onChange })
   });
   return render;
 }
+import { wiringForPump } from "./configuration.js";
+import { pumpTerminals } from "./motor-wiring.js";

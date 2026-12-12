@@ -14,6 +14,24 @@ int main() {
   const char* reason = nullptr;
   auto value = defaults();
   assert(validateConfig(value, reason));
+  auto wiringConfig = defaults();
+  PumpWiringMap wiring;
+  assert(validateConfig(wiringConfig, reason, &wiring));
+  assert(wiring[0].in1 == hw::PUMP_IN1[0] && wiring[0].enable == -1);
+  auto custom = wiringConfig["pumps"][0]["wiring"].to<JsonObject>();
+  custom["driver"] = "l298n";
+  custom["channel"] = "B";
+  custom["in1"] = 25;
+  custom["in2"] = 26;
+  custom["enable"] = 4;
+  assert(validateConfig(wiringConfig, reason, &wiring));
+  assert(wiring[0].channel == 'B' && wiring[0].enable == 4);
+  custom["enable"] = 27;
+  assert(!validateConfig(wiringConfig, reason));
+  custom["enable"] = hw::SCALE_CLOCK;
+  assert(!validateConfig(wiringConfig, reason));
+  custom.remove("enable");
+  assert(!validateConfig(wiringConfig, reason));
   assert(value["liquids"].size() == 72);
   assert(value["recipes"].size() == 37);
   // Le plan de commande fige les doses ; une nouvelle affectation exige un nouveau plan.

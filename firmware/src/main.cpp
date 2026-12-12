@@ -81,6 +81,7 @@ double calibrationFactor = 0;
 String calibrationTimestamp;
 StationControl station;
 PumpOutputs appliedOutputs{};
+PumpWiringMap pumpWiring{};
 
 enum class CalibrationSignal { Collecting, Missing, Saturated, Unstable, Stable };
 CalibrationSignal pendingSignal = CalibrationSignal::Collecting;
@@ -220,6 +221,47 @@ void allOff() {
   for (int channel = 0; channel < hw::PUMP_SLOTS * 2; channel++) {
     ledcWrite(channel, 0);
   }
+  for (const auto& wiring : pumpWiring) {
+    if (wiring.enable >= 0) {
+      digitalWrite(wiring.in1, LOW);
+      digitalWrite(wiring.in2, LOW);
+    }
+  }
+}
+void configurePumpPins(const PumpWiringMap& next) {
+  allOff();
+  for (const auto& wiring : pumpWiring) {
+    if (wiring.enable >= 0) {
+      ledcDetachPin(wiring.enable);
+    } else if (wiring.in1 >= 0) {
+      ledcDetachPin(wiring.in1);
+      ledcDetachPin(wiring.in2);
+    }
+    for (int pin : {wiring.in1, wiring.in2, wiring.enable}) {
+      if (pin >= 0) {
+        pinMode(pin, INPUT_PULLDOWN);
+      }
+    }
+  }
+  for (size_t i = 0; i < next.size(); ++i) {
+    const auto& wiring = next[i];
+    if (wiring.in1 < 0) {
+      continue;
+    }
+    for (int pin : {wiring.in1, wiring.in2, wiring.enable}) {
+      if (pin >= 0) {
+        digitalWrite(pin, LOW);
+        pinMode(pin, OUTPUT);
+      }
+    }
+    if (wiring.enable >= 0) {
+      ledcAttachPin(wiring.enable, i * 2);
+    } else {
+      ledcAttachPin(wiring.in1, i * 2);
+      ledcAttachPin(wiring.in2, i * 2 + 1);
+    }
+  }
+  pumpWiring = next;
 }
 // L'horloge et la mesure sont capturées une seule fois par décision de service.
 ScaleObservation observation() {
@@ -235,8 +277,19 @@ ScaleObservation observation() {
           static_cast<float>(massTolerance())};
 }
 void applyPumpOutputs(const PumpOutputs& outputs) {
-  // Deux passes : éteindre les sens opposés avant d'activer une nouvelle sortie.
+  // Couper les sorties opposées et désactiver ENA/ENB avant de changer de sens.
   for (int i = 0; i < hw::PUMP_SLOTS; ++i) {
+    const auto& wiring = pumpWiring[i];
+    if (wiring.in1 < 0) {
+      continue;
+    }
+    if (wiring.enable >= 0) {
+      if ((outputs[i].in1 != 0) != (appliedOutputs[i].in1 != 0) ||
+          (outputs[i].in2 != 0) != (appliedOutputs[i].in2 != 0)) {
+        ledcWrite(i * 2, 0);
+      }
+      continue;
+    }
     if (!outputs[i].in1) {
       ledcWrite(i * 2, 0);
     }
@@ -245,6 +298,16 @@ void applyPumpOutputs(const PumpOutputs& outputs) {
     }
   }
   for (int i = 0; i < hw::PUMP_SLOTS; ++i) {
+    const auto& wiring = pumpWiring[i];
+    if (wiring.in1 < 0) {
+      continue;
+    }
+    if (wiring.enable >= 0) {
+      digitalWrite(wiring.in1, outputs[i].in1 ? HIGH : LOW);
+      digitalWrite(wiring.in2, outputs[i].in2 ? HIGH : LOW);
+      ledcWrite(i * 2, std::max(outputs[i].in1, outputs[i].in2));
+      continue;
+    }
     if (outputs[i].in1) {
       ledcWrite(i * 2, outputs[i].in1);
     }
@@ -531,6 +594,7 @@ void handleInfo() {
   result["version"] = 3;
   result["firmwareVersion"] = FIRMWARE_VERSION;
   result["storage"] = "nvs";
+  result["pumpWiring"] = true;
   sendJson(200, result, guard);
 }
 
@@ -554,18 +618,32 @@ void handleConfigWrite() {
   if (next["massToleranceGrams"].isUnbound()) {
     next["massToleranceGrams"] = massTolerance();
   }
+  for (JsonObject pump : next["pumps"].as<JsonArray>()) {
+    if (pump["wiring"].isUnbound() && pump["number"].is<int>()) {
+      const auto previous = pumpSettings(configuration["pumps"], pump["number"].as<int>());
+      if (!previous["wiring"].isUnbound()) {
+        pump["wiring"].set(previous["wiring"]);
+      }
+    }
+  }
   if (!station.canConfigure()) {
     sendError(
         guard, 409,
         "Libérez le plateau et attendez la fin des retours avant d’enregistrer les réglages.");
     return;
   }
-  if (!validateConfig(next, reason)) {
+  PumpWiringMap nextWiring;
+  if (!validateConfig(next, reason, &nextWiring)) {
     sendError(guard, 400, reason);
     return;
   }
   if (next["revision"] != configuration["revision"]) {
     sendError(guard, 409, "Les réglages ont été modifiés. Rechargez-les avant d’enregistrer.");
+    return;
+  }
+  const bool wiringChanged = nextWiring != pumpWiring;
+  if (wiringChanged && !queue.empty()) {
+    sendError(guard, 409, "Libérez la file de commandes avant de modifier le câblage.");
     return;
   }
   if (!pendingIngredientsExist(next)) {
@@ -587,6 +665,9 @@ void handleConfigWrite() {
     return;
   }
   configuration = std::move(next);
+  if (wiringChanged) {
+    configurePumpPins(nextWiring);
+  }
   for (auto& order : queue) {
     order.plan =
         buildRecipePlan(configuration.as<JsonObjectConst>(), order.recipe.as<JsonObjectConst>());
@@ -1137,17 +1218,11 @@ void handleOther() {
 
 void setup() {
   Serial.begin(115200);
-  for (int i = 0; i < hw::PUMP_SLOTS; i++) {
-    digitalWrite(hw::PUMP_IN1[i], LOW);
-    digitalWrite(hw::PUMP_IN2[i], LOW);
-    pinMode(hw::PUMP_IN1[i], OUTPUT);
-    pinMode(hw::PUMP_IN2[i], OUTPUT);
-    ledcSetup(i * 2, hw::PWM_HZ, 8);
-    ledcAttachPin(hw::PUMP_IN1[i], i * 2);
-    ledcWrite(i * 2, 0);
-    ledcSetup(i * 2 + 1, hw::PWM_HZ, 8);
-    ledcAttachPin(hw::PUMP_IN2[i], i * 2 + 1);
-    ledcWrite(i * 2 + 1, 0);
+  for (auto pin : hw::MOTOR_OUTPUT_PINS) {
+    pinMode(pin, INPUT_PULLDOWN);
+  }
+  for (int channel = 0; channel < hw::PUMP_SLOTS * 2; ++channel) {
+    ledcSetup(channel, hw::PWM_HZ, 8);
   }
   pinMode(hw::EMERGENCY_PIN, INPUT);  // GPIO34 : résistance de rappel EXTERNE de 10 kΩ.
   allOff();
@@ -1177,13 +1252,15 @@ void setup() {
     }
   }
   const char* validationError = nullptr;
-  if (!validateConfig(configuration, validationError)) {
+  PumpWiringMap initialWiring;
+  if (!validateConfig(configuration, validationError, &initialWiring)) {
     Serial.println(validationError);
     while (true) {
       allOff();
       delay(1000);
     }
   }
+  configurePumpPins(initialWiring);
   if (!storageReady) {
     failStation(needsRecovery ? "Réglages mémorisés illisibles. Une restauration est nécessaire."
                               : "Mémoire persistante indisponible. Vérifiez la partition NVS.");

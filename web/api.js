@@ -17,11 +17,12 @@ export async function connectStation() {
   if (info.device !== "code-cocktails-esp32") {
     throw new Error("Station inconnue.");
   }
-  return new StationApi(info.firmwareVersion);
+  return new StationApi(info.firmwareVersion, info.pumpWiring === true);
 }
 export class StationApi {
-  constructor(firmwareVersion) {
+  constructor(firmwareVersion, pumpWiring = false) {
     this.firmwareVersion = firmwareVersion;
+    this.pumpWiring = pumpWiring;
   }
   async request(path, body, method = body === undefined ? "GET" : "POST") {
     const response = await fetch(`/api/${path}`, {

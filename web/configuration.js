@@ -6,7 +6,7 @@ import {
 } from "./recipes.js";
 
 import { updateLibrary } from "./catalog.js";
-import { pumpSlots } from "./hardware.js";
+import { motorOutputPins, pumpSlots } from "./hardware.js";
 import { illustrations, defaultIllustration } from "./illustrations.js";
 
 export const PUMP_COUNT = pumpSlots.filter((slot) => slot.defaultEnabled).length;
@@ -23,6 +23,36 @@ const copy = (value) => JSON.parse(JSON.stringify(value));
 const validId = (id) => typeof id === "string" && /^[a-z0-9-]{1,64}$/.test(id);
 const colors = ["orange", "green", "red", "yellow"];
 const normalize = (value) => value.trim().toLocaleLowerCase("fr");
+
+export function wiringForPump(pump) {
+  if (pump.wiring) {
+    return pump.wiring;
+  }
+  const { in1, in2 } = pumpSlots.find((slot) => slot.number === pump.number);
+  return { driver: "drv8871", in1, in2 };
+}
+
+function wiringPins({ in1, in2, enable }) {
+  return enable === undefined ? [in1, in2] : [in1, in2, enable];
+}
+
+function validateWiring(wiring, usedPins) {
+  if (
+    !wiring ||
+    (wiring.driver === "l298n"
+      ? !["A", "B"].includes(wiring.channel) || !motorOutputPins.includes(wiring.enable)
+      : wiring.driver !== "drv8871" || "channel" in wiring || "enable" in wiring) ||
+    !wiringPins(wiring).every((pin) => motorOutputPins.includes(pin))
+  ) {
+    throw new Error("Choisissez un pilote et des GPIO disponibles pour chaque borne.");
+  }
+  for (const pin of wiringPins(wiring)) {
+    if (usedPins.has(pin)) {
+      throw new Error(`GPIO${pin} est utilisé plusieurs fois.`);
+    }
+    usedPins.add(pin);
+  }
+}
 
 /** Modèle partagé avec le contrat API du firmware. Aucun accès au stockage ici. */
 export class BarConfiguration {
@@ -285,23 +315,42 @@ export class BarConfiguration {
       throw new Error("Réglage de pompe invalide (PWM 80–255, débit 10–1 000 ml/min).");
     }
   }
-  addPump(number, settings = { pwm: 255, flowMlMin: 200 }) {
+  addPump(number, settings) {
     if (number === undefined) {
       number = pumpSlots.find((slot) => !this.pump(slot.number))?.number;
     }
     if (number === undefined || this.pumps.length >= MAX_PUMPS) {
       throw new Error(`La station accepte ${MAX_PUMPS} pompes.`);
     }
-    this.validatePump(number, settings);
     if (this.pump(number)) {
       throw new Error("Cette pompe existe déjà.");
     }
-    this.pumps.push({
+    const usedPins = new Set(this.pumps.flatMap((pump) => wiringPins(wiringForPump(pump))));
+    if (settings === undefined) {
+      settings = { pwm: 255, flowMlMin: 200 };
+      const { in1, in2 } = wiringForPump({ number });
+      if (usedPins.has(in1) || usedPins.has(in2)) {
+        const [first, second] = motorOutputPins.filter((pin) => !usedPins.has(pin));
+        if (second === undefined) {
+          throw new Error("Deux GPIO libres sont nécessaires pour ajouter une pompe.");
+        }
+        settings.wiring = { driver: "drv8871", in1: first, in2: second };
+      }
+    }
+    this.validatePump(number, settings);
+    const pump = {
       number,
       pwm: settings.pwm,
       flowMlMin: settings.flowMlMin,
       returnToBottle: settings.returnToBottle ?? true,
-    });
+    };
+    if (Object.hasOwn(settings, "wiring")) {
+      validateWiring(settings.wiring, usedPins);
+      pump.wiring = copy(settings.wiring);
+    } else {
+      validateWiring(wiringForPump(pump), usedPins);
+    }
+    this.pumps.push(pump);
     this.pumps.sort((a, b) => a.number - b.number);
     return number;
   }

@@ -9,6 +9,7 @@ import { connectStation, RemoteDispenser } from "./api.js";
 import { setupStationLogs } from "./logs.js";
 import { setupManualDose } from "./manual.js";
 import { setupMotorTest } from "./motor-test.js";
+import { setupMotorWiring } from "./motor-wiring.js";
 
 async function startApplication() {
   const $ = (selector) => document.querySelector(selector);
@@ -92,14 +93,18 @@ async function startApplication() {
   if (api) {
     $("#logs-source").textContent = "Événements observés depuis l’ESP32 pendant cette session.";
   }
-  async function saveConfiguration() {
+  async function saveConfiguration(next) {
+    const snapshot = next ?? configuration.snapshot();
     if (api) {
-      configuration.replace(await api.saveConfiguration(configuration.snapshot()));
+      configuration.replace(await api.saveConfiguration(snapshot));
     } else {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(configuration.snapshot()));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
       } catch {
         throw new Error("Enregistrement impossible : le stockage est indisponible.");
+      }
+      if (next) {
+        configuration.replace(next);
       }
     }
   }
@@ -165,6 +170,13 @@ async function startApplication() {
     onRecipeSaved: renderRecipes,
   });
   const renderMotorTest = setupMotorTest({ machine, configuration, escapeHtml, onChange: render });
+  const renderMotorWiring = setupMotorWiring({
+    machine,
+    configuration,
+    saveConfiguration,
+    escapeHtml,
+    onChange: render,
+  });
   const admin = setupAdmin({
     machine,
     configuration,
@@ -311,7 +323,8 @@ async function startApplication() {
     admin.renderLive();
     renderManualCircuit(machine, configuration, circuit);
     renderManual(view, circuit);
-    renderMotorTest(circuit.pumps);
+    const wiringPending = renderMotorWiring(circuit.pumps);
+    renderMotorTest(circuit.pumps, wiringPending);
   }
   function render() {
     renderQueue();

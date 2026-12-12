@@ -287,7 +287,8 @@ export function setupAdmin({
     $("#notification-toggle").setAttribute("aria-expanded", "false");
   }
   function routeFromHash({ scroll = false } = {}) {
-    const link = navigation.find((item) => item.hash === location.hash) || $("#nav-menu");
+    const hash = location.hash === "#moteurs" ? "#configuration" : location.hash;
+    const link = navigation.find((item) => item.hash === hash) || $("#nav-menu");
     showPage(link, { scroll });
   }
   $(".topbar nav").addEventListener("click", (event) => {

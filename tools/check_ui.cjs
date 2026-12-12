@@ -157,6 +157,24 @@ async function open({
   assert.equal(dom.window.document.querySelector(".admin-tabs"), null);
   await click("#tab-motors");
   assert.equal($("#panel-motors").hidden, false);
+  assert.equal(dom.window.location.hash, "#configuration");
+  assert.match($("#wiring-diagram").textContent, /GPIO25/);
+  change("#wiring-driver", "l298n");
+  change("#wiring-channel", "B");
+  change("#wiring-enable", "4");
+  assert.match($("#wiring-diagram").textContent, /ENB.*GPIO4/);
+  assert.match($("#wiring-diagram").textContent, /OUT3/);
+  await submit("#wiring-form");
+  assert.match($("#wiring-feedback").textContent, /enregistré/);
+  assert.equal(
+    JSON.parse(dom.window.localStorage.getItem("code-cocktails.config.v3")).pumps[0].wiring.enable,
+    4,
+  );
+  change("#wiring-in1", "27");
+  await submit("#wiring-form");
+  assert.match($("#wiring-feedback").textContent, /GPIO27.*plusieurs fois/);
+  await click("#wiring-cancel");
+  assert.equal($("#wiring-in1").value, "25");
   assert.equal($('[data-motor-test="forward"]').disabled, true);
   assert.match($("#motor-test-status").textContent, /Connectez-vous à l’ESP32/);
   await click("#tab-recipes");
@@ -487,6 +505,7 @@ async function open({
     rejectSave = false,
     failState = false,
     writes = 0,
+    pumpWiring = false,
     firmwareVersion = "0.8.9";
   const station = {
     fetch: async (url, options = {}) => {
@@ -495,7 +514,7 @@ async function open({
         result;
       const body = options.body ? JSON.parse(options.body) : {};
       if (path === "info") {
-        result = { device: "code-cocktails-esp32", version: 3, firmwareVersion };
+        result = { device: "code-cocktails-esp32", version: 3, firmwareVersion, pumpWiring };
       } else if (path === "config" && options.method !== "PUT") {
         result = persisted;
       } else if (path === "config") {
@@ -569,17 +588,21 @@ async function open({
         result = state;
       } else if (path === "motor-test/start") {
         assert.equal(state.motorTestAvailable, true);
-        assert.deepEqual(body, { pump: 2, direction: "reverse", pwm: 130 });
+        const expected = pumpWiring
+          ? { pump: 1, direction: "reverse", pwm: persisted.pumps[0].pwm }
+          : { pump: 2, direction: "reverse", pwm: 130 };
+        assert.deepEqual(body, expected);
         state.motorTestAvailable = false;
         state.phase = "motor-test";
         state.motorTest = { ...body, remainingMs: 890 };
-        state.motorStates[1] = body;
+        state.motorStates[body.pump - 1] = body;
         result = state;
       } else if (path === "motor-test/stop") {
+        const pump = state.motorTest.pump;
         state.motorTest = null;
         state.motorTestAvailable = true;
         state.phase = "waiting";
-        state.motorStates[1] = { pump: 2, direction: "stopped", pwm: 0 };
+        state.motorStates[pump - 1] = { pump, direction: "stopped", pwm: 0 };
         result = state;
       } else if (path === "manual/dose") {
         const recipe = { ...persisted.recipes[0], ingredients: [body] };
@@ -709,11 +732,11 @@ async function open({
   await device.click('[data-motor-test="reverse"]');
   assert.match(device.$("#motor-test-status").textContent, /P2.*PWM 130/);
   assert.equal(device.$('[data-motor-test="forward"]').disabled, true);
-  assert.equal(device.$('[data-test-pump="2"]').lastElementChild.textContent, "130");
+  assert.match(device.$('[data-test-pump="2"]').lastElementChild.textContent, /IN2 · GPIO14 = 130/);
   assert.equal(device.$("#motor-test-stop").disabled, false);
   assert.match(device.$("#logs-list li").textContent, /Pompe 2.*essai sens inverse.*130/);
   await device.click("#motor-test-stop");
-  assert.equal(device.$('[data-test-pump="2"]').lastElementChild.textContent, "0");
+  assert.match(device.$('[data-test-pump="2"]').lastElementChild.textContent, /IN2 · GPIO14 = 0/);
   assert.equal(device.$("#motor-test-stop").disabled, true);
   assert.equal(device.$("#motor-test-pwm").value, "130");
   assert.equal(writes, 0, "Les essais ne modifient pas les réglages");
@@ -1088,7 +1111,32 @@ async function open({
     prioritySettings.recipes.map((recipe) => recipe.id),
     "Display order does not rewrite saved recipes",
   );
-  for (const item of [app, restored, blocked, device, rebooted, returning, priority]) {
+  pumpWiring = true;
+  state = initial();
+  state.motorStates = persisted.pumps.map(({ number }) => ({
+    pump: number,
+    direction: "stopped",
+    pwm: 0,
+  }));
+  const wired = await open({ station, url: "https://cocktail.test/#moteurs" });
+  assert.equal(wired.$("#panel-motors").hidden, false, "L’ancien lien ouvre Configuration");
+  wired.change("#wiring-driver", "l298n");
+  wired.change("#wiring-enable", "4");
+  assert.ok(wired.$('[data-motor-test="forward"]').disabled);
+  await wired.submit("#wiring-form");
+  assert.deepEqual(persisted.pumps[0].wiring, {
+    driver: "l298n",
+    in1: 25,
+    in2: 26,
+    channel: "A",
+    enable: 4,
+  });
+  await wired.click('[data-motor-test="reverse"]');
+  const signals = [...wired.$('[data-test-pump="1"]').lastElementChild.children];
+  assert.equal(signals[1].textContent, "IN2 · GPIO26 = 1");
+  assert.equal(signals[2].textContent, `ENA · GPIO4 = ${persisted.pumps[0].pwm}`);
+  await wired.click("#motor-test-stop");
+  for (const item of [app, restored, blocked, device, rebooted, returning, priority, wired]) {
     item.dom.window.close();
   }
   console.log(

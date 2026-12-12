@@ -19,12 +19,12 @@ Un appui sur **Avant** ou **Inverse** envoie une impulsion d’une seconde à un
 | P5, option | GPIO21 | GPIO22 |
 | P6, option | GPIO16 | GPIO17 |
 
-Les broches et la fréquence du montage DRV8871 sont issues du manifeste matériel utilisé pour générer la configuration de l’ESP32 et de l’interface. Les libellés de GPIO restent identiques lorsque la bouteille associée à une pompe change. [Manifeste matériel](../hardware/wiring.json)
+Le tableau donne le câblage par défaut. Dans **Branchements des pompes**, chaque pompe peut recevoir son propre pilote et ses GPIO. Pour le L298N, choisir le canal A ou B et la broche d’activation PWM. Le schéma de la pompe sélectionnée affiche les broches en cours de saisie. Les GPIO réservés sont exclus et les doublons sont refusés à l’enregistrement. La station applique le câblage après une écriture NVS réussie, à l’arrêt et file vide. Les réglages antérieurs utilisent le DRV8871 et la paire du manifeste. [Manifeste matériel](../hardware/wiring.json)
 
 | Pilote | PWM de l’ESP32 en essai | PWM enregistré pour le service | Démarrage de la pompe |
 | --- | --- | --- | --- |
 | DRV8871 | **1–255** à **20 kHz**, sur 8 bits. **0** arrête la sortie. | **80–255**, soit environ 31–100 % du rapport cyclique. | Valeur minimale à mesurer sur chaque pompe en charge, dans chaque sens. |
-| L298N, profil à intégrer | **1–255** sur `ENA`, sur 8 bits. **0** désactive le canal. Fréquence proposée de **20 kHz**, à valider en charge. | **80–255** proposé, à valider sur le montage. | Valeur minimale à mesurer sur chaque pompe en charge, dans chaque sens. |
+| L298N | **1–255** sur `ENA` ou `ENB`, à **20 kHz** sur 8 bits. **0** désactive le canal. | **80–255**, à valider sur le montage en charge. | Valeur minimale à mesurer sur chaque pompe en charge, dans chaque sens. |
 
 Pour le DRV8871, `1` représente environ 0,39 % et `255` représente 100 %. `80` est le seuil de saisie du réglage de service dans l’application. Le seuil de démarrage dépend notamment de la pompe et de son alimentation. L’interface montre la plage de commande et laisse l’utilisateur vérifier le seuil de démarrage avec les essais dans les deux sens. [Montage DRV8871](../hardware/README.md#drivers-drv8871-et-moteurs) · [Fiche TI DRV8871](https://www.ti.com/lit/ds/symlink/drv8871.pdf)
 
@@ -41,7 +41,7 @@ Pour le DRV8871, `1` représente environ 0,39 % et `255` représente 100 %. `80`
 | Inverse | 0 | 1 | PWM |
 | Arrêt | 0 | 0 | 0 |
 
-Le L298N nécessite un profil matériel et une adaptation du firmware pour gérer `ENA`, en plus des broches de direction. Pour inverser, désactiver `ENA` avant de changer `IN1` et `IN2`, puis réactiver le PWM après la pause de 50 ms. `GPIO4` illustre une affectation possible sur P1. Les autres canaux nécessitent chacun une affectation de `ENA` ou `ENB` dans le manifeste du montage concerné.
+Le firmware désactive `ENA` ou `ENB` avant de changer de direction, puis applique la commande PWM après la pause de 50 ms. `GPIO4` illustre une affectation possible sur P1. Sur le canal B, les bornes correspondantes sont `IN3`, `IN4`, `ENB`, `OUT3` et `OUT4`. Le schéma de Configuration affiche les noms de bornes associés au canal choisi.
 
 ## Recettes sans alcool à ajouter
 
@@ -57,7 +57,7 @@ Le champ **Description et préparation** mentionne le goût dominant et l’ajou
 
 ## Sauvegarde et restauration de la machine
 
-**Télécharger la sauvegarde** enregistre un fichier JSON UTF-8 nommé `code-cocktails-configuration-AAAA-MM-JJ.json`. Il contient l’instantané persistant lu sur l’ESP32, y compris les ingrédients et leur disponibilité, les affectations aux pompes, les recettes et l’ordre des doses, les catégories, le PWM de service, les débits estimés, le retour bouteille, l’étalonnage et la tolérance de masse. Les GPIO et la fréquence sont définis par le matériel, identifié par `hardwareRevision`. La file de service, les essais, les mesures en cours et les logs d’exécution sont des données de fonctionnement temporaires.
+**Télécharger la sauvegarde** enregistre un fichier JSON UTF-8 nommé `code-cocktails-configuration-AAAA-MM-JJ.json`. Il contient l’instantané persistant lu sur l’ESP32, y compris les ingrédients et leur disponibilité, les affectations aux pompes, les recettes et l’ordre des doses, les catégories, le PWM de service, les débits estimés, le retour bouteille, l’étalonnage et la tolérance de masse. Chaque pompe peut aussi contenir un objet `wiring` avec son pilote et ses GPIO personnalisés. `hardwareRevision` identifie le matériel, ses GPIO disponibles et la fréquence PWM. La file de service, les essais, les mesures en cours et les logs d’exécution sont des données de fonctionnement temporaires.
 
 **Restaurer une sauvegarde** suit trois étapes.
 
@@ -127,6 +127,7 @@ Le téléchargement peut envelopper la réponse existante de `GET /api/config`. 
 ## Critères d’acceptation
 
 - Sur téléphone et sur ordinateur, **Configuration** ouvre les essais, le câblage et les actions de sauvegarde. La sélection de P1 montre GPIO25 et GPIO26. Les cinq autres paires correspondent au manifeste.
+- Un changement de pilote, de canal ou de GPIO actualise le schéma de la pompe sélectionnée. L’enregistrement refuse les doublons et les GPIO indisponibles. Le câblage enregistré reste actif après redémarrage.
 - À `1` et `255`, chaque essai affiche le PWM sur l’entrée du sens choisi pour le DRV8871 ou sur `ENA` pour le L298N. L’arrêt manuel coupe immédiatement la commande. La fin de l’impulsion coupe la commande, y compris si la connexion est perdue.
 - Le schéma du DRV8871 reprend la masse commune et les six bornes du module de P1. Le schéma du L298N montre les alimentations moteur et logique, les trois GPIO du canal A, la masse commune et les deux fils du moteur. Il indique quels cavaliers retirer.
 - Les trois nouvelles recettes sont présentes une seule fois. La dose de Coca-Cola est la dernière et la mise à jour conserve les réglages et les créations existants.

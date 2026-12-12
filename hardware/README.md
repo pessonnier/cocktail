@@ -75,6 +75,12 @@ Sources : [brochage / alimentation DevKitC V4](https://docs.espressif.com/projec
 
 ## Drivers DRV8871 et moteurs
 
+Les schémas de ce dossier décrivent le montage d’origine. Dans l’application,
+**Configuration** indique pour chaque pompe le pilote choisi et les GPIO de
+la station. Le schéma de la pompe sélectionnée suit l’affectation en cours de
+saisie. Le manifeste matériel donne les paires par défaut et la liste des GPIO
+utilisables sur l’ESP32-WROOM-32. [Manifeste](wiring.json)
+
 Couper l’alimentation avant de brancher. Pour chaque driver, relier VM au 12 V
 protégé, GND au COM commun de l’ESP32 et les deux fils du moteur à OUT1 et OUT2.
 Relier IN1 et IN2 aux deux GPIO de la pompe. Pour P1, relier GPIO25 à IN1 et

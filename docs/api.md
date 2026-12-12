@@ -7,6 +7,8 @@ La découverte matérielle se fait par `GET /api/info`, qui identifie
 `firmwareVersion` indique la version du programme installé. Le pied de page
 la présente à côté de la version des fichiers web. Le champ numérique `version`
 reste la version de l’API.
+`pumpWiring: true` indique que le firmware permet de configurer les pilotes et
+les GPIO des pompes.
 
 | Route                        | Méthode | Objet / réponse                                                                                                                                                                    |
 | ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -80,6 +82,18 @@ nombre d’échantillons, leur variation brute et les actions disponibles. Les
 
 ## Nouveaux champs v3
 
+- Le champ facultatif `pumps[].wiring` décrit le pilote et les GPIO. Son absence
+  utilise le DRV8871 et la paire du manifeste matériel. Exemple pour le canal B
+  d’un L298N sur P1 avec le PWM sur GPIO4
+  `{"driver":"l298n","channel":"B","in1":25,"in2":26,"enable":4}`.
+  Les clés `in1` et `in2` désignent les deux entrées de direction du canal, donc
+  `IN3` et `IN4` sur le canal B. `enable` désigne `ENA` ou `ENB` et est requis
+  pour un L298N. Avec `driver: "drv8871"`, renseigner seulement `in1` et `in2`.
+  Les GPIO doivent appartenir à `motorOutputPins` dans le manifeste et chaque
+  GPIO ne peut apparaître qu’une fois parmi les pompes configurées. Le firmware
+  conserve un câblage personnalisé si un client ancien omet le champ lors d’un
+  PUT. Un changement de câblage exige une station au repos et une file vide.
+  Les sorties sont mises à zéro avant leur réaffectation après sauvegarde NVS.
 - `massToleranceGrams` fixe la tolérance de mesure et de dosage en grammes.
   Les anciens réglages prennent la valeur 0,2 g. La station refuse le changement
   pendant un dosage et entre la capture de référence et sa sauvegarde.

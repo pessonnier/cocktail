@@ -32,7 +32,7 @@
         <a id="tab-recipes" href="#recettes" data-tab="recipes" aria-controls="panel-recipes">Recettes</a>
         <a id="tab-categories" href="#categories" data-tab="categories" aria-controls="panel-categories">Catégories</a>
         <a id="tab-scale" href="#balance" data-tab="scale" aria-controls="panel-scale">Balance</a>
-        <a id="tab-motors" href="#moteurs" data-tab="motors" aria-controls="panel-motors">Test moteurs</a>
+        <a id="tab-motors" href="#configuration" data-tab="motors" aria-controls="panel-motors">Configuration</a>
       </nav>
       <div class="header-actions">
         <span class="demo-badge"><i></i> Mode démo</span
@@ -405,6 +405,37 @@
         </div>
       </section>
       <section id="panel-motors" class="admin-grid" role="region" aria-labelledby="tab-motors" hidden>
+        <section class="admin-card wiring-card" aria-labelledby="wiring-heading">
+          <div class="admin-card-heading">
+            <h2 id="wiring-heading">Branchements des pompes</h2>
+            <p>Choisissez le pilote et les GPIO de chaque pompe. Coupez l’alimentation avant de déplacer les fils.</p>
+          </div>
+          <p id="wiring-empty" class="subtle" hidden>Ajoutez une pompe dans Ingrédients &amp; pompes.</p>
+          <div class="wiring-layout" id="wiring-layout">
+            <form class="admin-form" id="wiring-form">
+              <div class="form-grid">
+                <label>Pompe<select id="wiring-pump"></select></label>
+                <label>Pilote<select id="wiring-driver"><option value="drv8871">DRV8871</option><option value="l298n">L298N</option></select></label>
+                <label id="wiring-channel-field" hidden>Canal<select id="wiring-channel"><option value="A">A</option><option value="B">B</option></select></label>
+              </div>
+              <div class="wiring-pins">
+                <label><span id="wiring-in1-label">IN1</span><select id="wiring-in1"></select></label>
+                <label><span id="wiring-in2-label">IN2</span><select id="wiring-in2"></select></label>
+                <label id="wiring-enable-field" hidden><span id="wiring-enable-label">ENA</span><select id="wiring-enable"></select></label>
+              </div>
+              <div class="form-actions">
+                <button class="primary-button" id="wiring-save" type="submit" disabled>Enregistrer le câblage</button>
+                <button class="secondary-button" id="wiring-cancel" type="button" hidden>Annuler</button>
+              </div>
+              <p id="wiring-status" class="subtle" role="status"></p>
+              <p id="wiring-feedback" class="form-feedback" role="status"></p>
+            </form>
+            <figure class="wiring-preview">
+              <div id="wiring-diagram"></div>
+              <figcaption id="wiring-caption"></figcaption>
+            </figure>
+          </div>
+        </section>
         <section class="admin-card" aria-labelledby="motor-test-heading">
           <div class="admin-card-heading">
             <h2 id="motor-test-heading">Tester une pompe</h2>
@@ -416,8 +447,8 @@
               <label>PWM (1–255)<input id="motor-test-pwm" type="number" min="1" max="255" step="1" inputmode="numeric" required /></label>
             </div>
             <div class="form-actions">
-              <button type="button" class="primary-button" data-motor-test="forward" disabled>Avant · IN1</button>
-              <button type="button" class="secondary-button" data-motor-test="reverse" disabled>Inverse · IN2</button>
+              <button type="button" class="primary-button" data-motor-test="forward" disabled>Avant</button>
+              <button type="button" class="secondary-button" data-motor-test="reverse" disabled>Inverse</button>
               <button id="motor-test-stop" type="button" class="danger-button" disabled>Arrêter l’essai</button>
             </div>
             <p id="motor-test-status" role="status"></p>
@@ -431,7 +462,7 @@
           </div>
           <p id="motor-test-empty" class="subtle" hidden>Aucune pompe configurée.</p>
           <table id="motor-outputs" class="motor-outputs">
-            <thead><tr><th scope="col">Pompe</th><th scope="col">Sens</th><th scope="col">IN1</th><th scope="col">IN2</th></tr></thead>
+            <thead><tr><th scope="col">Pompe</th><th scope="col">Sens</th><th scope="col">Entrées du pilote</th></tr></thead>
             <tbody id="motor-test-outputs"></tbody>
           </table>
         </section>
@@ -444,7 +475,7 @@
       ><span>
         CODE & COCKTAILS <i>·</i> ESP32 DEVKIT V4
         <span class="footer-versions">
-          Interface <span id="web-version">v0.9.9</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
+          Interface <span id="web-version">v0.10.0</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
         </span>
       </span>
     </footer>
