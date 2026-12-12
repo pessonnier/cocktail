@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="624" viewBox="0 0 1120 624" role="img" aria-labelledby="title description">
+  <title id="title">Branchements des pilotes de pompe</title>
+  <desc id="description">Sur P1, relier GPIO25 à IN1 et GPIO26 à IN2 du DRV8871. Relier VM au 12 volts protégé, GND à la masse commune et OUT1 et OUT2 au moteur. Le module marqué LM728 demande une identification avant tout branchement.</desc>
+  <style>
+    text { font-family: system-ui, sans-serif; fill: #14283b; }
+    .title { font-size: 30px; font-weight: 750; }
+    .heading { font-size: 22px; font-weight: 700; }
+    .brand { font-size: 21px; font-weight: 750; }
+    .label { font-size: 15px; font-weight: 700; }
+    .note { font-size: 14px; fill: #40586c; }
+    .pin { font-family: ui-monospace, monospace; font-size: 15px; font-weight: 650; }
+    .power { stroke: #b33030; }
+    .gpio { stroke: #046482; }
+    .motor { stroke: #6b459d; }
+    .ground { stroke: #435466; }
+    .wire { fill: none; stroke-width: 3; }
+    .terminal { fill: #fff; stroke-width: 2; }
+  </style>
+
+  <rect width="1120" height="624" fill="#eef3f8" />
+  <text class="title" x="28" y="41">Branchements des pilotes de pompe</text>
+  <text class="note" x="29" y="65">Code Cocktails · ESP32-DevKitC V4 · montage 12 V</text>
+
+  <rect x="28" y="90" width="706" height="506" rx="15" fill="#fff" stroke="#c2d1df" />
+  <text class="heading" x="53" y="131">DRV8871 · emplacement P1</text>
+  <text class="note" x="53" y="154">Connecter hors tension.</text>
+
+  <rect x="323" y="163" width="182" height="54" rx="8" fill="#fff3f0" stroke="#e9b5b1" />
+  <text class="label" x="414" y="185" text-anchor="middle">+12 V moteurs</text>
+  <text class="note" x="414" y="205" text-anchor="middle">Arrêt d’urgence et fusible</text>
+  <path class="wire power" d="M414 217 V245" />
+
+  <rect x="53" y="275" width="176" height="144" rx="10" fill="#edf8fc" stroke="#8ebfd0" />
+  <text class="brand" x="69" y="304">ESP32</text>
+  <text class="pin" x="69" y="338">GPIO25</text>
+  <text class="pin" x="69" y="374">GPIO26</text>
+  <text class="pin" x="142" y="407" text-anchor="middle">GND</text>
+
+  <rect x="316" y="245" width="196" height="174" rx="10" fill="#f2f7fc" stroke="#9db6cc" />
+  <text class="pin" x="414" y="268" text-anchor="middle">VM</text>
+  <text class="brand" x="414" y="303" text-anchor="middle">DRV8871</text>
+  <text class="pin" x="331" y="338">IN1</text>
+  <text class="pin" x="331" y="374">IN2</text>
+  <text class="pin" x="495" y="338" text-anchor="end">OUT1</text>
+  <text class="pin" x="495" y="374" text-anchor="end">OUT2</text>
+  <text class="pin" x="414" y="407" text-anchor="middle">GND</text>
+
+  <rect x="585" y="301" width="121" height="100" rx="10" fill="#f6f0fb" stroke="#c5acdd" />
+  <circle cx="645" cy="340" r="18" fill="#fff" stroke="#6b459d" stroke-width="2" />
+  <text class="label" x="645" y="345" text-anchor="middle">M</text>
+  <text class="label" x="645" y="380" text-anchor="middle">Pompe CC</text>
+
+  <path class="wire gpio" d="M229 333 H316 M229 369 H316" />
+  <text class="note" x="272" y="319" text-anchor="middle">3,3 V</text>
+  <path class="wire motor" d="M512 333 H585 M512 369 H585" />
+  <path class="wire ground" d="M142 419 V463 H551 M414 419 V463" />
+  <circle cx="414" cy="463" r="4" fill="#435466" />
+  <text class="label" x="564" y="459">COM alimentation</text>
+  <text class="note" x="564" y="478">Masse commune</text>
+
+  <circle class="terminal power" cx="414" cy="245" r="4" />
+  <circle class="terminal gpio" cx="229" cy="333" r="4" />
+  <circle class="terminal gpio" cx="229" cy="369" r="4" />
+  <circle class="terminal gpio" cx="316" cy="333" r="4" />
+  <circle class="terminal gpio" cx="316" cy="369" r="4" />
+  <circle class="terminal motor" cx="512" cy="333" r="4" />
+  <circle class="terminal motor" cx="512" cy="369" r="4" />
+  <circle class="terminal motor" cx="585" cy="333" r="4" />
+  <circle class="terminal motor" cx="585" cy="369" r="4" />
+  <circle class="terminal ground" cx="142" cy="419" r="4" />
+  <circle class="terminal ground" cx="414" cy="419" r="4" />
+
+  <rect x="53" y="508" width="656" height="61" rx="8" fill="#eef3f8" />
+  <text class="label" x="69" y="531">Avant</text>
+  <text class="note" x="69" y="553">IN1 = PWM · IN2 = 0</text>
+  <text class="label" x="290" y="531">Inverse</text>
+  <text class="note" x="290" y="553">IN1 = 0 · IN2 = PWM</text>
+  <text class="label" x="510" y="531">Arrêt</text>
+  <text class="note" x="510" y="553">IN1 = 0 · IN2 = 0</text>
+
+  <rect x="754" y="90" width="338" height="506" rx="15" fill="#fff" stroke="#c2d1df" />
+  <text class="heading" x="779" y="131">Module « LM728 »</text>
+  <text class="note" x="779" y="154">Identification à confirmer</text>
+
+  <rect x="814" y="206" width="218" height="114" rx="10" fill="#fff8e9" stroke="#c99a48" stroke-dasharray="6 5" />
+  <text class="label" x="923" y="250" text-anchor="middle">Marquage à relever</text>
+  <text class="pin" x="923" y="277" text-anchor="middle">« LM728 »</text>
+
+  <text class="label" x="779" y="369">Pour identifier les bornes</text>
+  <text class="note" x="779" y="395">1. Relever la référence fabricant.</text>
+  <text class="note" x="779" y="422">2. Photographier le recto et le verso.</text>
+  <text class="note" x="779" y="449">3. Rendre lisibles les repères des bornes.</text>
+
+  <rect x="779" y="508" width="288" height="61" rx="8" fill="#fff8e9" />
+  <text class="label" x="794" y="531">Brochage et PWM à vérifier</text>
+  <text class="note" x="794" y="553">Brancher après identification.</text>
+</svg>
