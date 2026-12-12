@@ -4,9 +4,9 @@
 
 L’onglet **Configuration** remplace **Test moteurs** dans la navigation de l’interface ESP32. Il regroupe **Test moteurs**, **Branchements** et **Sauvegarde et restauration**. L’adresse `#configuration` ouvre l’onglet et les liens `#moteurs` continuent d’y accéder.
 
-Dans **Test moteurs**, la sélection d’une pompe affiche le nom de l’ingrédient, le pilote du montage, les deux GPIO et les bornes correspondantes. Le tableau d’état indique la consigne PWM de chaque sortie. L’utilisateur observe le sens de rotation ou d’écoulement pendant l’essai. La station renseigne la commande envoyée aux broches.
+Dans **Test moteurs**, la sélection d’une pompe affiche le nom de l’ingrédient, le pilote du montage et les GPIO avec les bornes correspondantes. Le tableau d’état indique la consigne PWM de chaque sortie qui la reçoit. L’utilisateur observe le sens de rotation ou d’écoulement pendant l’essai. La station renseigne la commande envoyée aux broches.
 
-Un appui sur **Avant** ou **Inverse** envoie une impulsion d’une seconde à une seule pompe configurée, après la pause de 50 ms. Le bouton **Arrêter l’essai** coupe les deux sorties. Le firmware conserve les conditions actuelles de démarrage et d’arrêt de l’essai, dont la file vide et l’absence de dosage, de retour bouteille ou d’étalonnage. La fin de l’impulsion reste gérée par l’ESP32 en cas de perte du Wi-Fi. Une consigne d’essai reste temporaire. [API des tests moteurs](api.md)
+Un appui sur **Avant** ou **Inverse** envoie une impulsion d’une seconde à une seule pompe configurée, après la pause de 50 ms. Le bouton **Arrêter l’essai** désactive le pont du pilote. Le firmware conserve les conditions actuelles de démarrage et d’arrêt de l’essai, dont la file vide et l’absence de dosage, de retour bouteille ou d’étalonnage. La fin de l’impulsion reste gérée par l’ESP32 en cas de perte du Wi-Fi. Une consigne d’essai reste temporaire. [API des tests moteurs](api.md)
 
 ## Broches et PWM
 
@@ -19,21 +19,29 @@ Un appui sur **Avant** ou **Inverse** envoie une impulsion d’une seconde à un
 | P5, option | GPIO21 | GPIO22 |
 | P6, option | GPIO16 | GPIO17 |
 
-Les broches et la fréquence sont issues du manifeste matériel utilisé pour générer la configuration de l’ESP32 et de l’interface. Les libellés de GPIO restent identiques lorsque la bouteille associée à une pompe change. [Manifeste matériel](../hardware/wiring.json)
+Les broches et la fréquence du montage DRV8871 sont issues du manifeste matériel utilisé pour générer la configuration de l’ESP32 et de l’interface. Les libellés de GPIO restent identiques lorsque la bouteille associée à une pompe change. [Manifeste matériel](../hardware/wiring.json)
 
 | Pilote | PWM de l’ESP32 en essai | PWM enregistré pour le service | Démarrage de la pompe |
 | --- | --- | --- | --- |
 | DRV8871 | **1–255** à **20 kHz**, sur 8 bits. **0** arrête la sortie. | **80–255**, soit environ 31–100 % du rapport cyclique. | Valeur minimale à mesurer sur chaque pompe en charge, dans chaque sens. |
-| « LM728 » | À confirmer selon la référence exacte du module. | À confirmer. | À confirmer. |
+| L298N, profil à intégrer | **1–255** sur `ENA`, sur 8 bits. **0** désactive le canal. Fréquence proposée de **20 kHz**, à valider en charge. | **80–255** proposé, à valider sur le montage. | Valeur minimale à mesurer sur chaque pompe en charge, dans chaque sens. |
 
 Pour le DRV8871, `1` représente environ 0,39 % et `255` représente 100 %. `80` est le seuil de saisie du réglage de service dans l’application. Le seuil de démarrage dépend notamment de la pompe et de son alimentation. L’interface montre la plage de commande et laisse l’utilisateur vérifier le seuil de démarrage avec les essais dans les deux sens. [Montage DRV8871](../hardware/README.md#drivers-drv8871-et-moteurs) · [Fiche TI DRV8871](https://www.ti.com/lit/ds/symlink/drv8871.pdf)
 
 ### Illustrations de branchement
 
-![Schéma du DRV8871 sur P1 et informations nécessaires pour identifier le module LM728](branchements-pilotes.svg)
+![Schémas de branchement du DRV8871 et du L298N sur l’emplacement P1](branchements-pilotes.svg)
 
 - **DRV8871**. Le schéma illustre le module de P1. Relier `VM` au +12 V protégé, `GND` à la masse commune de l’alimentation et de l’ESP32, `OUT1` et `OUT2` aux deux fils du moteur. En avant, `IN1` reçoit le PWM et `IN2` est à 0 V. En inverse, `IN1` est à 0 V et `IN2` reçoit le PWM. À l’arrêt, les deux entrées sont à 0 V. [Schéma électrique complet du montage](../hardware/branchements.svg)
-- **LM728**. Ce marquage seul ne permet pas d’identifier le pilote. Le panneau indique les éléments nécessaires à l’identification. Le schéma de câblage et les limites de PWM seront renseignés à partir de la référence fabricant ou d’une photo lisible du recto et du verso du module. Les essais pour ce profil restent indisponibles jusqu’à validation de son brochage et de ses caractéristiques électriques.
+- **L298N, canal A**. L’exemple utilise un module à bornes `+12 V`, `+5 V`, `GND` et cavalier de régulateur `5V-EN`. Retirer `5V-EN` avant de raccorder le +5 V régulé externe à la logique. Relier le +12 V protégé à l’alimentation moteur, les masses ensemble et les deux fils de la pompe à `OUT1` et `OUT2`. Utiliser un module doté des diodes de roue libre. Retirer le cavalier `ENA`, relier `GPIO4` à `ENA` dans l’exemple P1 et ajouter un rappel de 10 kΩ vers `GND` pour garder le canal désactivé au démarrage. `GPIO25` et `GPIO26` sélectionnent le sens via `IN1` et `IN2`. [Fiche ST L298](https://www.st.com/resource/en/datasheet/l298.pdf)
+
+| Commande L298N | `IN1` · GPIO25 | `IN2` · GPIO26 | `ENA` · GPIO4 dans l’exemple |
+| --- | --- | --- | --- |
+| Avant | 1 | 0 | PWM |
+| Inverse | 0 | 1 | PWM |
+| Arrêt | 0 | 0 | 0 |
+
+Le L298N nécessite un profil matériel et une adaptation du firmware pour gérer `ENA`, en plus des broches de direction. Pour inverser, désactiver `ENA` avant de changer `IN1` et `IN2`, puis réactiver le PWM après la pause de 50 ms. `GPIO4` illustre une affectation possible sur P1. Les autres canaux nécessitent chacun une affectation de `ENA` ou `ENB` dans le manifeste du montage concerné.
 
 ## Recettes sans alcool à ajouter
 
@@ -119,8 +127,8 @@ Le téléchargement peut envelopper la réponse existante de `GET /api/config`. 
 ## Critères d’acceptation
 
 - Sur téléphone et sur ordinateur, **Configuration** ouvre les essais, le câblage et les actions de sauvegarde. La sélection de P1 montre GPIO25 et GPIO26. Les cinq autres paires correspondent au manifeste.
-- À `1` et `255`, chaque essai affiche le PWM sur l’entrée du sens choisi et `0` sur l’autre. L’arrêt manuel, la fin de l’impulsion et une perte de connexion laissent le moteur arrêté au terme de l’essai.
-- Le schéma du DRV8871 reprend la masse commune et les six bornes du module de P1. Le panneau pour le module non identifié indique clairement les données manquantes.
+- À `1` et `255`, chaque essai affiche le PWM sur l’entrée du sens choisi pour le DRV8871 ou sur `ENA` pour le L298N. L’arrêt manuel coupe immédiatement la commande. La fin de l’impulsion coupe la commande, y compris si la connexion est perdue.
+- Le schéma du DRV8871 reprend la masse commune et les six bornes du module de P1. Le schéma du L298N montre les alimentations moteur et logique, les trois GPIO du canal A, la masse commune et les deux fils du moteur. Il indique quels cavaliers retirer.
 - Les trois nouvelles recettes sont présentes une seule fois. La dose de Coca-Cola est la dernière et la mise à jour conserve les réglages et les créations existants.
 - Un export, suivi d’une modification puis d’une restauration et d’un redémarrage, restitue les réglages, les affectations et les recettes sauvegardés. La révision locale avance et les moteurs restent arrêtés.
 - Un fichier invalide ou incompatible, un changement concurrent de réglages, un service actif ou une écriture NVS en échec ne modifie pas la configuration courante. L’interface indique le motif et la station le journalise.
