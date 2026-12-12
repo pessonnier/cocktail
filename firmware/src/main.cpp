@@ -352,6 +352,16 @@ void appendState(JsonObject object) {
   const auto scale = observation();
   const bool manual = !queue.empty() && queue.front().manual;
   const auto phase = station.phase();
+  object["motorTestAvailable"] = queue.empty() && station.canTestMotor(scale);
+  if (const auto* test = station.motorTest()) {
+    JsonObject active = object["motorTest"].to<JsonObject>();
+    active["pump"] = test->pump;
+    active["direction"] = test->reverse ? "reverse" : "forward";
+    active["pwm"] = test->pwm;
+    active["remainingMs"] = test->remainingMs(scale.now);
+  } else {
+    object["motorTest"] = nullptr;
+  }
   object["returningAfterCancellation"] = phase == ServicePhase::Returning;
   object["canResume"] = !queue.empty() && storageReady && station.canResume(scale);
   object["manualAvailable"] = storageReady && scale.calibrated && scale.usable() && scale.stable &&
@@ -586,6 +596,10 @@ void handleConfigWrite() {
 
 void handleOrderCreate() {
   StateLock guard;
+  if (station.motorTest()) {
+    sendError(guard, 409, "Attendez la fin de l’essai moteur pour commander.");
+    return;
+  }
   JsonDocument request;
   if (!readBody(request, guard)) {
     return;
@@ -635,6 +649,41 @@ void handleOrderCreate() {
 void handleStop() {
   StateLock guard;
   failStation("Arrêt demandé. Retirez et videz le verre avant de réarmer.");
+  sendState(guard);
+}
+
+void handleMotorTestStart() {
+  StateLock guard;
+  JsonDocument request;
+  if (!readBody(request, guard)) {
+    return;
+  }
+  const int pump = request["pump"].as<int>();
+  const int pwm = request["pwm"].as<int>();
+  const String direction = request["direction"].as<String>();
+  if (!request["pump"].is<int>() || pump < 1 || pump > hw::PUMP_SLOTS ||
+      !request["pwm"].is<int>() || pwm < 1 || pwm > 255 ||
+      (direction != "forward" && direction != "reverse")) {
+    sendError(guard, 400, "Choisissez une pompe, un sens et un PWM entre 1 et 255.");
+    return;
+  }
+  if (pumpSettings(configuration["pumps"], pump).isNull()) {
+    sendError(guard, 409, "Cette pompe n’est pas configurée.");
+    return;
+  }
+  if (!queue.empty() || !station.startMotorTest(observation(), pump, static_cast<uint8_t>(pwm),
+                                                direction == "reverse")) {
+    sendError(guard, 409, "L’essai exige une station au repos, une file et un plateau vides.");
+    return;
+  }
+  sendState(guard);
+}
+
+void handleMotorTestStop() {
+  StateLock guard;
+  if (station.stopMotorTest()) {
+    allOff();
+  }
   sendState(guard);
 }
 
@@ -976,9 +1025,10 @@ void handleMassTolerance() {
     return;
   }
   if (station.phase() == ServicePhase::Filling || station.phase() == ServicePhase::Settling ||
-      calibrationComplete) {
+      station.motorTest() || calibrationComplete) {
     rejectCalibration(
-        guard, "Attendez la fin du dosage ou terminez l’étalonnage avant de changer la tolérance.");
+        guard,
+        "Attendez la fin du dosage, de l’essai ou de l’étalonnage avant de changer la tolérance.");
     return;
   }
   const double tolerance = grams.as<double>();
@@ -1006,6 +1056,8 @@ void configureApi() {
   server.on("/api/config", HTTP_PUT, handleConfigWrite);
   server.on("/api/orders", HTTP_POST, handleOrderCreate);
   server.on("/api/stop", HTTP_POST, handleStop);
+  server.on("/api/motor-test/start", HTTP_POST, handleMotorTestStart);
+  server.on("/api/motor-test/stop", HTTP_POST, handleMotorTestStop);
   server.on("/api/reset-fault", HTTP_POST, handleFaultReset);
   server.on("/api/resume", HTTP_POST, handleResume);
   server.on("/api/manual/dose", HTTP_POST, handleManualDose);

@@ -40,7 +40,16 @@ L’état comporte notamment `phase`, `mass`, `measuredMass`, `grossMass`, `glas
 `calibrationReference`, `massToleranceGrams`,
 `fault`, `priming`, `returnRemainingMs`, `returns`, `configurationAllowed` et `configRevision`. Chaque commande inclut sa copie `recipe`.
 Les phases sont `waiting`, `stabilizing`, `filling`, `settling`, `returning`, `ready`,
-`calibrating` et `fault`. L’interface ne déduit pas la masse du temps écoulé.
+`motor-test`, `calibrating` et `fault`. L’interface ne déduit pas la masse du temps écoulé.
+
+`POST /api/motor-test/start` reçoit `{pump, direction, pwm}` avec une pompe
+configurée, `forward` ou `reverse` et un entier de 1 à 255.
+L’ESP32 applique le PWM pendant une seconde après la pause d’inversion de 50 ms.
+`POST /api/motor-test/stop` arrête l’essai. Les deux routes renvoient l’état.
+`motorTestAvailable` signale la disponibilité et `motorTest` contient
+`{pump, direction, pwm, remainingMs}` pendant l’essai.
+La station exige une file vide et aucun dosage, retour ou étalonnage.
+Si la balance est étalonnée, elle surveille aussi le plateau vide pendant l’essai.
 
 Annuler le cocktail en tête lorsqu’un verre est attendu retire la commande et
 déclenche le retour de toutes les pompes configurées. Le champ

@@ -8,6 +8,7 @@ import { setupAdmin } from "./admin.js";
 import { connectStation, RemoteDispenser } from "./api.js";
 import { setupStationLogs } from "./logs.js";
 import { setupManualDose } from "./manual.js";
+import { setupMotorTest } from "./motor-test.js";
 
 async function startApplication() {
   const $ = (selector) => document.querySelector(selector);
@@ -163,6 +164,7 @@ async function startApplication() {
     onChange: renderStation,
     onRecipeSaved: renderRecipes,
   });
+  const renderMotorTest = setupMotorTest({ machine, configuration, escapeHtml, onChange: render });
   const admin = setupAdmin({
     machine,
     configuration,
@@ -309,6 +311,7 @@ async function startApplication() {
     admin.renderLive();
     renderManualCircuit(machine, configuration, circuit);
     renderManual(view, circuit);
+    renderMotorTest(circuit.pumps);
   }
   function render() {
     renderQueue();
@@ -483,7 +486,10 @@ async function startApplication() {
         polling = true;
         try {
           await machine.refresh();
-          if (machine.configRevision !== configuration.revision && $("#admin-main").hidden) {
+          if (
+            machine.configRevision !== configuration.revision &&
+            ($("#admin-main").hidden || !$("#panel-motors").hidden)
+          ) {
             await reloadConfiguration();
             page = 0;
             renderRecipes();

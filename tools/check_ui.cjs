@@ -151,10 +151,14 @@ async function open({
   );
   assert.ok(!dom.window.document.body.textContent.includes("Accès libre"));
   assert.equal($("#admin-toggle"), null);
-  assert.equal(dom.window.document.querySelectorAll(".topbar nav a").length, 9);
+  assert.equal(dom.window.document.querySelectorAll(".topbar nav a").length, 10);
   assert.equal($("#web-version").textContent, `v${require("../package.json").version}`);
   assert.equal($("#firmware-version").hidden, true);
   assert.equal(dom.window.document.querySelector(".admin-tabs"), null);
+  await click("#tab-motors");
+  assert.equal($("#panel-motors").hidden, false);
+  assert.equal($('[data-motor-test="forward"]').disabled, true);
+  assert.match($("#motor-test-status").textContent, /Connectez-vous à l’ESP32/);
   await click("#tab-recipes");
   assert.equal($("#panel-recipes").hidden, false);
   assert.equal($("#shop-main").hidden, true);
@@ -468,6 +472,8 @@ async function open({
     calibrationDiagnostic: null,
     manualMasses: [],
     manualAvailable: false,
+    motorTestAvailable: true,
+    motorTest: null,
     returningAfterCancellation: false,
     manualRecipeAvailable: false,
     manualRecipeOrderId: 0,
@@ -560,6 +566,20 @@ async function open({
         state.phase = "filling";
         state.fault = "";
         state.canResume = false;
+        result = state;
+      } else if (path === "motor-test/start") {
+        assert.equal(state.motorTestAvailable, true);
+        assert.deepEqual(body, { pump: 2, direction: "reverse", pwm: 130 });
+        state.motorTestAvailable = false;
+        state.phase = "motor-test";
+        state.motorTest = { ...body, remainingMs: 890 };
+        state.motorStates[1] = body;
+        result = state;
+      } else if (path === "motor-test/stop") {
+        state.motorTest = null;
+        state.motorTestAvailable = true;
+        state.phase = "waiting";
+        state.motorStates[1] = { pump: 2, direction: "stopped", pwm: 0 };
         result = state;
       } else if (path === "manual/dose") {
         const recipe = { ...persisted.recipes[0], ingredients: [body] };
@@ -670,6 +690,33 @@ async function open({
   assert.equal(device.$("#queue-count").textContent, "0");
   assert.equal(state.served, 0);
   assert.match(device.$("#logs-list li").textContent, /Commande #102.*Commande annulée/);
+  state = initial();
+  state.motorTestAvailable = false;
+  state.motorStates = persisted.pumps.map(({ number }) => ({
+    pump: number,
+    direction: "stopped",
+    pwm: 0,
+  }));
+  await device.tick();
+  await device.click("#tab-motors");
+  assert.equal(device.$("#panel-motors").hidden, false);
+  assert.equal(device.$('[data-motor-test="forward"]').disabled, true);
+  state.motorTestAvailable = true;
+  await device.tick();
+  device.change("#motor-test-pump", "2");
+  assert.equal(device.$("#motor-test-pwm").valueAsNumber, persisted.pumps[1].pwm);
+  device.fill("#motor-test-pwm", "130");
+  await device.click('[data-motor-test="reverse"]');
+  assert.match(device.$("#motor-test-status").textContent, /P2.*PWM 130/);
+  assert.equal(device.$('[data-motor-test="forward"]').disabled, true);
+  assert.equal(device.$('[data-test-pump="2"]').lastElementChild.textContent, "130");
+  assert.equal(device.$("#motor-test-stop").disabled, false);
+  assert.match(device.$("#logs-list li").textContent, /Pompe 2.*essai sens inverse.*130/);
+  await device.click("#motor-test-stop");
+  assert.equal(device.$('[data-test-pump="2"]').lastElementChild.textContent, "0");
+  assert.equal(device.$("#motor-test-stop").disabled, true);
+  assert.equal(device.$("#motor-test-pwm").value, "130");
+  assert.equal(writes, 0, "Les essais ne modifient pas les réglages");
   state = initial();
   await device.tick();
   await device.click("#tab-drinks");

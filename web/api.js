@@ -106,6 +106,8 @@ export class RemoteDispenser {
         }
       : null;
     Object.assign(this, state);
+    this.motorTest = state.motorTest || null;
+    this.motorTestAvailable = state.motorTestAvailable;
     this.returningAfterCancellation = state.returningAfterCancellation === true;
     this.motorStates = Array.isArray(state.motorStates) ? state.motorStates : null;
     this.glassTare = Number.isFinite(state.glassTare) ? state.glassTare : null;
@@ -178,6 +180,12 @@ export class RemoteDispenser {
   }
   emergencyStop() {
     return this.command("stop");
+  }
+  startMotorTest(pump, direction, pwm) {
+    return this.command("motor-test/start", { pump, direction, pwm });
+  }
+  stopMotorTest() {
+    return this.command("motor-test/stop");
   }
   resetFault() {
     return this.command("reset-fault");

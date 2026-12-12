@@ -32,6 +32,7 @@
         <a id="tab-recipes" href="#recettes" data-tab="recipes" aria-controls="panel-recipes">Recettes</a>
         <a id="tab-categories" href="#categories" data-tab="categories" aria-controls="panel-categories">Catégories</a>
         <a id="tab-scale" href="#balance" data-tab="scale" aria-controls="panel-scale">Balance</a>
+        <a id="tab-motors" href="#moteurs" data-tab="motors" aria-controls="panel-motors">Test moteurs</a>
       </nav>
       <div class="header-actions">
         <span class="demo-badge"><i></i> Mode démo</span
@@ -403,6 +404,38 @@
           </section>
         </div>
       </section>
+      <section id="panel-motors" class="admin-grid" role="region" aria-labelledby="tab-motors" hidden>
+        <section class="admin-card" aria-labelledby="motor-test-heading">
+          <div class="admin-card-heading">
+            <h2 id="motor-test-heading">Tester une pompe</h2>
+            <p>Placez la sortie du tuyau au-dessus d’un récipient, hors du plateau. Chaque essai dure une seconde.</p>
+          </div>
+          <div class="admin-form">
+            <div class="form-grid">
+              <label>Pompe<select id="motor-test-pump"></select></label>
+              <label>PWM (1–255)<input id="motor-test-pwm" type="number" min="1" max="255" step="1" inputmode="numeric" required /></label>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="primary-button" data-motor-test="forward" disabled>Avant · IN1</button>
+              <button type="button" class="secondary-button" data-motor-test="reverse" disabled>Inverse · IN2</button>
+              <button id="motor-test-stop" type="button" class="danger-button" disabled>Arrêter l’essai</button>
+            </div>
+            <p id="motor-test-status" role="status"></p>
+            <p id="motor-test-feedback" class="form-feedback error" role="alert"></p>
+          </div>
+        </section>
+        <section class="admin-card" aria-labelledby="motor-outputs-heading">
+          <div class="admin-card-heading">
+            <h2 id="motor-outputs-heading">Sorties commandées</h2>
+            <p>Vérifiez le sens en observant le moteur sélectionné.</p>
+          </div>
+          <p id="motor-test-empty" class="subtle" hidden>Aucune pompe configurée.</p>
+          <table id="motor-outputs" class="motor-outputs">
+            <thead><tr><th scope="col">Pompe</th><th scope="col">Sens</th><th scope="col">IN1</th><th scope="col">IN2</th></tr></thead>
+            <tbody id="motor-test-outputs"></tbody>
+          </table>
+        </section>
+      </section>
     </main>
 
     <footer>
@@ -411,7 +444,7 @@
       ><span>
         CODE & COCKTAILS <i>·</i> ESP32 DEVKIT V4
         <span class="footer-versions">
-          Interface <span id="web-version">v0.9.8</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
+          Interface <span id="web-version">v0.9.9</span><span id="firmware-version" hidden> <i>·</i> Firmware <span id="firmware-version-value"></span></span>
         </span>
       </span>
     </footer>

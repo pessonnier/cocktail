@@ -31,7 +31,7 @@ y compris l’installation depuis les archives officielles GitHub et PyPI.
 ## Carte et réglages
 
 La navigation réunit **La carte**, **La file**, **Live**, **Logs**, **Ingrédients & pompes**,
-**Recettes**, **Catégories** et **Balance**. Tous les accès restent visibles sur
+**Recettes**, **Catégories**, **Balance** et **Test moteurs**. Tous les accès restent visibles sur
 téléphone, avec des cibles tactiles de 48 px au minimum.
 
 **Logs** affiche les étapes observées pendant le service, avec leur heure de
@@ -68,6 +68,10 @@ que l’intervalle entre deux lectures peuvent ne pas apparaître.
   ni P3, ni P4. Les ingrédients de la pompe supprimée deviennent sans pompe,
   et leur disponibilité dans le placard est conservée. Les sorties P5/P6 sont
   documentées dans le schéma révision 5 ; P6 utilise GPIO16/17 sur WROOM-32.
+- **Test moteurs** : choisissez une pompe configurée et un PWM de 1 à 255.
+  **Avant · IN1** et **Inverse · IN2** déclenchent un essai d’une seconde.
+  Les sorties commandées apparaissent en direct. **Arrêter l’essai** coupe la
+  pompe immédiatement. Les réglages de service gardent leur PWM enregistré.
 - **Retour bouteille** : option par pompe, activée par défaut et sauvegardée
   avec ses réglages. Après la vérification d’une dose, le moteur s’arrête 50 ms
   puis tourne en sens inverse pendant 10 s en arrière-plan. L’ingrédient suivant

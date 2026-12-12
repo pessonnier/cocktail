@@ -136,9 +136,15 @@ export function setupStationLogs(configuration, formatMass) {
       const previousDirections = new Map(
         previous?.motorStates?.map(({ pump, direction }) => [pump, direction]),
       );
-      for (const { pump, direction } of state.motorStates) {
+      for (const { pump, direction, pwm } of state.motorStates) {
         const before = previousDirections.get(pump);
         if (before === direction) {
+          continue;
+        }
+        if (state.phase === "motor-test" && (direction === "forward" || direction === "reverse")) {
+          write(
+            `Pompe ${pump} · essai sens ${direction === "forward" ? "avant" : "inverse"} · PWM ${pwm}/255.`,
+          );
           continue;
         }
         if (direction === "forward") {

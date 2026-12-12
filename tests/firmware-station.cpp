@@ -434,6 +434,61 @@ void testCancellationReturn() {
   stopped(unavailable.tick(hw::DIRECTION_PAUSE_MS));
 }
 
+void testMotorPulse() {
+  Bench bench;
+  assert(!bench.station.startMotorTest(bench.scale, 0, 120, false));
+  assert(!bench.station.startMotorTest(bench.scale, 1, 0, false));
+  bench.scale.grossMass = 55;
+  assert(!bench.station.startMotorTest(bench.scale, 1, 120, false));
+  bench.scale.grossMass = 0;
+  assert(bench.station.startMotorTest(bench.scale, 6, 40, false));
+  assert(!bench.station.canConfigure() && !bench.station.canStoreManualRecipe());
+  assert(!bench.station.startMotorTest(bench.scale, 1, 100, true));
+  stopped(bench.tick(hw::DIRECTION_PAUSE_MS - 1));
+  const auto& forward = bench.tick(1);
+  assert(forward[5].in1 == 40 && !forward[5].in2);
+  for (size_t pump = 0; pump < forward.size() - 1; ++pump) {
+    assert(!forward[pump].in1 && !forward[pump].in2);
+  }
+  assert(bench.station.stopMotorTest());
+  assert(bench.station.startMotorTest(bench.scale, 6, 255, true));
+  stopped(bench.tick(hw::DIRECTION_PAUSE_MS - 1));
+  assert(bench.tick(1)[5].in2 == 255);
+  assert(bench.tick(limits::MOTOR_TEST_MS - 1)[5].in2 == 255);
+  stopped(bench.tick(1));
+  assert(bench.station.phase() == ServicePhase::Waiting && !bench.station.motorTest());
+  stopped(bench.tick());
+  assert(bench.station.served() == 0);
+
+  for (const int incident : {0, 1, 2, 3}) {
+    Bench interrupted;
+    assert(interrupted.station.startMotorTest(interrupted.scale, 2, 140, true));
+    assert(interrupted.tick(hw::DIRECTION_PAUSE_MS)[1].in2 == 140);
+    if (incident == 0) {
+      interrupted.scale.emergency = true;
+    } else if (incident == 1) {
+      interrupted.scale.sensorReady = false;
+    } else if (incident == 2) {
+      interrupted.scale.grossMass = 50;
+    } else {
+      interrupted.orders = {recipe({2})};
+    }
+    stopped(interrupted.tick());
+    assert(interrupted.station.phase() == ServicePhase::Fault);
+    assert(!interrupted.station.motorTest());
+  }
+
+  Bench uncalibrated;
+  uncalibrated.scale.calibrated = false;
+  uncalibrated.scale.sensorReady = false;
+  uncalibrated.scale.now = UINT32_MAX - 10;
+  assert(uncalibrated.station.startMotorTest(uncalibrated.scale, 1, 130, false));
+  assert(uncalibrated.tick(hw::DIRECTION_PAUSE_MS)[0].in1 == 130);
+  assert(uncalibrated.station.startCalibration(uncalibrated.scale));
+  stopped(uncalibrated.tick());
+  assert(!uncalibrated.station.motorTest());
+}
+
 void testInvalidInputs() {
   for (int invalid = 0; invalid < 7; ++invalid) {
     Bench bench;
@@ -567,6 +622,7 @@ int main() {
   testSettingsFaultAndReboot();
   testCancelCalibrationWithoutScale();
   testCancellationReturn();
+  testMotorPulse();
   testInvalidInputs();
   simulatePhysicalService(-1, 0);
   for (int fault = 0; fault < 3; ++fault) {

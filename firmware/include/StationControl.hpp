@@ -15,6 +15,7 @@ enum class ServicePhase {
   Settling,
   Returning,
   Ready,
+  TestingMotor,
   Calibrating,
   Fault
 };
@@ -33,6 +34,8 @@ inline const char* phaseName(ServicePhase phase) {
       return "returning";
     case ServicePhase::Ready:
       return "ready";
+    case ServicePhase::TestingMotor:
+      return "motor-test";
     case ServicePhase::Calibrating:
       return "calibrating";
     case ServicePhase::Fault:
@@ -93,6 +96,19 @@ struct ScaleObservation {
 
 using PumpOutputs = std::array<PumpDuty, hw::PUMP_SLOTS>;
 
+struct MotorTest {
+  int pump;
+  uint8_t pwm;
+  bool reverse;
+  uint32_t startedAt;
+
+  uint32_t remainingMs(uint32_t now) const {
+    const uint32_t elapsed = now - startedAt;
+    constexpr uint32_t length = hw::DIRECTION_PAUSE_MS + limits::MOTOR_TEST_MS;
+    return elapsed < length ? length - elapsed : 0;
+  }
+};
+
 /** Séquence autonome, exécutée à chaque cycle moteur et directement dans les tests natifs.
  * Un service possède le verre ; les retours possèdent seulement leur propre moteur.
  * Un retrait en cours de dosage abandonne la commande sans la compter comme servie.
@@ -150,6 +166,9 @@ class StationControl {
           result.collected = true;
         }
         break;
+      case ServicePhase::TestingMotor:
+        updateMotorTest(scale, pendingRecipe != nullptr, result.outputs);
+        return result;
       case ServicePhase::Waiting:
       case ServicePhase::Stabilizing:
         updateWaiting(scale, pendingRecipe);
@@ -272,6 +291,28 @@ class StationControl {
   bool canConfigure() const {
     return phase_ == ServicePhase::Waiting && !plateLoaded_ && !calibrating_ && !returns_.active();
   }
+  bool canTestMotor(const ScaleObservation& scale) const {
+    return canConfigure() && !scale.emergency && (!scale.calibrated || scale.empty());
+  }
+  bool startMotorTest(const ScaleObservation& scale, int pump, uint8_t pwm, bool reverse) {
+    if (!canTestMotor(scale) || pump < 1 || pump > hw::PUMP_SLOTS || !pwm) {
+      return false;
+    }
+    releaseGlass();
+    motorTest_ = {pump, pwm, reverse, scale.now};
+    phase_ = ServicePhase::TestingMotor;
+    return true;
+  }
+  bool stopMotorTest() {
+    if (phase_ != ServicePhase::TestingMotor) {
+      return false;
+    }
+    releaseGlass();
+    return true;
+  }
+  const MotorTest* motorTest() const {
+    return phase_ == ServicePhase::TestingMotor ? &motorTest_ : nullptr;
+  }
   bool canStoreManualRecipe() const {
     return (phase_ == ServicePhase::Waiting || phase_ == ServicePhase::Ready) && !returns_.active();
   }
@@ -341,6 +382,26 @@ class StationControl {
   }
 
  private:
+  void updateMotorTest(const ScaleObservation& scale, bool hasOrder, PumpOutputs& outputs) {
+    if (hasOrder) {
+      fail("Essai moteur interrompu par une nouvelle commande. Réarmez la station.");
+    } else if (scale.calibrated && !scale.usable()) {
+      fail("Essai moteur interrompu. Mesure de balance indisponible.");
+    } else if (scale.calibrated && !scale.empty()) {
+      fail("Essai moteur interrompu. Retirez la charge du plateau et réarmez la station.");
+    } else if (!motorTest_.remainingMs(scale.now)) {
+      stopMotorTest();
+    } else if (scale.now - motorTest_.startedAt >= hw::DIRECTION_PAUSE_MS) {
+      const auto index = motorTest_.pump - 1;
+      if (motorTest_.reverse) {
+        outputs[index].in2 = motorTest_.pwm;
+        needsPriming_[index] = true;
+      } else {
+        outputs[index].in1 = motorTest_.pwm;
+      }
+    }
+  }
+
   void releaseGlass() {
     glass_ = plateLoaded_ = tareCaptured_ = timingGlass_ = false;
     phase_ = ServicePhase::Waiting;
@@ -487,6 +548,7 @@ class StationControl {
   size_t ingredientIndex_ = 0;
   RecipePlan recipe_;
   DoseControl dose_;
+  MotorTest motorTest_{};
   PumpReturnControl returns_;
   std::array<bool, hw::PUMP_SLOTS> needsPriming_{};
   std::array<uint8_t, hw::PUMP_SLOTS> reversePwm_{};

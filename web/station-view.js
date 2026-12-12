@@ -7,6 +7,7 @@ const LABELS = {
   settling: "Vérification",
   returning: "Retour bouteille",
   ready: "Boisson prête",
+  "motor-test": "Essai moteur",
   fault: "Station arrêtée",
   calibrating: "Étalonnage",
 };
@@ -17,6 +18,7 @@ const TITLES = {
   settling: "La dernière vérification.",
   returning: "Retour vers la bouteille…",
   ready: "Compilé. À savourer !",
+  "motor-test": "Essai moteur en cours",
   fault: "Préparation arrêtée.",
   calibrating: "Balance en étalonnage",
 };
@@ -30,6 +32,9 @@ function description(machine, phase) {
   }
   if (phase === "calibrating") {
     return "Terminez l’étalonnage pour reprendre le service.";
+  }
+  if (phase === "motor-test") {
+    return "Les commandes reprennent à la fin de l’essai.";
   }
   if (machine.returningAfterCancellation) {
     return "Les pompes ramènent le liquide vers les bouteilles avant le prochain service.";
@@ -61,6 +66,10 @@ function pumpStatus(machine, configuration, phase) {
   }
   if (phase === "calibrating") {
     return "Service suspendu · étalonnage";
+  }
+  if (phase === "motor-test" && machine.motorTest) {
+    const { pump, direction, pwm } = machine.motorTest;
+    return `Pompe ${pump} · sens ${direction === "forward" ? "avant" : "inverse"} · PWM ${pwm}/255`;
   }
   const ingredient = machine.recipe?.ingredients[machine.ingredientIndex];
   const liquid = configuration.liquids[ingredient?.liquid];

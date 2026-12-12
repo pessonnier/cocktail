@@ -150,7 +150,7 @@ export function setupAdmin({
       ? machine.calibrationReference || machine.calibrationSession?.referenceGrams || 200
       : Number($("#calibration-reference").value);
     $("#admin-mass").textContent = `${formatMass(machine.measuredMass)} g`;
-    $("#admin-busy").hidden = canEditConfiguration(machine);
+    $("#admin-busy").hidden = !$("#panel-motors").hidden || canEditConfiguration(machine);
     $("#start-calibration").hidden = active;
     $("#start-calibration").disabled = calibratingRequest || !reachable;
     $("#calibration-reference").disabled = active;
@@ -168,7 +168,7 @@ export function setupAdmin({
       !savingTolerance &&
       !machine.calibrationComplete &&
       (!machine.remote || Number.isFinite(machine.massToleranceGrams)) &&
-      !["filling", "settling"].includes(machine.phase);
+      !["filling", "settling", "motor-test"].includes(machine.phase);
     $("#save-mass-tolerance").disabled = !canSaveTolerance;
     $("#reference-controls").hidden = !active || machine.remote;
     $("#capture-zero").disabled =

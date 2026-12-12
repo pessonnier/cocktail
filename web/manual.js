@@ -32,6 +32,9 @@ export function setupManualDose({ machine, configuration, formatMass, onChange, 
     if (machine.calibrating) {
       return "Terminez l’étalonnage de la balance avant de verser.";
     }
+    if (machine.phase === "motor-test") {
+      return "Attendez la fin de l’essai moteur avant de verser.";
+    }
     if (machine.returningAfterCancellation) {
       return "Attendez la fin du retour bouteille avant de verser.";
     }

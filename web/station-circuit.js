@@ -19,6 +19,12 @@ export function circuitState(machine, configuration) {
     let status = "État indisponible";
     if (offline) {
       status = "Connexion perdue";
+    } else if (
+      machine.phase === "motor-test" &&
+      direction !== "stopped" &&
+      direction !== "unknown"
+    ) {
+      status = direction === "forward" ? "Essai avant" : "Essai inverse";
     } else if (direction === "forward") {
       status =
         machine.priming && currentPump === pump.number ? "Amorçage vers le verre" : "Vers le verre";

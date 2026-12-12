@@ -13,6 +13,7 @@ inline constexpr uint32_t DOSE_SETTLE_MS = 1000;
 inline constexpr uint32_t MAX_DOSE_SETTLE_MS = 5000;
 inline constexpr uint32_t NO_PROGRESS_MS = 5000;
 inline constexpr uint32_t MAX_DOSE_MS = 180000;
+inline constexpr uint32_t MOTOR_TEST_MS = 1000;
 inline constexpr float EMPTY_PLATE_G = 5;
 inline constexpr float CONFIGURATION_PLATE_LOAD_G = 15;
 inline constexpr float MIN_GLASS_G = 20;
