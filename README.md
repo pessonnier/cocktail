@@ -1,7 +1,7 @@
 # Code & Cocktails
 
 Application web et firmware pour ESP32-DevKitC V4, jusqu’à six pompes 12 V à moteurs
-CC, drivers DRV8871 en PWM et balance HX711. Interface française, tactile,
+CC, drivers DRV8871 et L298N en PWM, et balance HX711. Interface française, tactile,
 sans framework, police distante ou service Internet requis pour fonctionner.
 
 ## Utilisation sur l’ESP32

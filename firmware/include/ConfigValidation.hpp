@@ -1,6 +1,7 @@
 #pragma once
 #include <ArduinoJson.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -227,6 +228,59 @@ inline bool updateLibrary(JsonDocument& doc) {
   doc = std::move(next);
   return true;
 }
+inline bool upgradeDefaultPumpWiring(JsonDocument& doc) {
+  const auto pumps = doc["pumps"].as<JsonArrayConst>();
+  bool pending = false;
+  for (JsonObjectConst pump : pumps) {
+    const int number = pump["number"].as<int>();
+    if (!pump["number"].is<int>() || number < 1 || number > hw::PUMP_SLOTS) {
+      return false;
+    }
+    pending |= pump["wiring"].isUnbound() && hw::DEFAULT_PUMP_ENABLE[number - 1] >= 0;
+  }
+  PumpWiringMap current;
+  const char* reason = nullptr;
+  if (!pending || !decodePumpWiring(pumps, current, reason)) {
+    return false;
+  }
+  JsonDocument next = doc;
+  if (next.overflowed()) {
+    return false;
+  }
+  bool changed = false;
+  for (JsonObject pump : next["pumps"].as<JsonArray>()) {
+    const int index = pump["number"].as<int>() - 1;
+    const int enable = hw::DEFAULT_PUMP_ENABLE[index];
+    if (enable < 0 || !pump["wiring"].isUnbound()) {
+      continue;
+    }
+    const bool free = std::none_of(current.begin(), current.end(), [enable](const PumpWiring& pin) {
+      return pin.in1 == enable || pin.in2 == enable || pin.enable == enable;
+    });
+    // Rendre le profil explicite même en cas de conflit pour garder les GPIO au prochain démarrage.
+    JsonObject wiring = pump["wiring"].to<JsonObject>();
+    wiring["driver"] = free ? "l298n" : "drv8871";
+    wiring["in1"] = current[index].in1;
+    wiring["in2"] = current[index].in2;
+    if (free) {
+      wiring["channel"] = hw::DEFAULT_PUMP_CHANNEL[index] == 'A' ? "A" : "B";
+      wiring["enable"] = enable;
+    }
+    if (measureJson(next) > MAX_CONFIG_BYTES) {
+      pump.remove("wiring");
+      continue;
+    }
+    changed = true;
+    if (free) {
+      current[index].enable = enable;
+    }
+  }
+  if (!changed || next.overflowed()) {
+    return false;
+  }
+  doc = std::move(next);
+  return true;
+}
 inline bool upgradeConfig(JsonDocument& doc) {
   bool changed = false;
   if (doc["version"] == 2 && doc["pumps"].is<JsonArray>() && doc["pumps"].size() == 4) {
@@ -258,6 +312,9 @@ inline bool upgradeConfig(JsonDocument& doc) {
   if (doc["version"] == 3 && doc["massToleranceGrams"].isUnbound()) {
     doc["massToleranceGrams"] = static_cast<double>(limits::DEFAULT_MASS_TOLERANCE_G);
     changed = true;
+  }
+  if (doc["version"] == 3) {
+    changed |= upgradeDefaultPumpWiring(doc);
   }
   return updateLibrary(doc) || changed;
 }

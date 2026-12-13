@@ -1,14 +1,14 @@
-# Montage — ESP32, ATX, DRV8871 et HX711
+# Montage — ESP32, ATX, DRV8871, L298N et HX711
 
 ![Schéma des branchements](branchements.svg)
 
 Le [schéma SVG](branchements.svg) est zoomable. [Broches détaillées](broches.md).
 Le [détail de l’interrupteur ATX](interrupteur-atx.svg) montre la prise et ses alvéoles.
 Le montage retenu est un ESP32-DevKitC V4 avec module ESP32-WROOM-32 et flash 4 Mo.
-Les GPIO choisis évitent la flash et les broches de démarrage. Quatre pompes
-sont configurées au départ, avec deux emplacements supplémentaires : P5 sur
-GPIO21/22 et P6 sur GPIO16/17. **P6 est réservée au module WROOM-32** : ces GPIO
-sont utilisés par la PSRAM de certains WROVER. Vérifier le marquage de la carte.
+Les GPIO choisis évitent la flash et les broches de démarrage. P1 et P2 utilisent
+chacune un DRV8871. P3 et P4 utilisent les canaux A et B d’un même L298N.
+P5 et P6 sont optionnelles et utilisent les GPIO encore disponibles. GPIO16 et
+GPIO17 sont utilisables sur le module WROOM-32.
 L’ajout/suppression dans l’administration active ou retire une pompe sans
 changer le numéro ni le câblage des autres sorties.
 
@@ -22,9 +22,9 @@ Utiliser les sorties basse tension du faisceau ATX, sans ouvrir l’alimentation
    verte ; une masse COM voisine est la broche 17, habituellement noire.
    Vérifier le brochage du connecteur, pas uniquement la couleur des fils.
    Le connecteur modulaire côté bloc d’alimentation n’a pas un brochage universel.
-2. Sortie **+12 V** (jaune habituel) vers les fusibles des pompes et les entrées
-   **VM** des DRV8871 installés. Les moteurs se connectent aux sorties OUT1/OUT2,
-   jamais à une broche de l’ESP32.
+2. Sortie **+12 V** (jaune habituel) via l’arrêt matériel et les fusibles vers
+   **VM** sur les DRV8871 et **+12 V** sur le L298N. Brancher chaque moteur aux
+   sorties de son canal.
 3. Sortie **+5 V principale** (rouge habituel), via F-ESP 1 A, vers la broche **5V**
    de la DevKitC. Ne pas utiliser le violet +5VSB pour ce branchement.
 4. Relier les **COM / GND** de l’ATX, des drivers, de l’ESP32 et du HX711.
@@ -75,7 +75,7 @@ Sources : [brochage / alimentation DevKitC V4](https://docs.espressif.com/projec
 
 ## Drivers DRV8871 et moteurs
 
-Les schémas de ce dossier décrivent le montage d’origine. Dans l’application,
+Les schémas de ce dossier décrivent le montage par défaut. Dans l’application,
 **Configuration** indique pour chaque pompe le pilote choisi et les GPIO de
 la station. Le schéma de la pompe sélectionnée suit l’affectation en cours de
 saisie. Le manifeste matériel donne les paires par défaut et la liste des GPIO
@@ -135,6 +135,25 @@ un contact de puissance coupe la distribution +12 V des moteurs ; un contact
 auxiliaire relie GPIO34 à GND. Une résistance externe 10 kΩ relie GPIO34 à 3V3.
 Un contact ouvert ou un fil coupé bloque le firmware. GPIO34 n’a pas de rappel
 interne utilisable. Ne pas injecter le 12 V sur ce contact logique.
+
+## Driver L298N pour P3 et P4
+
+| Pompe | Canal | Entrées de direction | PWM | Sorties moteur |
+| --- | --- | --- | --- | --- |
+| P3 | A | GPIO18 → IN1 · GPIO19 → IN2 | GPIO4 → ENA | OUT1 et OUT2 |
+| P4 | B | GPIO23 → IN3 · GPIO13 → IN4 | GPIO21 → ENB | OUT3 et OUT4 |
+
+Retirer les cavaliers `ENA` et `ENB` avant de connecter les GPIO. Relier chaque
+entrée `EN` à la masse par 10 kΩ pour maintenir le canal désactivé au démarrage.
+Sur les modules avec cavalier de régulateur `5V-EN`, retirer ce cavalier pour
+alimenter la logique par la borne +5 V externe. Relier les masses de l’ESP32,
+du module et des alimentations.
+
+Au premier démarrage sur la nouvelle version, chaque pompe P3 ou P4 qui utilisait
+le câblage implicite bascule vers son canal L298N si son GPIO d’activation est
+libre. Un câblage configuré explicitement est conservé. Si GPIO21 est déjà
+utilisé, par exemple par une P5 existante, P4 garde ses deux broches et son profil
+DRV8871. Le câblage affiché dans **Configuration** reflète le réglage de la station.
 
 ## Mesure du poids avec HX711
 

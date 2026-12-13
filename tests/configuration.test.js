@@ -244,8 +244,12 @@ test("ajout et suppression de pompe préservent les numéros physiques et les do
   assert.equal(machine.placeGlass(), true);
   assert.deepEqual(new BarConfiguration(config.snapshot()).pumps, config.pumps);
   assert.equal(config.addPump(), 2);
-  assert.equal(config.addPump(), 6);
-  assert.throws(() => config.addPump(), /6 pompes/);
+  assert.throws(() => config.addPump(), /Deux GPIO libres/);
+  const saved = config.snapshot();
+  saved.pumps.find((pump) => pump.number === 3).wiring = { driver: "drv8871", in1: 18, in2: 19 };
+  const withFreePins = new BarConfiguration(saved);
+  assert.equal(withFreePins.addPump(), 6);
+  assert.throws(() => withFreePins.addPump(), /6 pompes/);
 });
 
 test("zéro pompe est valide et une pompe supprimée ne peut être affectée", () => {

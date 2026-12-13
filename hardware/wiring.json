@@ -1,14 +1,10 @@
 {
-  "revision": 5,
+  "revision": 6,
   "board": "ESP32-DevKitC V4 / ESP32-WROOM-32, flash 4 Mo",
   "wifiSsid": "Code-Cocktails",
   "pwmHz": 20000,
   "motorOutputPins": [4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27],
   "driverControl": {
-    "driver": "DRV8871",
-    "forwardPwmInput": "IN1",
-    "reversePwmInput": "IN2",
-    "inactiveInputLevel": 0,
     "returnDurationMs": 10000,
     "parallelReturns": true,
     "maxForwardPumps": 1,
@@ -32,12 +28,16 @@
       "number": 3,
       "in1": 18,
       "in2": 19,
+      "enable": 4,
+      "channel": "A",
       "defaultEnabled": true
     },
     {
       "number": 4,
       "in1": 23,
       "in2": 13,
+      "enable": 21,
+      "channel": "B",
       "defaultEnabled": true
     },
     {

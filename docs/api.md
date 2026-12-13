@@ -82,10 +82,13 @@ nombre d’échantillons, leur variation brute et les actions disponibles. Les
 
 ## Nouveaux champs v3
 
-- Le champ facultatif `pumps[].wiring` décrit le pilote et les GPIO. Son absence
-  utilise le DRV8871 et la paire du manifeste matériel. Exemple pour le canal B
-  d’un L298N sur P1 avec le PWM sur GPIO4
-  `{"driver":"l298n","channel":"B","in1":25,"in2":26,"enable":4}`.
+- Le champ facultatif `pumps[].wiring` décrit le pilote et les GPIO. Un profil
+  implicite utilise le DRV8871 et la paire historique du manifeste matériel.
+  La configuration initiale déclare le L298N pour P3 et P4. Au démarrage, la
+  migration ajoute ce profil aux pompes P3 et P4 qui ont un câblage implicite
+  et un GPIO d’activation libre. En cas de conflit, la migration consigne le
+  profil DRV8871 existant dans `wiring`. Au format JSON, P4 utilise
+  `{"driver":"l298n","channel":"B","in1":23,"in2":13,"enable":21}`.
   Les clés `in1` et `in2` désignent les deux entrées de direction du canal, donc
   `IN3` et `IN4` sur le canal B. `enable` désigne `ENA` ou `ENB` et est requis
   pour un L298N. Avec `driver: "drv8871"`, renseigner seulement `in1` et `in2`.

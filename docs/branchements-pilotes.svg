@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1486" height="624" viewBox="0 0 1486 624" role="img" aria-labelledby="title description">
   <title id="title">Branchements des pilotes de pompe</title>
-  <desc id="description">Schémas alternatifs pour la pompe P1. Pour le DRV8871, relier GPIO25 à IN1, GPIO26 à IN2 et VM au 12 volts protégé. Pour le canal A du L298N, relier GPIO25 à IN1, GPIO26 à IN2 et GPIO4 à ENA après avoir retiré le cavalier ENA. Relier ENA à la masse par 10 kilo-ohms. Retirer le cavalier 5V-EN pour alimenter la logique avec le 5 volts externe. Les deux modules utilisent une masse commune et relient OUT1 et OUT2 aux deux fils de la pompe.</desc>
+  <desc id="description">Pour le DRV8871 de P1, relier GPIO25 à IN1, GPIO26 à IN2 et VM au 12 volts protégé. Pour le canal A du L298N de P3, relier GPIO18 à IN1, GPIO19 à IN2 et GPIO4 à ENA après avoir retiré le cavalier ENA. Relier ENA à la masse par 10 kilo-ohms. Retirer le cavalier 5V-EN pour alimenter la logique avec le 5 volts externe. Les deux modules utilisent une masse commune et relient OUT1 et OUT2 aux deux fils de la pompe.</desc>
   <style>
     text { font-family: system-ui, sans-serif; fill: #14283b; }
     .title { font-size: 30px; font-weight: 750; }
@@ -20,7 +20,7 @@
 
   <rect width="1486" height="624" fill="#eef3f8" />
   <text class="title" x="28" y="41">Branchements des pilotes de pompe</text>
-  <text class="note" x="29" y="65">Code Cocktails · ESP32-DevKitC V4 · deux montages possibles pour P1</text>
+  <text class="note" x="29" y="65">Code Cocktails · ESP32-DevKitC V4 · branchements de P1 et P3</text>
 
   <rect x="28" y="90" width="706" height="506" rx="15" fill="#fff" stroke="#c2d1df" />
   <text class="heading" x="53" y="131">DRV8871 · emplacement P1</text>
@@ -81,7 +81,7 @@
 
   <g transform="translate(724 0)">
     <rect x="28" y="90" width="706" height="506" rx="15" fill="#fff" stroke="#c2d1df" />
-    <text class="heading" x="53" y="131">L298N · canal A de P1</text>
+    <text class="heading" x="53" y="131">L298N · canal A de P3</text>
     <text class="note" x="53" y="154">Hors tension, retirer le cavalier ENA et le cavalier de régulateur 5V-EN.</text>
 
     <rect x="250" y="163" width="182" height="54" rx="8" fill="#fff3f0" stroke="#e9b5b1" />
@@ -96,8 +96,8 @@
 
     <rect x="53" y="275" width="176" height="161" rx="10" fill="#edf8fc" stroke="#8ebfd0" />
     <text class="brand" x="69" y="304">ESP32</text>
-    <text class="pin" x="69" y="330">GPIO25</text>
-    <text class="pin" x="69" y="361">GPIO26</text>
+    <text class="pin" x="69" y="330">GPIO18</text>
+    <text class="pin" x="69" y="361">GPIO19</text>
     <text class="pin" x="69" y="392">GPIO4</text>
     <text class="pin" x="142" y="424" text-anchor="middle">GND</text>
 
@@ -150,6 +150,6 @@
     <text class="note" x="306" y="553">IN1 = 0 · IN2 = 1 · ENA = PWM</text>
     <text class="label" x="543" y="531">Arrêt</text>
     <text class="note" x="543" y="553">ENA = 0</text>
-    <text class="note" x="53" y="586">La commande PWM sur ENA nécessite un firmware prévu pour le L298N.</text>
+    <text class="note" x="53" y="586">P4 utilise le canal B avec GPIO23 → IN3, GPIO13 → IN4, GPIO21 → ENB.</text>
   </g>
 </svg>

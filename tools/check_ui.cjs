@@ -159,16 +159,21 @@ async function open({
   assert.equal($("#panel-motors").hidden, false);
   assert.equal(dom.window.location.hash, "#configuration");
   assert.match($("#wiring-diagram").textContent, /GPIO25/);
+  change("#wiring-pump", "3");
+  assert.match($("#wiring-diagram").textContent, /L298N, canal A.*ENA sur GPIO4/);
+  change("#wiring-pump", "4");
+  assert.match($("#wiring-diagram").textContent, /L298N, canal B.*ENB sur GPIO21/);
+  change("#wiring-pump", "1");
   change("#wiring-driver", "l298n");
   change("#wiring-channel", "B");
-  change("#wiring-enable", "4");
-  assert.match($("#wiring-diagram").textContent, /ENB.*GPIO4/);
+  change("#wiring-enable", "16");
+  assert.match($("#wiring-diagram").textContent, /ENB.*GPIO16/);
   assert.match($("#wiring-diagram").textContent, /OUT3/);
   await submit("#wiring-form");
   assert.match($("#wiring-feedback").textContent, /enregistré/);
   assert.equal(
     JSON.parse(dom.window.localStorage.getItem("code-cocktails.config.v3")).pumps[0].wiring.enable,
-    4,
+    16,
   );
   change("#wiring-in1", "27");
   await submit("#wiring-form");
@@ -261,8 +266,16 @@ async function open({
   assert.equal($("#pump-count").textContent, "4");
   await click("#add-pump");
   await click("#add-pump");
+  assert.equal($("#pump-count").textContent, "5");
+  assert.match($("#pump-feedback").textContent, /Deux GPIO libres/);
+  await click("#tab-motors");
+  change("#wiring-driver", "drv8871");
+  change("#wiring-pump", "3");
+  change("#wiring-driver", "drv8871");
+  await submit("#wiring-form");
+  await click("#tab-drinks");
+  await click("#add-pump");
   assert.equal($("#pump-count").textContent, "6");
-  assert.equal($("#add-pump").disabled, true);
   await click("#new-drink");
   fill("#drink-existing", "Jus de litchi");
   fill("#drink-group", "Jus");
@@ -1121,7 +1134,7 @@ async function open({
   const wired = await open({ station, url: "https://cocktail.test/#moteurs" });
   assert.equal(wired.$("#panel-motors").hidden, false, "L’ancien lien ouvre Configuration");
   wired.change("#wiring-driver", "l298n");
-  wired.change("#wiring-enable", "4");
+  wired.change("#wiring-enable", "16");
   assert.ok(wired.$('[data-motor-test="forward"]').disabled);
   await wired.submit("#wiring-form");
   assert.deepEqual(persisted.pumps[0].wiring, {
@@ -1129,12 +1142,12 @@ async function open({
     in1: 25,
     in2: 26,
     channel: "A",
-    enable: 4,
+    enable: 16,
   });
   await wired.click('[data-motor-test="reverse"]');
   const signals = [...wired.$('[data-test-pump="1"]').lastElementChild.children];
   assert.equal(signals[1].textContent, "IN2 · GPIO26 = 1");
-  assert.equal(signals[2].textContent, `ENA · GPIO4 = ${persisted.pumps[0].pwm}`);
+  assert.equal(signals[2].textContent, `ENA · GPIO16 = ${persisted.pumps[0].pwm}`);
   await wired.click("#motor-test-stop");
   for (const item of [app, restored, blocked, device, rebooted, returning, priority, wired]) {
     item.dom.window.close();

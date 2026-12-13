@@ -18,20 +18,39 @@ int main() {
   PumpWiringMap wiring;
   assert(validateConfig(wiringConfig, reason, &wiring));
   assert(wiring[0].in1 == hw::PUMP_IN1[0] && wiring[0].enable == -1);
+  assert(wiring[2].in1 == 18 && wiring[2].in2 == 19 && wiring[2].enable == 4 &&
+         wiring[2].channel == 'A');
+  assert(wiring[3].in1 == 23 && wiring[3].in2 == 13 && wiring[3].enable == 21 &&
+         wiring[3].channel == 'B');
   auto custom = wiringConfig["pumps"][0]["wiring"].to<JsonObject>();
   custom["driver"] = "l298n";
   custom["channel"] = "B";
   custom["in1"] = 25;
   custom["in2"] = 26;
-  custom["enable"] = 4;
+  custom["enable"] = 16;
   assert(validateConfig(wiringConfig, reason, &wiring));
-  assert(wiring[0].channel == 'B' && wiring[0].enable == 4);
+  assert(wiring[0].channel == 'B' && wiring[0].enable == 16);
   custom["enable"] = 27;
   assert(!validateConfig(wiringConfig, reason));
   custom["enable"] = hw::SCALE_CLOCK;
   assert(!validateConfig(wiringConfig, reason));
   custom.remove("enable");
   assert(!validateConfig(wiringConfig, reason));
+  auto legacyWiring = defaults();
+  auto legacyPumps = legacyWiring["pumps"].as<JsonArray>();
+  legacyPumps[2]["wiring"]["enable"] = 16;
+  legacyPumps[3].remove("wiring");
+  auto legacyFifth = legacyPumps.add<JsonObject>();
+  legacyFifth["number"] = 5;
+  legacyFifth["pwm"] = 200;
+  legacyFifth["flowMlMin"] = 200;
+  legacyFifth["returnToBottle"] = true;
+  assert(upgradeConfig(legacyWiring));
+  assert(validateConfig(legacyWiring, reason, &wiring));
+  assert(wiring[2].enable == 16 && wiring[3].enable == -1 && wiring[4].in1 == 21);
+  assert(legacyWiring["pumps"][3]["wiring"]["driver"] == "drv8871");
+  legacyWiring["pumps"].as<JsonArray>().remove(4);
+  assert(!upgradeConfig(legacyWiring));
   assert(value["liquids"].size() == 72);
   assert(value["recipes"].size() == 37);
   // Le plan de commande fige les doses ; une nouvelle affectation exige un nouveau plan.
@@ -141,6 +160,10 @@ int main() {
   extra["pwm"] = 200;
   extra["flowMlMin"] = 200;
   extra["returnToBottle"] = false;
+  auto extraWiring = extra["wiring"].to<JsonObject>();
+  extraWiring["driver"] = "drv8871";
+  extraWiring["in1"] = 16;
+  extraWiring["in2"] = 22;
   value["liquids"]["grenadine"]["pump"] = 5;
   value["liquids"]["grenadine"]["inCupboard"] = true;
   assert(validateConfig(value, reason));

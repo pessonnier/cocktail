@@ -12,10 +12,14 @@ CHECK = "--check" in sys.argv
 wiring = json.loads((ROOT / "hardware/wiring.json").read_text(encoding="utf-8"))
 motor_pins = wiring["motorOutputPins"]
 reserved_pins = {wiring["scale"]["data"], wiring["scale"]["clock"], wiring["emergencyStop"]["pin"]}
-default_motor_pins = [pump[pin] for pump in wiring["pumps"] for pin in ("in1", "in2")]
+legacy_motor_pins = [pump[pin] for pump in wiring["pumps"] for pin in ("in1", "in2")]
+default_motor_pins = [pump[pin] for pump in wiring["pumps"] if pump["defaultEnabled"]
+                      for pin in ("in1", "in2", "enable") if pin in pump]
 if (len(set(motor_pins)) != len(motor_pins) or reserved_pins.intersection(motor_pins)
+        or len(set(legacy_motor_pins)) != len(legacy_motor_pins)
         or len(set(default_motor_pins)) != len(default_motor_pins)
-        or not set(default_motor_pins).issubset(motor_pins)):
+        or not set(default_motor_pins + legacy_motor_pins).issubset(motor_pins)
+        or any(("enable" in pump) != (pump.get("channel") in ("A", "B")) for pump in wiring["pumps"])):
     raise SystemExit("Broches des pompes invalides.")
 if wiring["driverControl"].get("maxForwardPumps") != 1 or not wiring["driverControl"].get("parallelReturns") or not wiring["driverControl"].get("preemptReturnForDose"):
     raise SystemExit("Ordonnancement des moteurs incompatible avec le firmware.")
@@ -85,6 +89,9 @@ pins += f'constexpr uint32_t PWM_HZ = {wiring["pwmHz"]};\n'
 pins += f'constexpr uint32_t PUMP_RETURN_MS = {wiring["driverControl"]["returnDurationMs"]}, DIRECTION_PAUSE_MS = {wiring["driverControl"]["directionPauseMs"]};\n'
 for label, key in [("PUMP_IN1", "in1"), ("PUMP_IN2", "in2")]:
     pins += f'constexpr uint8_t {label}[PUMP_SLOTS] = {{{", ".join(str(p[key]) for p in wiring["pumps"])}}};\n'
+pins += f'constexpr int8_t DEFAULT_PUMP_ENABLE[PUMP_SLOTS] = {{{", ".join(str(p.get("enable", -1)) for p in wiring["pumps"])}}};\n'
+pump_channels = ", ".join(f"'{p['channel']}'" if "channel" in p else "0" for p in wiring["pumps"])
+pins += f'constexpr char DEFAULT_PUMP_CHANNEL[PUMP_SLOTS] = {{{pump_channels}}};\n'
 pins += f'constexpr uint8_t MOTOR_OUTPUT_PINS[] = {{{", ".join(map(str, motor_pins))}}};\n'
 pins += f'constexpr uint8_t SCALE_DATA = {wiring["scale"]["data"]}, SCALE_CLOCK = {wiring["scale"]["clock"]}, EMERGENCY_PIN = {wiring["emergencyStop"]["pin"]};\n}}\n'
 output("firmware/include/HardwarePins.hpp", pins)
@@ -113,7 +120,7 @@ def box(x, y, width, height, label):
 def wire(points, color="#2478aa"):
     svg.append(f'<polyline class="wire" stroke="{color}" points="{points}"/>')
 text(42, 48, f'Code & Cocktails — branchements, révision {wiring["revision"]}', "title")
-text(42, 78, "ATX 12 V / 5 V · ESP32-DevKitC V4 · 4 à 6 × DRV8871 (emplacements 5 et 6 optionnels) · HX711 + cellule de charge")
+text(42, 78, "ATX 12 V / 5 V · ESP32-DevKitC V4 · 2 × DRV8871 + L298N double · HX711 + cellule de charge")
 box(40, 120, 350, 330, "Alimentation PC / ATX")
 for y, value in [(185, "+12 V — jaune → fusibles moteurs"), (225, "+5 V — rouge → F-ESP (1 A)"), (265, "COM — noir → masse commune"), (305, f'PS_ON — vert, broche {power["psOnPin24"]} / 24'), (410, "S1 fermé : rails principaux actifs")]: text(60, y, value)
 wire("390,300 455,300 455,350 390,350", "#427b4c")
@@ -126,26 +133,40 @@ text(610, 182, "5V ← +5 V ATX (via F-ESP)"); text(610, 218, "GND ← COM ATX")
 wire("390,220 545,220 545,177 590,177", "#c44840")
 wire("390,260 560,260 560,213 590,213", "#384853")
 text(610, 257, "Sorties logiques : 3,3 V", "small")
-for index, pump in enumerate(wiring["pumps"]):
+for index, pump in enumerate(p for p in wiring["pumps"] if p["defaultEnabled"]):
     y = 120 + index*132
-    box(1100, y, 400, 112, f'DRV8871 / pompe {pump["number"]}{" (option)" if not pump["defaultEnabled"] else ""}')
-    text(1120, y+63, f'IN1 ← GPIO{pump["in1"]} · dosage')
-    text(1120, y+92, f'IN2 ← GPIO{pump["in2"]} · retour')
-    text(1380, y+61, "VM = +12 V", "small"); text(1380, y+89, "GND = COM", "small")
+    channel = pump.get("channel")
+    name = f"L298N canal {channel}" if channel else "DRV8871"
+    first, second = ("IN3", "IN4") if channel == "B" else ("IN1", "IN2")
+    box(1100, y, 400, 112, f'{name} / pompe {pump["number"]}')
+    text(1120, y+63, f'{first} ← GPIO{pump["in1"]}')
+    text(1120, y+92, f'{second} ← GPIO{pump["in2"]}')
+    if channel:
+        text(1310, y+63, f'EN{channel} ← GPIO{pump["enable"]} (PWM)', "small")
+        text(1310, y+92, "OUT3 / OUT4" if channel == "B" else "OUT1 / OUT2", "small")
+    else:
+        text(1380, y+61, "VM = +12 V", "small"); text(1380, y+89, "GND = COM", "small")
     ey = 285 + index*58
-    text(610, ey, f'P{pump["number"]} : GPIO{pump["in1"]} / GPIO{pump["in2"]}')
+    enable = f' / GPIO{pump["enable"]}' if channel else ""
+    text(610, ey, f'P{pump["number"]} : GPIO{pump["in1"]} / GPIO{pump["in2"]}{enable}')
     wire(f'920,{ey-6} {960+index*24},{ey-6} {960+index*24},{y+58} 1100,{y+58}', ["#2478aa", "#627fba", "#658868", "#ae8858", "#9b77a3", "#b67868"][index % 6])
     svg.append(f'<circle cx="1570" cy="{y+55}" r="32" fill="#e6edf2" stroke="#6e8c9b" stroke-width="2"/>')
     text(1548, y+61, f'M{pump["number"]}', "head")
     wire(f'1500,{y+41} 1539,{y+41}'); wire(f'1500,{y+69} 1539,{y+69}')
-text(1110, 940, f'OUT1 / OUT2 → moteur réversible · retour {wiring["driverControl"]["returnDurationMs"] // 1000} s')
-text(1110, 967, "Un versement + retours parallèles · pause de sens 50 ms", "small")
-text(1110, 993, "VM/GND : 100 nF + ≥100 µF · IN1/IN2 : rappels 10 kΩ", "small")
-text(1110, 1019, f'Pause {wiring["driverControl"]["directionPauseMs"]} ms entre les sens · ILIM selon le moteur', "small")
+box(1100, 670, 490, 170, "Alimentation du L298N · P3 et P4")
+text(1120, 731, "+12 V moteurs protégé · GND commun", "small")
+text(1120, 760, "+5 V logique externe avec cavalier 5V-EN retiré", "small")
+text(1120, 789, "Retirer les cavaliers ENA/ENB · rappels de 10 kΩ vers GND", "small")
+text(1120, 818, "Un module L298N alimente les deux moteurs", "small")
+text(1110, 910, "P5 et P6 optionnelles · choisir des GPIO libres dans Configuration", "small")
+text(1110, 940, f'Retour bouteille {wiring["driverControl"]["returnDurationMs"] // 1000} s · pause de sens {wiring["driverControl"]["directionPauseMs"]} ms', "small")
+text(1110, 967, "Un versement + retours parallèles", "small")
+text(1110, 993, "DRV8871 · VM/GND : 100 nF + ≥100 µF · rappels 10 kΩ", "small")
+text(1110, 1019, "DRV8871 · ILIM selon le moteur", "small")
 text(610, 680, f'HX711 : DT GPIO{wiring["scale"]["data"]}, SCK GPIO{wiring["scale"]["clock"]}')
 text(610, 720, f'Arrêt : GPIO{wiring["emergencyStop"]["pin"]} (NC)')
 box(40, 490, 470, 240, "Distribution des alimentations")
-text(60, 549, "+12 V → contact NC d’arrêt → F1…F6 → VM")
+text(60, 549, "+12 V → arrêt NC → fusibles → pilotes")
 text(60, 585, "+5 V → fusible F-ESP 1 A → broche 5V ESP32")
 text(60, 621, "COM → tous les GND, en étoile côté ATX")
 text(60, 657, "F1…F6 : selon le courant de chaque pompe")
@@ -178,22 +199,30 @@ text(42, 1387, "Les couleurs ATX sont indicatives : vérifier le connecteur. Ne 
 text(42, 1413, "Source : hardware/wiring.json · Régénération : python3 tools/prepare_firmware.py · Ne pas modifier ce dessin à la main.", "small")
 svg.append("</svg>")
 output("hardware/branchements.svg", "\n".join(svg)+"\n")
-rows = "\n".join(f'| Pompe {p["number"]} | GPIO{p["in1"]} | GPIO{p["in2"]} |' for p in wiring["pumps"])
+pump_rows = []
+for pump in wiring["pumps"]:
+    channel = pump.get("channel")
+    first, second = ("IN3", "IN4") if channel == "B" else ("IN1", "IN2")
+    name = f"L298N canal {channel}" if channel else "DRV8871"
+    optional = " (option, paire historique)" if not pump["defaultEnabled"] else ""
+    enable = f'`EN{channel}` ← GPIO{pump["enable"]}' if channel else "—"
+    pump_rows.append(f'| P{pump["number"]}{optional} | {name} | `{first}` ← GPIO{pump["in1"]} | `{second}` ← GPIO{pump["in2"]} | {enable} |')
+rows = "\n".join(pump_rows)
 output("hardware/broches.md", f'''<!-- Généré depuis wiring.json ; ne pas modifier à la main. -->
 # Affectation des broches — révision {wiring["revision"]}
 
-| Driver | IN1 (PWM dosage, bas au retour) | IN2 (bas au dosage, PWM retour) |
-| --- | --- | --- |
+| Pompe | Pilote | Dosage | Retour | PWM séparé |
+| --- | --- | --- | --- | --- |
 {rows}
 
-Les emplacements 5 et 6 sont optionnels. Les GPIO16/17 de la pompe 6 sont
-réservés à cette cible ESP32-WROOM-32 ; ne pas utiliser cette extension sur WROVER.
-Supprimer une pompe dans l’interface ne renumérote aucune autre sortie.
+P5 et P6 sont désactivées en usine. GPIO21 est utilisé par P4 dans le montage
+par défaut. Si tu ajoutes P5, vérifie les GPIO proposés dans Configuration.
+GPIO16 et GPIO17 sont utilisables sur l’ESP32-WROOM-32.
 
 - HX711 DOUT : GPIO{wiring["scale"]["data"]} ; SCK : GPIO{wiring["scale"]["clock"]}.
 - HX711 VCC/VDD : 3,3 V ; GND : COM ; RATE bas : 10 mesures/s.
 - Arrêt NC : GPIO{wiring["emergencyStop"]["pin"]}, rappel externe 10 kΩ vers 3V3, contact vers GND.
-- PWM : {wiring["pwmHz"]} Hz, 8 bits, deux canaux par pompe, un seul versement, retours indépendants en parallèle.
+- PWM à {wiring["pwmHz"]} Hz sur 8 bits. Le DRV8871 reçoit le PWM sur l’entrée du sens choisi. Le L298N reçoit le PWM sur ENA ou ENB.
 - Retour bouteille optionnel : {wiring["driverControl"]["returnDurationMs"] // 1000} s après chaque dose ; pause de {wiring["driverControl"]["directionPauseMs"]} ms avant inversion.
 - ATX : +12 V moteurs, +5 V vers 5V ESP32 ; masse COM commune.
 - S1 maintenu : PS_ON (broche {power["psOnPin24"]}, vert habituel) vers COM (broche {power["comPin24"]}, noir habituel).

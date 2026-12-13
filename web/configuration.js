@@ -32,6 +32,14 @@ export function wiringForPump(pump) {
   return { driver: "drv8871", in1, in2 };
 }
 
+function factoryPumpSettings({ in1, in2, enable, channel }) {
+  const settings = { pwm: 255, flowMlMin: 200 };
+  if (enable !== undefined) {
+    settings.wiring = { driver: "l298n", in1, in2, enable, channel };
+  }
+  return settings;
+}
+
 function wiringPins({ in1, in2, enable }) {
   return enable === undefined ? [in1, in2] : [in1, in2, enable];
 }
@@ -72,7 +80,7 @@ export class BarConfiguration {
         categories: defaultCategories,
         pumps: pumpSlots
           .filter((slot) => slot.defaultEnabled)
-          .map((slot) => ({ number: slot.number, pwm: 255, flowMlMin: 200 })),
+          .map((slot) => ({ number: slot.number, ...factoryPumpSettings(slot) })),
         calibration: this.calibration,
       };
     }
@@ -112,7 +120,7 @@ export class BarConfiguration {
       saved.pumps ??
       pumpSlots
         .filter((slot) => slot.defaultEnabled)
-        .map((slot) => ({ number: slot.number, pwm: 255, flowMlMin: 200 }));
+        .map((slot) => ({ number: slot.number, ...factoryPumpSettings(slot) }));
     if (!Array.isArray(pumps) || pumps.length > MAX_PUMPS) {
       throw new Error("Liste de pompes invalide.");
     }
@@ -327,14 +335,21 @@ export class BarConfiguration {
     }
     const usedPins = new Set(this.pumps.flatMap((pump) => wiringPins(wiringForPump(pump))));
     if (settings === undefined) {
-      settings = { pwm: 255, flowMlMin: 200 };
-      const { in1, in2 } = wiringForPump({ number });
-      if (usedPins.has(in1) || usedPins.has(in2)) {
-        const [first, second] = motorOutputPins.filter((pin) => !usedPins.has(pin));
-        if (second === undefined) {
+      const slot = pumpSlots.find((slot) => slot.number === number);
+      if (!slot) {
+        throw new Error("Pompe inconnue.");
+      }
+      settings = factoryPumpSettings(slot);
+      const preferred = wiringForPump({ number, ...settings });
+      if (wiringPins(preferred).some((pin) => usedPins.has(pin))) {
+        const [in1, in2, enable] = motorOutputPins.filter((pin) => !usedPins.has(pin));
+        if (in2 === undefined) {
           throw new Error("Deux GPIO libres sont nécessaires pour ajouter une pompe.");
         }
-        settings.wiring = { driver: "drv8871", in1: first, in2: second };
+        settings.wiring =
+          preferred.driver === "l298n" && enable !== undefined
+            ? { ...preferred, in1, in2, enable }
+            : { driver: "drv8871", in1, in2 };
       }
     }
     this.validatePump(number, settings);

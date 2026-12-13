@@ -10,16 +10,14 @@ Un appui sur **Avant** ou **Inverse** envoie une impulsion d’une seconde à un
 
 ## Broches et PWM
 
-| Emplacement | Borne IN1 du DRV8871 | Borne IN2 du DRV8871 |
-| --- | --- | --- |
-| P1 | GPIO25 | GPIO26 |
-| P2 | GPIO27 | GPIO14 |
-| P3 | GPIO18 | GPIO19 |
-| P4 | GPIO23 | GPIO13 |
-| P5, option | GPIO21 | GPIO22 |
-| P6, option | GPIO16 | GPIO17 |
+| Emplacement | Pilote | Entrées de direction | PWM séparé |
+| --- | --- | --- | --- |
+| P1 | DRV8871 | GPIO25 → IN1 · GPIO26 → IN2 | — |
+| P2 | DRV8871 | GPIO27 → IN1 · GPIO14 → IN2 | — |
+| P3 | L298N canal A | GPIO18 → IN1 · GPIO19 → IN2 | GPIO4 → ENA |
+| P4 | L298N canal B | GPIO23 → IN3 · GPIO13 → IN4 | GPIO21 → ENB |
 
-Le tableau donne le câblage par défaut. Dans **Branchements des pompes**, chaque pompe peut recevoir son propre pilote et ses GPIO. Pour le L298N, choisir le canal A ou B et la broche d’activation PWM. Le schéma de la pompe sélectionnée affiche les broches en cours de saisie. Les GPIO réservés sont exclus et les doublons sont refusés à l’enregistrement. La station applique le câblage après une écriture NVS réussie, à l’arrêt et file vide. Les réglages antérieurs utilisent le DRV8871 et la paire du manifeste. [Manifeste matériel](../hardware/wiring.json)
+Le tableau donne le câblage par défaut. Dans **Branchements des pompes**, chaque pompe peut recevoir son propre pilote et ses GPIO. Pour le L298N, choisir le canal A ou B et la broche d’activation PWM. Le schéma de la pompe sélectionnée affiche les broches en cours de saisie. Les GPIO réservés sont exclus et les doublons sont refusés à l’enregistrement. La station applique le câblage après une écriture NVS réussie, à l’arrêt et file vide. La migration applique les nouvelles valeurs à P3 et P4 si leur câblage était implicite et leur GPIO d’activation est libre. Les profils déjà renseignés et ceux concernés par un conflit sont conservés. [Manifeste matériel](../hardware/wiring.json)
 
 | Pilote | PWM de l’ESP32 en essai | PWM enregistré pour le service | Démarrage de la pompe |
 | --- | --- | --- | --- |
@@ -30,18 +28,18 @@ Pour le DRV8871, `1` représente environ 0,39 % et `255` représente 100 %. `80`
 
 ### Illustrations de branchement
 
-![Schémas de branchement du DRV8871 et du L298N sur l’emplacement P1](branchements-pilotes.svg)
+![Schémas de branchement du DRV8871 sur P1 et du L298N sur P3](branchements-pilotes.svg)
 
 - **DRV8871**. Le schéma illustre le module de P1. Relier `VM` au +12 V protégé, `GND` à la masse commune de l’alimentation et de l’ESP32, `OUT1` et `OUT2` aux deux fils du moteur. En avant, `IN1` reçoit le PWM et `IN2` est à 0 V. En inverse, `IN1` est à 0 V et `IN2` reçoit le PWM. À l’arrêt, les deux entrées sont à 0 V. [Schéma électrique complet du montage](../hardware/branchements.svg)
-- **L298N, canal A**. L’exemple utilise un module à bornes `+12 V`, `+5 V`, `GND` et cavalier de régulateur `5V-EN`. Retirer `5V-EN` avant de raccorder le +5 V régulé externe à la logique. Relier le +12 V protégé à l’alimentation moteur, les masses ensemble et les deux fils de la pompe à `OUT1` et `OUT2`. Utiliser un module doté des diodes de roue libre. Retirer le cavalier `ENA`, relier `GPIO4` à `ENA` dans l’exemple P1 et ajouter un rappel de 10 kΩ vers `GND` pour garder le canal désactivé au démarrage. `GPIO25` et `GPIO26` sélectionnent le sens via `IN1` et `IN2`. [Fiche ST L298](https://www.st.com/resource/en/datasheet/l298.pdf)
+- **L298N, canal A**. L’exemple utilise un module à bornes `+12 V`, `+5 V`, `GND` et cavalier de régulateur `5V-EN`. Retirer `5V-EN` avant de raccorder le +5 V régulé externe à la logique. Relier le +12 V protégé à l’alimentation moteur, les masses ensemble et les deux fils de la pompe à `OUT1` et `OUT2`. Utiliser un module doté des diodes de roue libre. Retirer le cavalier `ENA`, relier `GPIO4` à `ENA` pour P3 et ajouter un rappel de 10 kΩ vers `GND` pour garder le canal désactivé au démarrage. `GPIO18` et `GPIO19` sélectionnent le sens via `IN1` et `IN2`. [Fiche ST L298](https://www.st.com/resource/en/datasheet/l298.pdf)
 
-| Commande L298N | `IN1` · GPIO25 | `IN2` · GPIO26 | `ENA` · GPIO4 dans l’exemple |
+| Commande L298N sur P3 | `IN1` · GPIO18 | `IN2` · GPIO19 | `ENA` · GPIO4 |
 | --- | --- | --- | --- |
 | Avant | 1 | 0 | PWM |
 | Inverse | 0 | 1 | PWM |
 | Arrêt | 0 | 0 | 0 |
 
-Le firmware désactive `ENA` ou `ENB` avant de changer de direction, puis applique la commande PWM après la pause de 50 ms. `GPIO4` illustre une affectation possible sur P1. Sur le canal B, les bornes correspondantes sont `IN3`, `IN4`, `ENB`, `OUT3` et `OUT4`. Le schéma de Configuration affiche les noms de bornes associés au canal choisi.
+Le firmware désactive `ENA` ou `ENB` avant de changer de direction, puis applique la commande PWM après la pause de 50 ms. Sur le canal B de P4, les bornes correspondantes sont `IN3`, `IN4`, `ENB`, `OUT3` et `OUT4`. Le schéma de Configuration affiche les noms de bornes associés au canal choisi.
 
 ## Recettes sans alcool à ajouter
 
@@ -126,7 +124,7 @@ Le téléchargement peut envelopper la réponse existante de `GET /api/config`. 
 
 ## Critères d’acceptation
 
-- Sur téléphone et sur ordinateur, **Configuration** ouvre les essais, le câblage et les actions de sauvegarde. La sélection de P1 montre GPIO25 et GPIO26. Les cinq autres paires correspondent au manifeste.
+- Sur téléphone et sur ordinateur, **Configuration** ouvre les essais, le câblage et les actions de sauvegarde. Les broches des pompes configurées correspondent aux réglages de la station.
 - Un changement de pilote, de canal ou de GPIO actualise le schéma de la pompe sélectionnée. L’enregistrement refuse les doublons et les GPIO indisponibles. Le câblage enregistré reste actif après redémarrage.
 - À `1` et `255`, chaque essai affiche le PWM sur l’entrée du sens choisi pour le DRV8871 ou sur `ENA` pour le L298N. L’arrêt manuel coupe immédiatement la commande. La fin de l’impulsion coupe la commande, y compris si la connexion est perdue.
 - Le schéma du DRV8871 reprend la masse commune et les six bornes du module de P1. Le schéma du L298N montre les alimentations moteur et logique, les trois GPIO du canal A, la masse commune et les deux fils du moteur. Il indique quels cavaliers retirer.

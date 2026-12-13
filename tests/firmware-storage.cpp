@@ -31,6 +31,7 @@ int main() {
   for (JsonObject pump : legacy["pumps"].as<JsonArray>()) {
     pump.remove("number");
     pump.remove("returnToBottle");
+    pump.remove("wiring");
   }
   for (JsonPair ingredient : legacy["liquids"].as<JsonObject>()) {
     ingredient.value().as<JsonObject>().remove("inCupboard");
@@ -51,6 +52,16 @@ int main() {
   assert(loaded["massToleranceGrams"] == limits::DEFAULT_MASS_TOLERANCE_G);
   assert(loaded["calibration"]["referenceGrams"] == 500);
   assert(loaded["pumps"][2]["number"] == 3);
+  assert(loaded["pumps"][2]["wiring"]["driver"] == "l298n");
+  assert(loaded["pumps"][2]["wiring"]["channel"] == "A");
+  assert(loaded["pumps"][2]["wiring"]["in1"] == 18);
+  assert(loaded["pumps"][2]["wiring"]["in2"] == 19);
+  assert(loaded["pumps"][2]["wiring"]["enable"] == 4);
+  assert(loaded["pumps"][3]["wiring"]["driver"] == "l298n");
+  assert(loaded["pumps"][3]["wiring"]["channel"] == "B");
+  assert(loaded["pumps"][3]["wiring"]["in1"] == 23);
+  assert(loaded["pumps"][3]["wiring"]["in2"] == 13);
+  assert(loaded["pumps"][3]["wiring"]["enable"] == 21);
   assert(loaded["pumps"][0]["returnToBottle"] == true);
   loaded["pumps"][0]["returnToBottle"] = false;
   assert(loaded["libraryRevision"] == 1);
@@ -66,6 +77,7 @@ int main() {
   assert(!reboot.needsMigration());
   assert(afterReboot["revision"] == 8);
   assert(afterReboot["pumps"][0]["returnToBottle"] == false);
+  assert(afterReboot["pumps"][3]["wiring"]["enable"] == 21);
   assert(afterReboot["recipes"][4]["id"] == "python-colada");
   assert(afterReboot["liquids"].size() == 72);
   loaded["liquids"]["ananas"]["inCupboard"] = true;

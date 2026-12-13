@@ -7,11 +7,12 @@ du profil ESP32-S3 de réserve. Le DevKit V4 reste la cible par défaut.
 Cible : ESP32-WROOM-32, 4 Mo de flash ; PlatformIO `esp32dev`, plateforme
 `espressif32@6.12.0` et Arduino-ESP32 2.0.17, ArduinoJson 7.4.2.
 Les dépendances sont épinglées ; cette version utilise l’API LEDC d’Arduino 2.x.
-Le dosage utilise le PWM sur IN1 du DRV8871 et le retour sur IN2, avec l’autre
-entrée basse. Deux canaux LEDC sont réservés par pompe sur la cible WROOM-32.
-Le schéma de configuration est v3. Quatre pompes sont configurées au départ,
-avec six sorties physiques possibles. P6 utilise GPIO16/17 et cible WROOM-32,
-pas WROVER. Les numéros ne changent pas après une suppression.
+Le DRV8871 reçoit le PWM sur IN1 au dosage et sur IN2 au retour, avec l’autre
+entrée basse. Le L298N reçoit le PWM sur ENA ou ENB, avec les entrées de sens
+fixes pendant la rotation. Le schéma de configuration est v3. Le montage initial
+utilise deux DRV8871 pour P1 et P2 et un L298N pour P3 et P4. Les emplacements
+P5 et P6 dépendent des GPIO libres. Les numéros de pompe restent stables.
+[Brochage et schéma](../hardware/broches.md)
 
 ## Compiler et téléverser
 
