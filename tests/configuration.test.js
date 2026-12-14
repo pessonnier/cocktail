@@ -324,7 +324,15 @@ test("Python Colada : catégorie pétillante, composition menthe concentrée/Coc
 function previousLibrary() {
   const saved = new BarConfiguration().snapshot();
   delete saved.libraryRevision;
-  saved.recipes = saved.recipes.filter((item) => item.id !== "python-colada");
+  const added = new Set([
+    "python-colada",
+    "jus-fusion",
+    "pomme-script",
+    "orange-cola",
+    "cola-mint",
+    "cola-merge",
+  ]);
+  saved.recipes = saved.recipes.filter(({ id }) => !added.has(id));
   delete saved.liquids["menthe-concentree"];
   delete saved.liquids["coca-cola"];
   return saved;
@@ -339,7 +347,7 @@ test("nouvelle recette ajoutée aux réglages v3 sans toucher aux doses, pompes 
   assert.deepEqual(config.pumps, old.pumps);
   assert.equal(config.calibration.referenceGrams, 500);
   assert.equal(config.recipes.filter((item) => item.name === "Python Colada").length, 1);
-  assert.equal(config.libraryRevision, 1);
+  assert.equal(config.libraryRevision, 2);
   config.deleteRecipe("python-colada");
   assert.ok(
     !new BarConfiguration(config.snapshot()).recipes.some((item) => item.name === "Python Colada"),

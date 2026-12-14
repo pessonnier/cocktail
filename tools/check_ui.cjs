@@ -133,7 +133,7 @@ async function open({
     },
   ]) {
     const standalone = await open({ fetch });
-    assert.equal(standalone.$("#recipe-count").textContent, "37 recettes");
+    assert.equal(standalone.$("#recipe-count").textContent, "42 recettes");
     assert.match(standalone.$("#catalog-category").textContent, /Pétillantes/);
     assert.match(standalone.$("#catalog-category").textContent, /BdD/);
     assert.equal(standalone.$(".demo-badge").textContent, "Démo");
@@ -160,9 +160,9 @@ async function open({
   assert.equal(dom.window.location.hash, "#configuration");
   assert.match($("#wiring-diagram").textContent, /GPIO25/);
   change("#wiring-pump", "3");
-  assert.match($("#wiring-diagram").textContent, /L298N, canal A.*ENA sur GPIO4/);
+  assert.match($("#wiring-diagram").textContent, /L298N, canal A.*ENA sur GPIO21/);
   change("#wiring-pump", "4");
-  assert.match($("#wiring-diagram").textContent, /L298N, canal B.*ENB sur GPIO21/);
+  assert.match($("#wiring-diagram").textContent, /L298N, canal B.*ENB sur GPIO22/);
   change("#wiring-pump", "1");
   change("#wiring-driver", "l298n");
   change("#wiring-channel", "B");

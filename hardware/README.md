@@ -140,8 +140,8 @@ interne utilisable. Ne pas injecter le 12 V sur ce contact logique.
 
 | Pompe | Canal | Entrées de direction | PWM | Sorties moteur |
 | --- | --- | --- | --- | --- |
-| P3 | A | GPIO18 → IN1 · GPIO19 → IN2 | GPIO4 → ENA | OUT1 et OUT2 |
-| P4 | B | GPIO23 → IN3 · GPIO13 → IN4 | GPIO21 → ENB | OUT3 et OUT4 |
+| P3 | A | GPIO18 → IN1 · GPIO19 → IN2 | GPIO21 → ENA | OUT1 et OUT2 |
+| P4 | B | GPIO23 → IN3 · GPIO13 → IN4 | GPIO22 → ENB | OUT3 et OUT4 |
 
 Retirer les cavaliers `ENA` et `ENB` avant de connecter les GPIO. Relier chaque
 entrée `EN` à la masse par 10 kΩ pour maintenir le canal désactivé au démarrage.
@@ -151,9 +151,8 @@ du module et des alimentations.
 
 Au premier démarrage sur la nouvelle version, chaque pompe P3 ou P4 qui utilisait
 le câblage implicite bascule vers son canal L298N si son GPIO d’activation est
-libre. Un câblage configuré explicitement est conservé. Si GPIO21 est déjà
-utilisé, par exemple par une P5 existante, P4 garde ses deux broches et son profil
-DRV8871. Le câblage affiché dans **Configuration** reflète le réglage de la station.
+libre. Un câblage configuré explicitement est conservé. Si le GPIO d’activation est occupé, par exemple par une P5 existante,
+la pompe conserve son câblage DRV8871. Le câblage affiché dans **Configuration** reflète le réglage de la station.
 
 ## Mesure du poids avec HX711
 

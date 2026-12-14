@@ -96,7 +96,25 @@ pins += f'constexpr uint8_t MOTOR_OUTPUT_PINS[] = {{{", ".join(map(str, motor_pi
 pins += f'constexpr uint8_t SCALE_DATA = {wiring["scale"]["data"]}, SCALE_CLOCK = {wiring["scale"]["clock"]}, EMERGENCY_PIN = {wiring["emergencyStop"]["pin"]};\n}}\n'
 output("firmware/include/HardwarePins.hpp", pins)
 output("web/hardware.js", '// Généré depuis hardware/wiring.json par tools/prepare_firmware.py.\nexport const pumpSlots = ' + json.dumps(wiring["pumps"], ensure_ascii=False, separators=(",", ":")) + ';\n' + f'export const motorOutputPins = {motor_pins};\nexport const pumpReturnDurationMs = {wiring["driverControl"]["returnDurationMs"]};\nexport const pumpDirectionPauseMs = {wiring["driverControl"]["directionPauseMs"]};\n')
-result = subprocess.run(["node", "--input-type=module", "-e", 'import {BarConfiguration} from "./web/configuration.js"; import {illustrations} from "./web/illustrations.js"; import {recipes,liquids,LIBRARY_REVISION,PYTHON_COLADA_ID} from "./web/recipes.js"; const recipe=recipes.find(item=>item.id===PYTHON_COLADA_ID); console.log(JSON.stringify({configuration:new BarConfiguration().snapshot(),illustrations,library:{revision:LIBRARY_REVISION,recipe,ingredients:Object.fromEntries(recipe.ingredients.map(dose=>[dose.liquid,liquids[dose.liquid]]))}}));'], cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8")
+result = subprocess.run(["node", "--input-type=module", "-e", """
+import { BarConfiguration } from "./web/configuration.js";
+import { illustrations } from "./web/illustrations.js";
+import { recipes, liquids, categories, PYTHON_COLADA_ID, mixedStationRecipes } from "./web/recipes.js";
+const configuration = new BarConfiguration().snapshot();
+const assignments = { pomme: 1, orange: 2, menthe: 3, "coca-cola": 4 };
+for (const [id, ingredient] of Object.entries(configuration.liquids)) {
+  ingredient.pump = assignments[id] ?? null;
+}
+const library = [
+  [1, [recipes.find(item => item.id === PYTHON_COLADA_ID)]],
+  [2, mixedStationRecipes],
+].map(([revision, recipes]) => ({
+  revision, recipes, categories,
+  ingredients: Object.fromEntries(recipes.flatMap(recipe =>
+    recipe.ingredients.map(({ liquid }) => [liquid, { ...liquids[liquid], pump: null }]))),
+}));
+console.log(JSON.stringify({ configuration, illustrations, library }));
+"""], cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8")
 catalog = json.loads(result.stdout)
 config_json = json.dumps(catalog["configuration"], ensure_ascii=False, separators=(",", ":"))
 illustration_header = '#pragma once\n#include <cstring>\nnamespace cocktail {\n'

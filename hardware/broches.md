@@ -1,12 +1,12 @@
 <!-- Généré depuis wiring.json ; ne pas modifier à la main. -->
-# Affectation des broches — révision 6
+# Affectation des broches — révision 7
 
 | Pompe | Pilote | Dosage | Retour | PWM séparé |
 | --- | --- | --- | --- | --- |
 | P1 | DRV8871 | `IN1` ← GPIO25 | `IN2` ← GPIO26 | — |
 | P2 | DRV8871 | `IN1` ← GPIO27 | `IN2` ← GPIO14 | — |
-| P3 | L298N canal A | `IN1` ← GPIO18 | `IN2` ← GPIO19 | `ENA` ← GPIO4 |
-| P4 | L298N canal B | `IN3` ← GPIO23 | `IN4` ← GPIO13 | `ENB` ← GPIO21 |
+| P3 | L298N canal A | `IN1` ← GPIO18 | `IN2` ← GPIO19 | `ENA` ← GPIO21 |
+| P4 | L298N canal B | `IN3` ← GPIO23 | `IN4` ← GPIO13 | `ENB` ← GPIO22 |
 | P5 (option, paire historique) | DRV8871 | `IN1` ← GPIO21 | `IN2` ← GPIO22 | — |
 | P6 (option, paire historique) | DRV8871 | `IN1` ← GPIO16 | `IN2` ← GPIO17 | — |
 

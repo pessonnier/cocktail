@@ -93,8 +93,83 @@ export const liquids = Object.fromEntries(
   ]),
 );
 
-export const LIBRARY_REVISION = 1;
+export const LIBRARY_REVISION = 2;
 export const PYTHON_COLADA_ID = "python-colada";
+export const mixedStationRecipes = [
+  {
+    id: "jus-fusion",
+    name: "Jus Fusion",
+    code: "json",
+    family: "fruit",
+    tag: "Pomme & orange",
+    color: "orange",
+    description: "Fruité, avec une pointe d’acidité",
+    illustration: "highball",
+    ingredients: [
+      { liquid: "pomme", grams: 100 },
+      { liquid: "orange", grams: 80 },
+    ],
+  },
+  {
+    id: "pomme-script",
+    name: "Pomme Script",
+    code: "py",
+    family: "fruit",
+    tag: "Pomme & menthe",
+    color: "green",
+    description: "Doux et légèrement mentholé",
+    illustration: "highball",
+    ingredients: [
+      { liquid: "pomme", grams: 160 },
+      { liquid: "menthe", grams: 6 },
+    ],
+  },
+  {
+    id: "orange-cola",
+    name: "Orange Cola",
+    code: "java",
+    family: "fizz",
+    tag: "Orange & cola",
+    color: "orange",
+    description: "Pétillant, avec un goût d’orange bien présent",
+    illustration: "collins",
+    ingredients: [
+      { liquid: "orange", grams: 65 },
+      { liquid: "coca-cola", grams: 115 },
+    ],
+  },
+  {
+    id: "cola-mint",
+    name: "Cola Mint",
+    code: "css",
+    family: "fizz",
+    tag: "Menthe & cola",
+    color: "green",
+    description: "Cola avec une touche de menthe",
+    illustration: "cola-mint",
+    ingredients: [
+      { liquid: "menthe", grams: 5 },
+      { liquid: "coca-cola", grams: 170 },
+    ],
+  },
+  {
+    id: "cola-merge",
+    name: "Cola Merge",
+    code: "js",
+    family: "fizz",
+    tag: "Jus, menthe & cola",
+    color: "red",
+    description: "Agrumes, pomme et menthe légère",
+    illustration: "collins",
+    ingredients: [
+      { liquid: "pomme", grams: 45 },
+      { liquid: "orange", grams: 65 },
+      { liquid: "menthe", grams: 6 },
+      { liquid: "coca-cola", grams: 90 },
+    ],
+  },
+];
+
 export const recipes = [
   {
     id: "java",
@@ -494,8 +569,10 @@ recipes.push(
     ingredients: doses.map(([liquid, grams]) => ({ liquid, grams })),
   })),
 );
+recipes.push(...mixedStationRecipes);
+
 for (const recipe of recipes) {
-  recipe.illustration = defaultIllustration(recipe.id);
+  recipe.illustration ??= defaultIllustration(recipe.id);
 }
 export const totalMass = (recipe) => recipe.ingredients.reduce((sum, item) => sum + item.grams, 0);
 

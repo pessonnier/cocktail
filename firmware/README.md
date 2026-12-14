@@ -14,6 +14,13 @@ utilise deux DRV8871 pour P1 et P2 et un L298N pour P3 et P4. Les emplacements
 P5 et P6 dépendent des GPIO libres. Les numéros de pompe restent stables.
 [Brochage et schéma](../hardware/broches.md)
 
+La configuration d’usine affecte P1 au jus de pomme, P2 au jus d’orange, P3 au
+sirop de menthe et P4 au Coca-Cola. Le canal A du L298N utilise GPIO21 pour ENA
+et le canal B utilise GPIO22 pour ENB. Le catalogue contient Jus Fusion,
+Pomme Script, Orange Cola, Cola Mint et Cola Merge. Sur une carte configurée,
+les affectations et le câblage explicite sont relus depuis la NVS. Vérifier
+ces réglages dans l’interface avant d’alimenter les moteurs.
+
 ## Compiler et téléverser
 
 Après l’installation des outils, débrancher le +5 V ATX de la carte avant de

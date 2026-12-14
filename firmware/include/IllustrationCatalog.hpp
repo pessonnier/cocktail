@@ -70,6 +70,11 @@ inline const char* defaultIllustrationFor(const char* recipeId) {
   if (recipeId && std::strcmp(recipeId, "virgin-colada") == 0) return "smoothie";
   if (recipeId && std::strcmp(recipeId, "citronnade") == 0) return "carafe";
   if (recipeId && std::strcmp(recipeId, "diabolo-menthe") == 0) return "highball";
+  if (recipeId && std::strcmp(recipeId, "jus-fusion") == 0) return "highball";
+  if (recipeId && std::strcmp(recipeId, "pomme-script") == 0) return "highball";
+  if (recipeId && std::strcmp(recipeId, "orange-cola") == 0) return "collins";
+  if (recipeId && std::strcmp(recipeId, "cola-mint") == 0) return "cola-mint";
+  if (recipeId && std::strcmp(recipeId, "cola-merge") == 0) return "collins";
   return "highball";
 }
 }

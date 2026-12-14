@@ -14,8 +14,8 @@ Un appui sur **Avant** ou **Inverse** envoie une impulsion d’une seconde à un
 | --- | --- | --- | --- |
 | P1 | DRV8871 | GPIO25 → IN1 · GPIO26 → IN2 | — |
 | P2 | DRV8871 | GPIO27 → IN1 · GPIO14 → IN2 | — |
-| P3 | L298N canal A | GPIO18 → IN1 · GPIO19 → IN2 | GPIO4 → ENA |
-| P4 | L298N canal B | GPIO23 → IN3 · GPIO13 → IN4 | GPIO21 → ENB |
+| P3 | L298N canal A | GPIO18 → IN1 · GPIO19 → IN2 | GPIO21 → ENA |
+| P4 | L298N canal B | GPIO23 → IN3 · GPIO13 → IN4 | GPIO22 → ENB |
 
 Le tableau donne le câblage par défaut. Dans **Branchements des pompes**, chaque pompe peut recevoir son propre pilote et ses GPIO. Pour le L298N, choisir le canal A ou B et la broche d’activation PWM. Le schéma de la pompe sélectionnée affiche les broches en cours de saisie. Les GPIO réservés sont exclus et les doublons sont refusés à l’enregistrement. La station applique le câblage après une écriture NVS réussie, à l’arrêt et file vide. La migration applique les nouvelles valeurs à P3 et P4 si leur câblage était implicite et leur GPIO d’activation est libre. Les profils déjà renseignés et ceux concernés par un conflit sont conservés. [Manifeste matériel](../hardware/wiring.json)
 
@@ -31,9 +31,9 @@ Pour le DRV8871, `1` représente environ 0,39 % et `255` représente 100 %. `80`
 ![Schémas de branchement du DRV8871 sur P1 et du L298N sur P3](branchements-pilotes.svg)
 
 - **DRV8871**. Le schéma illustre le module de P1. Relier `VM` au +12 V protégé, `GND` à la masse commune de l’alimentation et de l’ESP32, `OUT1` et `OUT2` aux deux fils du moteur. En avant, `IN1` reçoit le PWM et `IN2` est à 0 V. En inverse, `IN1` est à 0 V et `IN2` reçoit le PWM. À l’arrêt, les deux entrées sont à 0 V. [Schéma électrique complet du montage](../hardware/branchements.svg)
-- **L298N, canal A**. L’exemple utilise un module à bornes `+12 V`, `+5 V`, `GND` et cavalier de régulateur `5V-EN`. Retirer `5V-EN` avant de raccorder le +5 V régulé externe à la logique. Relier le +12 V protégé à l’alimentation moteur, les masses ensemble et les deux fils de la pompe à `OUT1` et `OUT2`. Utiliser un module doté des diodes de roue libre. Retirer le cavalier `ENA`, relier `GPIO4` à `ENA` pour P3 et ajouter un rappel de 10 kΩ vers `GND` pour garder le canal désactivé au démarrage. `GPIO18` et `GPIO19` sélectionnent le sens via `IN1` et `IN2`. [Fiche ST L298](https://www.st.com/resource/en/datasheet/l298.pdf)
+- **L298N, canal A**. L’exemple utilise un module à bornes `+12 V`, `+5 V`, `GND` et cavalier de régulateur `5V-EN`. Retirer `5V-EN` avant de raccorder le +5 V régulé externe à la logique. Relier le +12 V protégé à l’alimentation moteur, les masses ensemble et les deux fils de la pompe à `OUT1` et `OUT2`. Utiliser un module doté des diodes de roue libre. Retirer le cavalier `ENA`, relier `GPIO21` à `ENA` pour P3 et ajouter un rappel de 10 kΩ vers `GND` pour garder le canal désactivé au démarrage. `GPIO18` et `GPIO19` sélectionnent le sens via `IN1` et `IN2`. [Fiche ST L298](https://www.st.com/resource/en/datasheet/l298.pdf)
 
-| Commande L298N sur P3 | `IN1` · GPIO18 | `IN2` · GPIO19 | `ENA` · GPIO4 |
+| Commande L298N sur P3 | `IN1` · GPIO18 | `IN2` · GPIO19 | `ENA` · GPIO21 |
 | --- | --- | --- | --- |
 | Avant | 1 | 0 | PWM |
 | Inverse | 0 | 1 | PWM |
@@ -41,17 +41,22 @@ Pour le DRV8871, `1` représente environ 0,39 % et `255` représente 100 %. `80`
 
 Le firmware désactive `ENA` ou `ENB` avant de changer de direction, puis applique la commande PWM après la pause de 50 ms. Sur le canal B de P4, les bornes correspondantes sont `IN3`, `IN4`, `ENB`, `OUT3` et `OUT4`. Le schéma de Configuration affiche les noms de bornes associés au canal choisi.
 
-## Recettes sans alcool à ajouter
+## Recettes sans alcool
 
-Ajouter ces trois recettes à la catégorie **Pétillantes**. Réutiliser les ingrédients existants `orange`, `pomme`, `menthe` et `coca-cola`. Les masses s’entendent par verre et le Coca-Cola arrive en dernier.
+Les affectations d’usine sont P1 jus de pomme, P2 jus d’orange, P3 sirop de
+menthe et P4 Coca-Cola. La balance dose les quantités en grammes.
 
-| Nom | Extension | Jus d’orange | Jus de pomme | Sirop de menthe | Coca-Cola | Total |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Orange Commit | `.java` | 80 g | 55 g | 8 g | 45 g | 188 g |
-| Pomme Patch | `.py` | 50 g | 100 g | 10 g | 35 g | 195 g |
-| Cola Merge | `.js` | 65 g | 45 g | 6 g | 90 g | 206 g |
+| Nom | Extension | Jus de pomme | Jus d’orange | Sirop de menthe | Coca-Cola |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Jus Fusion | `.json` | 100 | 80 | — | — |
+| Pomme Script | `.py` | 160 | — | 6 | — |
+| Orange Cola | `.java` | — | 65 | — | 115 |
+| Cola Mint | `.css` | — | — | 5 | 170 |
+| Cola Merge | `.js` | 45 | 65 | 6 | 90 |
 
-Le champ **Description et préparation** mentionne le goût dominant et l’ajout du Coca-Cola en dernier. Sur les machines déjà configurées, intégrer les recettes une seule fois via la révision du catalogue. Conserver les recettes, les bouteilles associées et les réglages existants. Une recette reste consultable et indique les ingrédients à raccorder si le service automatique est indisponible.
+La révision 2 du catalogue ajoute ces recettes aux réglages existants si le
+catalogue dispose de la place nécessaire. Les ingrédients déjà affectés
+et le câblage explicite restent propres à la configuration de la station.
 
 ## Sauvegarde et restauration de la machine
 
@@ -79,7 +84,7 @@ Le téléchargement peut envelopper la réponse existante de `GET /api/config`. 
   "configuration": {
     "version": 3,
     "revision": 42,
-    "libraryRevision": 1,
+    "libraryRevision": 2,
     "massToleranceGrams": 0.2,
     "calibration": {
       "zeroRaw": 8370,
@@ -94,27 +99,25 @@ Le téléchargement peut envelopper la réponse existante de `GET /api/config`. 
       { "number": 4, "pwm": 180, "flowMlMin": 200, "returnToBottle": true }
     ],
     "liquids": {
-      "orange": { "name": "Jus d’orange", "group": "Jus", "pump": 1, "inCupboard": false },
-      "pomme": { "name": "Jus de pomme", "group": "Jus", "pump": 2, "inCupboard": false },
+      "orange": { "name": "Jus d’orange", "group": "Jus", "pump": 2, "inCupboard": false },
+      "pomme": { "name": "Jus de pomme", "group": "Jus", "pump": 1, "inCupboard": false },
       "menthe": { "name": "Sirop de menthe", "group": "Sirops", "pump": 3, "inCupboard": false },
       "coca-cola": { "name": "Coca-Cola", "group": "Sodas & eaux", "pump": 4, "inCupboard": false }
     },
     "categories": [{ "id": "fizz", "name": "Pétillantes" }],
     "recipes": [
       {
-        "id": "orange-commit",
-        "name": "Orange Commit",
-        "code": ".java",
+        "id": "orange-cola",
+        "name": "Orange Cola",
+        "code": "java",
         "family": "fizz",
-        "description": "Orange dominante et pointe de menthe. Ajouter le Coca-Cola en dernier.",
+        "description": "Pétillant, avec un goût d’orange bien présent",
         "tag": "",
         "color": "orange",
         "illustration": "highball",
         "ingredients": [
-          { "liquid": "orange", "grams": 80 },
-          { "liquid": "pomme", "grams": 55 },
-          { "liquid": "menthe", "grams": 8 },
-          { "liquid": "coca-cola", "grams": 45 }
+          { "liquid": "orange", "grams": 65 },
+          { "liquid": "coca-cola", "grams": 115 }
         ]
       }
     ]

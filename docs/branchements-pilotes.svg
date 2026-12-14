@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1486" height="624" viewBox="0 0 1486 624" role="img" aria-labelledby="title description">
   <title id="title">Branchements des pilotes de pompe</title>
-  <desc id="description">Pour le DRV8871 de P1, relier GPIO25 à IN1, GPIO26 à IN2 et VM au 12 volts protégé. Pour le canal A du L298N de P3, relier GPIO18 à IN1, GPIO19 à IN2 et GPIO4 à ENA après avoir retiré le cavalier ENA. Relier ENA à la masse par 10 kilo-ohms. Retirer le cavalier 5V-EN pour alimenter la logique avec le 5 volts externe. Les deux modules utilisent une masse commune et relient OUT1 et OUT2 aux deux fils de la pompe.</desc>
+  <desc id="description">Pour le DRV8871 de P1, relier GPIO25 à IN1, GPIO26 à IN2 et VM au 12 volts protégé. Pour le canal A du L298N de P3, relier GPIO18 à IN1, GPIO19 à IN2 et GPIO21 à ENA après avoir retiré le cavalier ENA. Relier ENA à la masse par 10 kilo-ohms. Retirer le cavalier 5V-EN pour alimenter la logique avec le 5 volts externe. Les deux modules utilisent une masse commune et relient OUT1 et OUT2 aux deux fils de la pompe.</desc>
   <style>
     text { font-family: system-ui, sans-serif; fill: #14283b; }
     .title { font-size: 30px; font-weight: 750; }
@@ -98,7 +98,7 @@
     <text class="brand" x="69" y="304">ESP32</text>
     <text class="pin" x="69" y="330">GPIO18</text>
     <text class="pin" x="69" y="361">GPIO19</text>
-    <text class="pin" x="69" y="392">GPIO4</text>
+    <text class="pin" x="69" y="392">GPIO21</text>
     <text class="pin" x="142" y="424" text-anchor="middle">GND</text>
 
     <rect x="316" y="245" width="196" height="191" rx="10" fill="#f2f7fc" stroke="#9db6cc" />
@@ -150,6 +150,6 @@
     <text class="note" x="306" y="553">IN1 = 0 · IN2 = 1 · ENA = PWM</text>
     <text class="label" x="543" y="531">Arrêt</text>
     <text class="note" x="543" y="553">ENA = 0</text>
-    <text class="note" x="53" y="586">P4 utilise le canal B avec GPIO23 → IN3, GPIO13 → IN4, GPIO21 → ENB.</text>
+    <text class="note" x="53" y="586">P4 utilise le canal B avec GPIO23 → IN3, GPIO13 → IN4, GPIO22 → ENB.</text>
   </g>
 </svg>

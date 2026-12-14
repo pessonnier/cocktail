@@ -1,4 +1,11 @@
-import { recipes, liquids, categories, LIBRARY_REVISION, PYTHON_COLADA_ID } from "./recipes.js";
+import {
+  recipes,
+  liquids,
+  categories,
+  LIBRARY_REVISION,
+  PYTHON_COLADA_ID,
+  mixedStationRecipes,
+} from "./recipes.js";
 const normalized = (name) => String(name).trim().toLocaleLowerCase("fr");
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const freeId = (id, used) => {
@@ -10,14 +17,14 @@ const freeId = (id, used) => {
   return candidate;
 };
 
-/** Ajout de contenu une seule fois ; une suppression volontaire ne le réintroduit pas. */
-export function updateLibrary(saved) {
-  if ((saved.libraryRevision ?? 0) >= LIBRARY_REVISION) {
-    return saved;
+function addRecipe(next, source, revision) {
+  const index = next.recipes.findIndex(
+    (recipe) => normalized(recipe.name) === normalized(source.name),
+  );
+  if (index >= 0 && revision > 1) {
+    return;
   }
-  const next = copy(saved);
-  next.categories ??= copy(categories);
-  const template = copy(recipes.find((recipe) => recipe.id === PYTHON_COLADA_ID));
+  const template = copy(source);
   for (const dose of template.ingredients) {
     const ingredient = liquids[dose.liquid];
     const existing = Object.entries(next.liquids).find(
@@ -27,32 +34,52 @@ export function updateLibrary(saved) {
       dose.liquid = existing[0];
     } else {
       const id = freeId(dose.liquid, (value) => Object.hasOwn(next.liquids, value));
-      next.liquids[id] = copy(ingredient);
+      next.liquids[id] = { ...ingredient, pump: null };
       dose.liquid = id;
     }
   }
+  const sourceCategory = categories.find((category) => category.id === template.family);
   let category = next.categories.find(
-    (item) => normalized(item.name) === normalized("Pétillantes"),
+    (item) => normalized(item.name) === normalized(sourceCategory.name),
   );
   if (!category) {
     category = {
-      id: freeId("fizz", (id) => next.categories.some((item) => item.id === id)),
-      name: "Pétillantes",
+      ...sourceCategory,
+      id: freeId(sourceCategory.id, (id) => next.categories.some((item) => item.id === id)),
     };
     next.categories.push(category);
   }
   template.family = category.id;
-  const index = next.recipes.findIndex(
-    (recipe) => normalized(recipe.name) === normalized(template.name),
-  );
   template.id =
     index >= 0
       ? next.recipes[index].id
       : freeId(template.id, (id) => next.recipes.some((item) => item.id === id));
   if (index >= 0) {
     next.recipes[index] = { ...next.recipes[index], ...template };
-  } else {
+  } else if (revision === 1) {
     next.recipes.splice(Math.min(4, next.recipes.length), 0, template);
+  } else {
+    next.recipes.push(template);
+  }
+}
+
+/** Ajout de contenu une seule fois ; une suppression volontaire ne le réintroduit pas. */
+export function updateLibrary(saved) {
+  const revision = saved.libraryRevision ?? 0;
+  if (revision >= LIBRARY_REVISION) {
+    return saved;
+  }
+  const next = copy(saved);
+  next.categories ??= copy(categories);
+  if (revision < 1) {
+    addRecipe(
+      next,
+      recipes.find((recipe) => recipe.id === PYTHON_COLADA_ID),
+      1,
+    );
+  }
+  for (const recipe of mixedStationRecipes) {
+    addRecipe(next, recipe, 2);
   }
   next.libraryRevision = LIBRARY_REVISION;
   const bytes = [...JSON.stringify(next)].reduce((size, char) => {

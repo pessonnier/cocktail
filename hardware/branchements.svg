@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1660" height="1480" viewBox="0 0 1660 1480"><rect width="1660" height="1480" fill="#f7fafb"/><style>text{font-family:Arial,sans-serif;fill:#203442;font-size:17px}.title{font-size:30px;font-weight:bold}.head{font-size:21px;font-weight:bold}.small{font-size:15px}.wire{fill:none;stroke-width:3;stroke-linejoin:round}.box{fill:white;stroke:#9aafb9;stroke-width:2}</style>
-<text x="42" y="48" class="title">Code &amp; Cocktails — branchements, révision 6</text>
+<text x="42" y="48" class="title">Code &amp; Cocktails — branchements, révision 7</text>
 <text x="42" y="78" class="">ATX 12 V / 5 V · ESP32-DevKitC V4 · 2 × DRV8871 + L298N double · HX711 + cellule de charge</text>
 <rect class="box" x="40" y="120" width="350" height="330" rx="12"/>
 <text x="58" y="152" class="head">Alimentation PC / ATX</text>
@@ -49,9 +49,9 @@
 <text x="1118" y="416" class="head">L298N canal A / pompe 3</text>
 <text x="1120" y="447" class="">IN1 ← GPIO18</text>
 <text x="1120" y="476" class="">IN2 ← GPIO19</text>
-<text x="1310" y="447" class="small">ENA ← GPIO4 (PWM)</text>
+<text x="1310" y="447" class="small">ENA ← GPIO21 (PWM)</text>
 <text x="1310" y="476" class="small">OUT1 / OUT2</text>
-<text x="610" y="401" class="">P3 : GPIO18 / GPIO19 / GPIO4</text>
+<text x="610" y="401" class="">P3 : GPIO18 / GPIO19 / GPIO21</text>
 <polyline class="wire" stroke="#658868" points="920,395 1008,395 1008,442 1100,442"/>
 <circle cx="1570" cy="439" r="32" fill="#e6edf2" stroke="#6e8c9b" stroke-width="2"/>
 <text x="1548" y="445" class="head">M3</text>
@@ -61,9 +61,9 @@
 <text x="1118" y="548" class="head">L298N canal B / pompe 4</text>
 <text x="1120" y="579" class="">IN3 ← GPIO23</text>
 <text x="1120" y="608" class="">IN4 ← GPIO13</text>
-<text x="1310" y="579" class="small">ENB ← GPIO21 (PWM)</text>
+<text x="1310" y="579" class="small">ENB ← GPIO22 (PWM)</text>
 <text x="1310" y="608" class="small">OUT3 / OUT4</text>
-<text x="610" y="459" class="">P4 : GPIO23 / GPIO13 / GPIO21</text>
+<text x="610" y="459" class="">P4 : GPIO23 / GPIO13 / GPIO22</text>
 <polyline class="wire" stroke="#ae8858" points="920,453 1032,453 1032,574 1100,574"/>
 <circle cx="1570" cy="571" r="32" fill="#e6edf2" stroke="#6e8c9b" stroke-width="2"/>
 <text x="1548" y="577" class="head">M4</text>

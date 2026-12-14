@@ -120,17 +120,19 @@ inline JsonObjectConst pumpSettings(JsonVariantConst pumps, int number) {
   }
   return JsonObjectConst();
 }
-inline bool updateLibrary(JsonDocument& doc) {
-  if (doc["version"] != 3 || doc["libraryRevision"].as<uint32_t>() >= 1 ||
-      !doc["liquids"].is<JsonObject>() || !doc["recipes"].is<JsonArray>() ||
-      !doc["categories"].is<JsonArray>()) {
-    return false;
+inline void addLibraryRecipe(JsonDocument& next, JsonObject recipe, JsonObjectConst addition) {
+  const auto revision = addition["revision"].as<uint32_t>();
+  JsonObject existing;
+  for (JsonObject candidate : next["recipes"].as<JsonArray>()) {
+    if (foldedName(candidate["name"].as<const char*>()) ==
+        foldedName(recipe["name"].as<const char*>())) {
+      existing = candidate;
+      break;
+    }
   }
-  JsonDocument next = doc, addition;
-  if (deserializeJson(addition, LIBRARY_ADDITIONS_JSON)) {
-    return false;
+  if (!existing.isNull() && revision > 1) {
+    return;
   }
-  JsonObject recipe = addition["recipe"].as<JsonObject>();
   JsonArray doses = recipe["ingredients"].as<JsonArray>();
   for (JsonObject dose : doses) {
     std::string sourceId = dose["liquid"].as<const char*>();
@@ -152,15 +154,26 @@ inline bool updateLibrary(JsonDocument& doc) {
     }
     dose["liquid"] = id;
   }
+  const std::string sourceFamily = recipe["family"].as<const char*>();
+  const char* familyName = nullptr;
+  for (JsonObjectConst category : addition["categories"].as<JsonArrayConst>()) {
+    if (category["id"] == sourceFamily) {
+      familyName = category["name"].as<const char*>();
+      break;
+    }
+  }
+  if (!familyName) {
+    return;
+  }
   std::string family;
   for (JsonObjectConst category : next["categories"].as<JsonArrayConst>()) {
-    if (foldedName(category["name"].as<const char*>()) == foldedName("Pétillantes")) {
+    if (foldedName(category["name"].as<const char*>()) == foldedName(familyName)) {
       family = category["id"].as<const char*>();
       break;
     }
   }
   if (family.empty()) {
-    family = "fizz";
+    family = sourceFamily;
     for (int suffix = 2;; suffix++) {
       bool occupied = false;
       for (JsonObjectConst category : next["categories"].as<JsonArrayConst>()) {
@@ -171,21 +184,13 @@ inline bool updateLibrary(JsonDocument& doc) {
       if (!occupied) {
         break;
       }
-      family = "fizz-" + std::to_string(suffix);
+      family = sourceFamily + "-" + std::to_string(suffix);
     }
     JsonObject category = next["categories"].add<JsonObject>();
     category["id"] = family;
-    category["name"] = "Pétillantes";
+    category["name"] = familyName;
   }
   recipe["family"] = family;
-  JsonObject existing;
-  for (JsonObject candidate : next["recipes"].as<JsonArray>()) {
-    if (foldedName(candidate["name"].as<const char*>()) ==
-        foldedName(recipe["name"].as<const char*>())) {
-      existing = candidate;
-      break;
-    }
-  }
   if (!existing.isNull()) {
     recipe["id"] = existing["id"];
     for (JsonPair item : recipe) {
@@ -206,6 +211,10 @@ inline bool updateLibrary(JsonDocument& doc) {
       id = base + "-" + std::to_string(suffix);
     }
     recipe["id"] = id;
+    if (revision > 1) {
+      next["recipes"].as<JsonArray>().add(recipe);
+      return;
+    }
     JsonDocument reordered;
     JsonArray ordered = reordered.to<JsonArray>();
     int index = 0;
@@ -220,7 +229,31 @@ inline bool updateLibrary(JsonDocument& doc) {
     }
     next["recipes"].set(ordered);
   }
-  next["libraryRevision"] = addition["revision"];
+}
+
+inline bool updateLibrary(JsonDocument& doc) {
+  if (doc["version"] != 3 || !doc["liquids"].is<JsonObject>() || !doc["recipes"].is<JsonArray>() ||
+      !doc["categories"].is<JsonArray>()) {
+    return false;
+  }
+  JsonDocument additions;
+  if (deserializeJson(additions, LIBRARY_ADDITIONS_JSON)) {
+    return false;
+  }
+  const auto current = doc["libraryRevision"].as<uint32_t>();
+  if (current >= additions[additions.size() - 1]["revision"].as<uint32_t>()) {
+    return false;
+  }
+  JsonDocument next = doc;
+  for (JsonObject addition : additions.as<JsonArray>()) {
+    if (current < addition["revision"].as<uint32_t>()) {
+      const JsonArray recipes = addition["recipes"].as<JsonArray>();
+      for (JsonObject recipe : recipes) {
+        addLibraryRecipe(next, recipe, addition);
+      }
+      next["libraryRevision"] = addition["revision"];
+    }
+  }
   if (next.overflowed() || next["liquids"].size() > 120 || next["recipes"].size() > 100 ||
       next["categories"].size() > 32 || measureJson(next) > MAX_CONFIG_BYTES) {
     return false;

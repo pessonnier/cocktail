@@ -126,6 +126,8 @@ nombre d’échantillons, leur variation brute et les actions disponibles. Les
 - `libraryRevision` est un entier non négatif à préserver dans les instantanés.
   La révision 1 ajoute Python Colada (10 g de menthe concentrée, 170 g de
   Coca-Cola) aux configurations antérieures, une seule fois.
+  La révision 2 ajoute les cinq recettes pomme, orange, menthe et Coca-Cola
+  en conservant les affectations et les recettes présentes.
 
 Les fichiers web et le firmware doivent être mis à jour ensemble. Les anciennes
 configurations NVS v2 sont migrées au démarrage avant de reprendre le service.

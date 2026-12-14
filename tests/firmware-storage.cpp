@@ -56,15 +56,15 @@ int main() {
   assert(loaded["pumps"][2]["wiring"]["channel"] == "A");
   assert(loaded["pumps"][2]["wiring"]["in1"] == 18);
   assert(loaded["pumps"][2]["wiring"]["in2"] == 19);
-  assert(loaded["pumps"][2]["wiring"]["enable"] == 4);
+  assert(loaded["pumps"][2]["wiring"]["enable"] == 21);
   assert(loaded["pumps"][3]["wiring"]["driver"] == "l298n");
   assert(loaded["pumps"][3]["wiring"]["channel"] == "B");
   assert(loaded["pumps"][3]["wiring"]["in1"] == 23);
   assert(loaded["pumps"][3]["wiring"]["in2"] == 13);
-  assert(loaded["pumps"][3]["wiring"]["enable"] == 21);
+  assert(loaded["pumps"][3]["wiring"]["enable"] == 22);
   assert(loaded["pumps"][0]["returnToBottle"] == true);
   loaded["pumps"][0]["returnToBottle"] = false;
-  assert(loaded["libraryRevision"] == 1);
+  assert(loaded["libraryRevision"] == 2);
   assert(loaded["recipes"][4]["id"] == "python-colada");
   assert(loaded["recipes"][4]["illustration"] == "cola-mint");
   loaded["revision"] = 8;
@@ -77,7 +77,7 @@ int main() {
   assert(!reboot.needsMigration());
   assert(afterReboot["revision"] == 8);
   assert(afterReboot["pumps"][0]["returnToBottle"] == false);
-  assert(afterReboot["pumps"][3]["wiring"]["enable"] == 21);
+  assert(afterReboot["pumps"][3]["wiring"]["enable"] == 22);
   assert(afterReboot["recipes"][4]["id"] == "python-colada");
   assert(afterReboot["liquids"].size() == 72);
   loaded["liquids"]["ananas"]["inCupboard"] = true;

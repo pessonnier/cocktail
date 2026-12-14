@@ -1,5 +1,5 @@
 {
-  "revision": 6,
+  "revision": 7,
   "board": "ESP32-DevKitC V4 / ESP32-WROOM-32, flash 4 Mo",
   "wifiSsid": "Code-Cocktails",
   "pwmHz": 20000,
@@ -28,7 +28,7 @@
       "number": 3,
       "in1": 18,
       "in2": 19,
-      "enable": 4,
+      "enable": 21,
       "channel": "A",
       "defaultEnabled": true
     },
@@ -36,7 +36,7 @@
       "number": 4,
       "in1": 23,
       "in2": 13,
-      "enable": 21,
+      "enable": 22,
       "channel": "B",
       "defaultEnabled": true
     },
