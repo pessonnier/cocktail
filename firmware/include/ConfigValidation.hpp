@@ -231,6 +231,29 @@ inline void addLibraryRecipe(JsonDocument& next, JsonObject recipe, JsonObjectCo
   }
 }
 
+inline void updateFactoryPumpAssignments(JsonDocument& doc, JsonObjectConst assignments) {
+  if (assignments.isNull() || doc["pumps"].size() != 4) {
+    return;
+  }
+  const auto liquids = doc["liquids"].as<JsonObject>();
+  for (JsonPairConst assignment : assignments) {
+    const JsonObjectConst liquid = liquids[assignment.key()].as<JsonObjectConst>();
+    const auto pump = liquid["pump"];
+    if (liquid["name"] != assignment.value()["name"] || pump.isUnbound() ||
+        pump != assignment.value()["before"]) {
+      return;
+    }
+  }
+  for (JsonPair liquid : liquids) {
+    if (!liquid.value()["pump"].isNull() && assignments[liquid.key()].isNull()) {
+      return;
+    }
+  }
+  for (JsonPairConst assignment : assignments) {
+    liquids[assignment.key()]["pump"].set(assignment.value()["after"]);
+  }
+}
+
 inline bool updateLibrary(JsonDocument& doc) {
   if (doc["version"] != 3 || !doc["liquids"].is<JsonObject>() || !doc["recipes"].is<JsonArray>() ||
       !doc["categories"].is<JsonArray>()) {
@@ -251,6 +274,7 @@ inline bool updateLibrary(JsonDocument& doc) {
       for (JsonObject recipe : recipes) {
         addLibraryRecipe(next, recipe, addition);
       }
+      updateFactoryPumpAssignments(next, addition["pumpAssignments"].as<JsonObjectConst>());
       next["libraryRevision"] = addition["revision"];
     }
   }

@@ -128,6 +128,8 @@ nombre d’échantillons, leur variation brute et les actions disponibles. Les
   Coca-Cola) aux configurations antérieures, une seule fois.
   La révision 2 ajoute les cinq recettes pomme, orange, menthe et Coca-Cola
   en conservant les affectations et les recettes présentes.
+  La révision 3 du firmware met à jour les affectations seulement si les
+  quatre pompes utilisent encore la combinaison d’origine.
 
 Les fichiers web et le firmware doivent être mis à jour ensemble. Les anciennes
 configurations NVS v2 sont migrées au démarrage avant de reprendre le service.

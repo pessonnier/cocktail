@@ -102,6 +102,13 @@ import { illustrations } from "./web/illustrations.js";
 import { recipes, liquids, categories, PYTHON_COLADA_ID, mixedStationRecipes } from "./web/recipes.js";
 const configuration = new BarConfiguration().snapshot();
 const assignments = { pomme: 1, orange: 2, menthe: 3, "coca-cola": 4 };
+const migration = Object.fromEntries(
+  Object.entries(liquids)
+    .filter(([id, ingredient]) => ingredient.pump !== null || Object.hasOwn(assignments, id))
+    .map(([id, ingredient]) => [id, {
+      name: ingredient.name, before: ingredient.pump, after: assignments[id] ?? null,
+    }]),
+);
 for (const [id, ingredient] of Object.entries(configuration.liquids)) {
   ingredient.pump = assignments[id] ?? null;
 }
@@ -113,6 +120,8 @@ const library = [
   ingredients: Object.fromEntries(recipes.flatMap(recipe =>
     recipe.ingredients.map(({ liquid }) => [liquid, { ...liquids[liquid], pump: null }]))),
 }));
+library.push({ revision: 3, pumpAssignments: migration });
+configuration.libraryRevision = library.at(-1).revision;
 console.log(JSON.stringify({ configuration, illustrations, library }));
 """], cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8")
 catalog = json.loads(result.stdout)

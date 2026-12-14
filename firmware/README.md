@@ -18,8 +18,10 @@ La configuration d’usine affecte P1 au jus de pomme, P2 au jus d’orange, P3 
 sirop de menthe et P4 au Coca-Cola. Le canal A du L298N utilise GPIO21 pour ENA
 et le canal B utilise GPIO22 pour ENB. Le catalogue contient Jus Fusion,
 Pomme Script, Orange Cola, Cola Mint et Cola Merge. Sur une carte configurée,
-les affectations et le câblage explicite sont relus depuis la NVS. Vérifier
-ces réglages dans l’interface avant d’alimenter les moteurs.
+la migration remplace une seule fois les quatre affectations d’origine si la
+station utilise encore exactement P1 orange, P2 grenadine, P3 tonic et P4
+citron. Les affectations personnalisées, le câblage explicite et l’étalonnage
+sont conservés. Vérifier les réglages avant d’alimenter les moteurs.
 
 ## Compiler et téléverser
 

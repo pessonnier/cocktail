@@ -110,7 +110,7 @@ int main() {
   value["recipes"][0]["ingredients"][0]["grams"] = 91;
   value["calibration"]["referenceGrams"] = 500;
   assert(upgradeConfig(value));
-  assert(value["libraryRevision"] == 2);
+  assert(value["libraryRevision"] == 3);
   assert(value["liquids"].size() == 72 && value["recipes"].size() == 42);
   assert(value["recipes"][4]["id"] == "python-colada");
   assert(value["recipes"][4]["family"] == "fizz");

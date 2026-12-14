@@ -64,7 +64,7 @@ int main() {
   assert(loaded["pumps"][3]["wiring"]["enable"] == 22);
   assert(loaded["pumps"][0]["returnToBottle"] == true);
   loaded["pumps"][0]["returnToBottle"] = false;
-  assert(loaded["libraryRevision"] == 2);
+  assert(loaded["libraryRevision"] == 3);
   assert(loaded["recipes"][4]["id"] == "python-colada");
   assert(loaded["recipes"][4]["illustration"] == "cola-mint");
   loaded["revision"] = 8;
@@ -110,6 +110,52 @@ int main() {
   assert(!damaged.load(unavailable));
   assert(damaged.hasStoredData());
   assert(fakeNvs::values == damagedSlots);
+
+  JsonDocument oldAssignments;
+  assert(!deserializeJson(oldAssignments, DEFAULT_CONFIG));
+  oldAssignments["revision"] = 20;
+  oldAssignments["libraryRevision"] = 2;
+  oldAssignments["calibration"]["referenceGrams"] = 500;
+  oldAssignments["pumps"][2]["wiring"]["enable"] = 4;
+  oldAssignments["pumps"][2]["pwm"] = 170;
+  oldAssignments["liquids"]["pomme"]["pump"] = nullptr;
+  oldAssignments["liquids"]["menthe"]["pump"] = nullptr;
+  oldAssignments["liquids"]["coca-cola"]["pump"] = nullptr;
+  oldAssignments["liquids"]["orange"]["pump"] = 1;
+  oldAssignments["liquids"]["grenadine"]["pump"] = 2;
+  oldAssignments["liquids"]["tonic"]["pump"] = 3;
+  oldAssignments["liquids"]["citron"]["pump"] = 4;
+  fakeNvs::values.clear();
+  seed("config-a", oldAssignments);
+  PersistentStore assignmentStore;
+  assert(assignmentStore.begin() && assignmentStore.load(loaded));
+  assert(assignmentStore.needsMigration());
+  assert(loaded["libraryRevision"] == 3);
+  assert(loaded["liquids"]["pomme"]["pump"] == 1);
+  assert(loaded["liquids"]["orange"]["pump"] == 2);
+  assert(loaded["liquids"]["menthe"]["pump"] == 3);
+  assert(loaded["liquids"]["coca-cola"]["pump"] == 4);
+  assert(loaded["liquids"]["grenadine"]["pump"].isNull());
+  assert(loaded["liquids"]["tonic"]["pump"].isNull());
+  assert(loaded["liquids"]["citron"]["pump"].isNull());
+  assert(loaded["calibration"] == oldAssignments["calibration"]);
+  assert(loaded["pumps"] == oldAssignments["pumps"]);
+  assert(loaded["recipes"] == oldAssignments["recipes"]);
+  loaded["revision"] = 21;
+  assert(assignmentStore.save(loaded));
+  PersistentStore assignmentReboot;
+  assert(assignmentReboot.begin() && assignmentReboot.load(afterReboot));
+  assert(!assignmentReboot.needsMigration());
+  assert(afterReboot["liquids"] == loaded["liquids"]);
+
+  auto customAssignments = oldAssignments;
+  customAssignments["liquids"]["citron"]["pump"] = nullptr;
+  customAssignments["liquids"]["menthe"]["pump"] = 4;
+  assert(upgradeConfig(customAssignments));
+  assert(customAssignments["liquids"]["orange"]["pump"] == 1);
+  assert(customAssignments["liquids"]["grenadine"]["pump"] == 2);
+  assert(customAssignments["liquids"]["menthe"]["pump"] == 4);
+  assert(!upgradeConfig(customAssignments));
   std::cout << "PASS: vrai PersistentStore avec NVS simulée, migration v2/v3, retour au slot "
                "valide, redémarrage et échecs d’écriture.\n";
 }
