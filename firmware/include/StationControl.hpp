@@ -242,6 +242,36 @@ class StationControl {
     return true;
   }
 
+  bool canTakeOver(const ScaleObservation& scale) const {
+    if (phase_ == ServicePhase::Fault) {
+      return canResume(scale);
+    }
+    return (phase_ == ServicePhase::Filling || phase_ == ServicePhase::Settling ||
+            phase_ == ServicePhase::Ready) &&
+           tareCaptured_ && !emptySince_ && scale.calibrated && scale.usable() &&
+           !scale.emergency &&
+           scale.grossMass >= glassTare_ - limits::MASS_DROP_G + scale.tolerance &&
+           scale.grossMass + scale.tolerance <= limits::MAX_GROSS_G;
+  }
+
+  bool takeOver(const ScaleObservation& scale) {
+    if (!canTakeOver(scale)) {
+      return false;
+    }
+    returns_.cancel();
+    if (phase_ != ServicePhase::Ready) {
+      if (phase_ == ServicePhase::Fault) {
+        resume(scale);
+      }
+      recipe_.ingredients[0] = recipe_.ingredients[ingredientIndex_];
+      recipe_.count = 1;
+      ingredientIndex_ = 0;
+      dose_.stopAndMeasure(scale.now);
+      phase_ = ServicePhase::Settling;
+    }
+    return true;
+  }
+
   bool startManual(const ScaleObservation& scale, const RecipePlan& plan) {
     if ((phase_ != ServicePhase::Waiting && phase_ != ServicePhase::Ready) || !tareCaptured_ ||
         !scale.calibrated || !scale.usable() || !scale.stable || !std::isfinite(scale.stableMass) ||

@@ -10,6 +10,8 @@ export function setupManualDose({ machine, configuration, formatMass, onChange, 
   const saveForm = $("#manual-save-form");
   const saveFeedback = $("#manual-save-feedback");
   const saveStatus = $("#manual-save-status");
+  const takeover = $("#manual-takeover");
+  const resume = $("#manual-resume");
   let busy = false;
   let previousPumps;
   let cards = [];
@@ -51,7 +53,9 @@ export function setupManualDose({ machine, configuration, formatMass, onChange, 
       return "Attendez la stabilisation de la masse.";
     }
     if (machine.current && !machine.current.manual) {
-      return "Attendez que la file de commandes soit vide.";
+      return machine.manualTakeoverAvailable
+        ? "Passez en dosage manuel pour garder le verre et arrêter la suite de la recette."
+        : "Attendez que la file de commandes soit vide.";
     }
     return "Posez un verre vide et attendez la tare.";
   }
@@ -99,6 +103,10 @@ export function setupManualDose({ machine, configuration, formatMass, onChange, 
     if (status.textContent !== hint) {
       status.textContent = hint;
     }
+    takeover.hidden = !reachable || !machine.manualTakeoverAvailable;
+    takeover.disabled = busy;
+    resume.hidden = !reachable || machine.phase !== "fault" || !machine.canResume;
+    resume.disabled = busy;
 
     const pumpKey = JSON.stringify(
       pumps.map(({ number, liquidId, name }) => [number, liquidId, name]),
@@ -185,6 +193,8 @@ export function setupManualDose({ machine, configuration, formatMass, onChange, 
       }
     }
   });
+  takeover.addEventListener("click", () => send(() => machine.manualTakeover(machine.current.id)));
+  resume.addEventListener("click", () => send(() => machine.resume(machine.current.id)));
   save.addEventListener("click", () => {
     recipeOrderId = machine.manualRecipeOrderId;
     saveForm.reset();
@@ -193,9 +203,17 @@ export function setupManualDose({ machine, configuration, formatMass, onChange, 
     $("#manual-recipe-ingredients").replaceChildren(
       ...ingredients.map(({ liquid, grams }) => {
         const row = document.createElement("li");
-        const reading = document.createElement("strong");
-        reading.textContent = `${formatMass(grams)} g`;
-        row.append(configuration.liquids[liquid]?.name || liquid, reading);
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "0";
+        input.max = "500";
+        input.step = "0.1";
+        input.required = true;
+        input.dataset.liquid = liquid;
+        input.value = (Math.round(grams * 10) / 10).toString();
+        label.append(`${configuration.liquids[liquid]?.name || liquid} (g)`, input);
+        row.append(label);
         return row;
       }),
     );
@@ -213,7 +231,14 @@ export function setupManualDose({ machine, configuration, formatMass, onChange, 
     event.preventDefault();
     if (!$("#manual-save-confirm").disabled) {
       send(async () => {
-        await machine.saveManualRecipe(recipeOrderId, $("#manual-recipe-name").value.trim());
+        const ingredients = [...saveForm.querySelectorAll("input[data-liquid]")]
+          .map((input) => ({ liquid: input.dataset.liquid, grams: input.valueAsNumber }))
+          .filter(({ grams }) => grams !== 0);
+        await machine.saveManualRecipe(
+          recipeOrderId,
+          $("#manual-recipe-name").value.trim(),
+          ingredients,
+        );
         savedRecipeOrderId = recipeOrderId;
         saveDialog.close();
         onRecipeSaved();

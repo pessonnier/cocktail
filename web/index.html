@@ -266,6 +266,10 @@
             <p>Ajoutez 1, 5 ou 20 g. <strong>−</strong> arrête le versement avant la cible.</p>
           </div>
           <p id="manual-status" role="status"></p>
+          <div class="form-actions">
+            <button id="manual-takeover" class="secondary-button" type="button" hidden>Passer en dosage manuel</button>
+            <button id="manual-resume" class="primary-button" type="button" hidden>Reprendre</button>
+          </div>
           <p id="manual-feedback" class="form-feedback" role="status"></p>
           <p id="manual-empty" class="subtle" hidden>Aucune pompe configurée.</p>
           <ul id="manual-pumps" class="manual-pumps" aria-label="Pompes et masses versées par ingrédient"></ul>
@@ -484,7 +488,8 @@
       <h2 id="manual-save-title">Enregistrer le cocktail</h2>
       <form id="manual-save-form" class="admin-form">
         <label>Nom du cocktail<input id="manual-recipe-name" maxlength="48" autocomplete="off" required /></label>
-        <ul id="manual-recipe-ingredients" aria-label="Masses mesurées"></ul>
+        <p>Les quantités mesurées sont préremplies. Saisissez 0 g pour retirer un ingrédient de la recette.</p>
+        <ul id="manual-recipe-ingredients" aria-label="Quantités de la recette"></ul>
         <p id="manual-save-feedback" class="form-feedback" role="status"></p>
         <div class="form-actions">
           <button id="manual-save-confirm" class="primary-button" type="submit">Enregistrer la recette</button>

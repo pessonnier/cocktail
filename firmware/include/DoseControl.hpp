@@ -52,7 +52,7 @@ class DoseControl {
     if (!glassPresent) {
       return {0, false, "Verre retiré ou déplacé. Videz-le avant de recommencer."};
     }
-    if (now - start_ > deadline_) {
+    if (!manualStop_ && now - start_ > deadline_) {
       return {0, false, "Durée de dosage dépassée"};
     }
     if (mass < peak_ - dropLimit_) {

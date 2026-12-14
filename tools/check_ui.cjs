@@ -648,13 +648,14 @@ async function open({
         state.motorStates = [{ pump: state.motorStates[0].pump, direction: "reverse", pwm: 120 }];
         result = state;
       } else if (path === "manual/recipe") {
-        assert.deepEqual(body, { orderId: state.manualRecipeOrderId, name: "Cocktail mesuré" });
+        assert.equal(body.orderId, state.manualRecipeOrderId);
+        assert.equal(body.name, "Cocktail mesuré");
         assert.equal(state.manualRecipeAvailable, true);
         const recipe = {
           ...persisted.recipes[0],
           id: "manuel-test",
           name: body.name,
-          ingredients: copy(state.manualMasses),
+          ingredients: copy(body.ingredients),
         };
         persisted.recipes.push(recipe);
         persisted.revision++;
@@ -960,13 +961,16 @@ async function open({
   await device.tick();
   await device.click("#manual-save");
   assert.equal(device.$("#manual-save-dialog").open, true);
-  assert.match(device.$("#manual-recipe-ingredients").textContent, /7,5 g/);
-  assert.match(device.$("#manual-recipe-ingredients").textContent, /5,5 g/);
+  const firstMass = `#manual-recipe-ingredients [data-liquid="${firstLiquid}"]`;
+  const secondMass = `#manual-recipe-ingredients [data-liquid="${secondLiquid}"]`;
+  assert.equal(device.$(firstMass).valueAsNumber, 7.5);
+  assert.equal(device.$(secondMass).valueAsNumber, 5.5);
+  device.fill(firstMass, "8.2");
   device.fill("#manual-recipe-name", "Cocktail mesuré");
   await device.submit("#manual-save-form");
   assert.equal(device.$("#manual-save-dialog").open, false);
   assert.deepEqual(persisted.recipes.at(-1).ingredients, [
-    { liquid: firstLiquid, grams: 7.5 },
+    { liquid: firstLiquid, grams: 8.2 },
     { liquid: secondLiquid, grams: 5.5 },
   ]);
   assert.equal(device.$("#manual-saved-recipes").hidden, false);

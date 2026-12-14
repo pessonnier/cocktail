@@ -191,8 +191,11 @@ export class RemoteDispenser {
   resetFault() {
     return this.command("reset-fault");
   }
-  resume() {
-    return this.command("resume");
+  resume(orderId) {
+    return this.command("resume", orderId === undefined ? {} : { orderId });
+  }
+  manualTakeover(orderId) {
+    return this.command("manual/takeover", { orderId });
   }
   manualDose(liquid, grams) {
     return this.command("manual/dose", { liquid, grams });
@@ -200,7 +203,7 @@ export class RemoteDispenser {
   manualFinish(orderId) {
     return this.command("manual/finish", { orderId });
   }
-  saveManualRecipe(orderId, name) {
-    return this.command("manual/recipe", { orderId, name });
+  saveManualRecipe(orderId, name, ingredients) {
+    return this.command("manual/recipe", { orderId, name, ingredients });
   }
 }

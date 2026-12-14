@@ -23,6 +23,7 @@ les GPIO des pompes.
 | `/api/resume`                | POST    | Reprise explicite après absence de débit ou poids instable ; même verre, mesure stable, tare et dose conservées                                                                    |
 | `/api/manual/dose`           | POST    | `{liquid, grams}` de 1 à 500 g ; ingrédient raccordé, verre stable, file libre ou dosage manuel prêt                                                                               |
 | `/api/manual/finish`         | POST    | Coupe le versement manuel en cours et attend une mesure stable pour le comptabiliser                                                                                               |
+| `/api/manual/takeover`       | POST    | `{orderId}` ; arrête le service automatique de la commande de tête, conserve son verre et ses mesures, et laisse les autres commandes en attente |
 | `/api/scale/tolerance`       | POST    | `{massToleranceGrams}` entre 0,05 et 2 g, sauvegardé en NVS ; renvoie `{configuration, state}`                                                                                     |
 | `/api/calibration/start`     | POST    | `{referenceGrams}` entre 10 et 2 000 ; accessible même en cas de défaut, coupe toutes les pompes                                                                                   |
 | `/api/calibration/zero`      | POST    | Capture brute stable du plateau vide                                                                                                                                               |
@@ -61,14 +62,19 @@ leur arrêt. L’annulation d’une commande plus loin dans la file laisse les p
 dans leur état courant.
 
 `canResume` indique si la dose interrompue peut reprendre sur le verre présent.
+`POST /api/resume` accepte `{orderId}` pour viser la commande affichée.
+`manualTakeoverAvailable` autorise le passage en manuel. Le versement est
+arrêté immédiatement et la dose partielle est pesée avant le prochain ajout.
 `POST /api/manual/finish` accepte `{orderId}` pour arrêter le versement désigné.
 Si le versement a changé entre-temps, l’ESP32 renvoie 409.
-`POST /api/manual/recipe` reçoit `{orderId, name}` et renvoie
+`POST /api/manual/recipe` reçoit `{orderId, name, ingredients?}` et renvoie
 `{configuration, state}` après enregistrement en NVS. `manualRecipeOrderId`
 identifie le dernier cumul mesuré. `manualRecipeAvailable` indique si ce cumul
-est prêt à être enregistré et si les pompes sont arrêtées. Les masses de la
-recette viennent de l’ESP32, au dixième de gramme, avec un minimum de 0,1 g par
-ingrédient et un total maximal de 500 g.
+est prêt à être enregistré et si les pompes sont arrêtées. Par défaut, les
+masses de la recette viennent de l’ESP32 et sont arrondies au dixième de gramme.
+Le tableau facultatif `ingredients` contient les quantités à enregistrer pour
+les ingrédients mesurés. Une recette accepte au moins 0,1 g par ingrédient
+et jusqu’à 500 g au total.
 `manualAvailable` autorise une nouvelle dose manuelle. `manualDoseMass` est
 la masse de la dose manuelle en cours ou validée. `manualMasses` contient les
 totaux validés par ingrédient, sous forme de `{liquid, grams}`. La station

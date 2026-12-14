@@ -182,6 +182,36 @@ void testEveryPumpPair() {
   }
 }
 
+void testManualTakeover() {
+  Bench bench;
+  bench.orders = {recipe({1, 2, 3}, false), recipe({4}, false)};
+  bench.place();
+  bench.completeDose();
+  assert(bench.tick()[1].in1);
+  bench.scale.grossMass = 63;
+  bench.tick();
+  bench.scale.emergency = true;
+  assert(!bench.station.takeOver(bench.scale));
+  bench.scale.emergency = false;
+  assert(bench.station.takeOver(bench.scale));
+  stopped(bench.tick(limits::DOSE_SETTLE_MS));
+  assert(bench.result.dose && bench.result.dose->pump == 2 && bench.result.dose->measured == 1);
+  assert(bench.station.phase() == ServicePhase::Ready);
+  assert(bench.station.glassTare() == 60 && bench.orders.size() == 2);
+  stopped(bench.tick());
+  assert(bench.station.startManual(bench.scale, recipe({3}, false)));
+  assert(bench.tick()[2].in1);
+
+  Bench noFlow;
+  noFlow.orders = {recipe({1, 2}, false)};
+  noFlow.place();
+  stopped(noFlow.tick(limits::NO_PROGRESS_MS + 1));
+  assert(noFlow.station.canResume(noFlow.scale));
+  assert(noFlow.station.takeOver(noFlow.scale));
+  stopped(noFlow.tick(limits::DOSE_SETTLE_MS));
+  assert(noFlow.station.phase() == ServicePhase::Ready);
+}
+
 void testResumeAndManualDoses() {
   Bench bench;
   bench.orders = {recipe({1, 2}, false)};
@@ -616,6 +646,7 @@ int main() {
   testGlassDetectionAndTare();
   testGlassAndQueueLifecycle();
   testEveryPumpPair();
+  testManualTakeover();
   testResumeAndManualDoses();
   testWithdrawalAdvancesQueue();
   testSixParallelReturns();
