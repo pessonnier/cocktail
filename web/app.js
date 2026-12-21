@@ -1,6 +1,6 @@
 import { circuitState, setupStationCircuit } from "./station-circuit.js";
 import { stationPresentation } from "./station-view.js";
-import { searchRecipes, totalMass } from "./recipes.js";
+import { carlosRecipe, searchRecipes, totalMass } from "./recipes.js";
 import { drinkIllustration } from "./illustrations.js";
 import { Dispenser } from "./simulator.js";
 import { BarConfiguration, STORAGE_KEY } from "./configuration.js";
@@ -41,6 +41,16 @@ async function startApplication() {
     cancellingOrder = false,
     page = 0;
   const notifications = [];
+  const carlosAudio = $("#carlos-audio");
+  function updateCarlosButton() {
+    const button = $("#play-carlos");
+    if (button) {
+      button.textContent = carlosAudio.paused ? "▶ Lecture" : "⏸ Pause";
+    }
+  }
+  for (const event of ["play", "pause", "ended"]) {
+    carlosAudio.addEventListener(event, updateCarlosButton);
+  }
   function showToast(message, warning = false) {
     clearTimeout(toastTimer);
     $("#toast").textContent = message;
@@ -216,17 +226,33 @@ async function startApplication() {
           Number(configuration.unavailable(a).length > 0) -
           Number(configuration.unavailable(b).length > 0),
       );
-    const list = searchRecipes(eligible, $("#catalog-search").value);
-    const pages = Math.max(1, Math.ceil(list.length / 6));
+    const query = $("#catalog-search").value;
+    const list = searchRecipes(eligible, query);
+    const carlosIndex =
+      category === "all" && !query.trim()
+        ? list.findIndex((recipe) => recipe.id === carlosRecipe.id)
+        : -1;
+    const firstPageSize = carlosIndex >= 0 ? Math.min(6, list.length - 1) : 6;
+    if (carlosIndex >= 0) {
+      const [carlos] = list.splice(carlosIndex, 1);
+      list.splice(firstPageSize, 0, carlos);
+    }
+    const pages = 1 + Math.max(0, Math.ceil((list.length - firstPageSize) / 6));
     page = Math.min(page, pages - 1);
+    const start = page === 0 ? 0 : firstPageSize + (page - 1) * 6;
     $("#recipe-count").textContent = `${list.length} recettes`;
     $("#recipe-grid").innerHTML = list
-      .slice(page * 6, page * 6 + 6)
+      .slice(start, page === 0 ? firstPageSize : start + 6)
       .map((recipe) => {
         const unavailable = configuration.unavailable(recipe);
-        return `<article class="recipe-card ${recipe.color}"><button type="button" class="drink-art recipe-image-button" data-add="${recipe.id}" aria-label="Ajouter ${escapeHtml(recipe.name)} à la file en cliquant sur son illustration" ${unavailable.length ? "disabled" : ""}><span class="recipe-code">.${escapeHtml(recipe.code)}</span>${drinkIllustration(recipe)}<span class="recipe-tag">${escapeHtml(configuration.categories.find((category) => category.id === recipe.family)?.name || "")}</span></button><div class="recipe-body"><div class="recipe-title-row"><h3>${escapeHtml(recipe.name)}</h3><span class="mass-tag">${totalMass(recipe)} g</span></div><p>${escapeHtml(recipe.description)}</p><div class="ingredients-summary">${recipe.ingredients.map((item) => `<span>${escapeHtml(configuration.liquids[item.liquid].name)} · ${item.grams} g</span>`).join("")}</div>${unavailable.length ? `<p class="unavailable-note">${unavailable.length} ingrédient${unavailable.length > 1 ? "s" : ""} à affecter à une pompe</p>` : ""}<div class="recipe-actions"><button class="add-button" data-add="${recipe.id}" aria-label="Ajouter ${escapeHtml(recipe.name)} à la file" ${unavailable.length ? "disabled" : ""}>Ajouter à la file <span>＋</span></button><button class="recipe-details" data-details="${recipe.id}">Recette</button></div></div></article>`;
+        const player =
+          recipe.id === carlosRecipe.id
+            ? '<button id="play-carlos" class="recipe-details" type="button"></button>'
+            : "";
+        return `<article class="recipe-card ${recipe.color}"><button type="button" class="drink-art recipe-image-button" data-add="${recipe.id}" aria-label="Ajouter ${escapeHtml(recipe.name)} à la file en cliquant sur son illustration" ${unavailable.length ? "disabled" : ""}><span class="recipe-code">.${escapeHtml(recipe.code)}</span>${drinkIllustration(recipe)}<span class="recipe-tag">${escapeHtml(configuration.categories.find((category) => category.id === recipe.family)?.name || "")}</span></button><div class="recipe-body"><div class="recipe-title-row"><h3>${escapeHtml(recipe.name)}</h3><span class="mass-tag">${totalMass(recipe)} g</span></div><p>${escapeHtml(recipe.description)}</p><div class="ingredients-summary">${recipe.ingredients.map((item) => `<span>${escapeHtml(configuration.liquids[item.liquid].name)} · ${item.grams} g</span>`).join("")}</div>${unavailable.length ? `<p class="unavailable-note">${unavailable.length} ingrédient${unavailable.length > 1 ? "s" : ""} à affecter à une pompe</p>` : ""}<div class="recipe-actions"><button class="add-button" data-add="${recipe.id}" aria-label="Ajouter ${escapeHtml(recipe.name)} à la file" ${unavailable.length ? "disabled" : ""}>Ajouter à la file <span>＋</span></button><button class="recipe-details" data-details="${recipe.id}">Recette</button>${player}</div></div></article>`;
       })
       .join("");
+    updateCarlosButton();
     $("#catalog-page").textContent = `${page + 1} / ${pages}`;
     $("#catalog-prev").disabled = page === 0;
     $("#catalog-next").disabled = page >= pages - 1;
@@ -380,6 +406,14 @@ async function startApplication() {
     $("#menu").scrollIntoView?.({ block: "start" });
   });
   $("#recipe-grid").addEventListener("click", (event) => {
+    if (event.target.closest("#play-carlos")) {
+      if (carlosAudio.paused) {
+        carlosAudio.play().catch(() => showToast("La lecture audio a échoué.", true));
+      } else {
+        carlosAudio.pause();
+      }
+      return;
+    }
     const add = event.target.closest("[data-add]");
     if (add && !add.disabled) {
       addOrder(add.dataset.add);

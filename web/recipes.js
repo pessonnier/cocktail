@@ -93,8 +93,23 @@ export const liquids = Object.fromEntries(
   ]),
 );
 
-export const LIBRARY_REVISION = 2;
+export const LIBRARY_REVISION = 4;
 export const PYTHON_COLADA_ID = "python-colada";
+export const carlosRecipe = {
+  id: "carlos",
+  name: "Carlos",
+  code: "mp3",
+  family: "fruit",
+  tag: "Fruité",
+  color: "orange",
+  description: "Jus de pomme et d’orange avec une touche de menthe.",
+  illustration: "highball",
+  ingredients: [
+    { liquid: "pomme", grams: 105 },
+    { liquid: "orange", grams: 65 },
+    { liquid: "menthe", grams: 5 },
+  ],
+};
 export const mixedStationRecipes = [
   {
     id: "jus-fusion",
@@ -569,7 +584,7 @@ recipes.push(
     ingredients: doses.map(([liquid, grams]) => ({ liquid, grams })),
   })),
 );
-recipes.push(...mixedStationRecipes);
+recipes.push(...mixedStationRecipes, carlosRecipe);
 
 for (const recipe of recipes) {
   recipe.illustration ??= defaultIllustration(recipe.id);

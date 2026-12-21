@@ -99,7 +99,7 @@ output("web/hardware.js", '// Généré depuis hardware/wiring.json par tools/pr
 result = subprocess.run(["node", "--input-type=module", "-e", """
 import { BarConfiguration } from "./web/configuration.js";
 import { illustrations } from "./web/illustrations.js";
-import { recipes, liquids, categories, PYTHON_COLADA_ID, mixedStationRecipes } from "./web/recipes.js";
+import { recipes, liquids, categories, PYTHON_COLADA_ID, mixedStationRecipes, carlosRecipe, LIBRARY_REVISION } from "./web/recipes.js";
 const configuration = new BarConfiguration().snapshot();
 const assignments = { pomme: 1, orange: 2, menthe: 3, "coca-cola": 4 };
 const migration = Object.fromEntries(
@@ -115,12 +115,13 @@ for (const [id, ingredient] of Object.entries(configuration.liquids)) {
 const library = [
   [1, [recipes.find(item => item.id === PYTHON_COLADA_ID)]],
   [2, mixedStationRecipes],
+  [LIBRARY_REVISION, [carlosRecipe]],
 ].map(([revision, recipes]) => ({
   revision, recipes, categories,
   ingredients: Object.fromEntries(recipes.flatMap(recipe =>
     recipe.ingredients.map(({ liquid }) => [liquid, { ...liquids[liquid], pump: null }]))),
 }));
-library.push({ revision: 3, pumpAssignments: migration });
+library.splice(2, 0, { revision: 3, pumpAssignments: migration });
 configuration.libraryRevision = library.at(-1).revision;
 console.log(JSON.stringify({ configuration, illustrations, library }));
 """], cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8")

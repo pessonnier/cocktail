@@ -1210,7 +1210,64 @@ void handleMassTolerance() {
   sendConfigurationState(guard);
 }
 
+void serveCarlosAudio() {
+  File file = LittleFS.open("/carlos.mp3", "r");
+  if (!file || !file.size()) {
+    server.send(404, "text/plain", "Piste audio indisponible.");
+    return;
+  }
+  server.sendHeader("Accept-Ranges", "bytes");
+  server.sendHeader("Cache-Control", "no-cache");
+  const size_t size = file.size();
+  const String range = server.header("Range");
+  if (range.isEmpty()) {
+    server.streamFile(file, "audio/mpeg");
+    return;
+  }
+
+  const int separator = range.indexOf('-', 6);
+  const String first = separator >= 0 ? range.substring(6, separator) : String();
+  const String last = separator >= 0 ? range.substring(separator + 1) : String();
+  const auto digits = [](const String& value) {
+    for (size_t i = 0; i < value.length(); ++i) {
+      if (value[i] < '0' || value[i] > '9') {
+        return false;
+      }
+    }
+    return true;
+  };
+  size_t start = first.toInt();
+  size_t end = last.isEmpty() ? size - 1 : std::min(size - 1, size_t(last.toInt()));
+  if (first.isEmpty()) {
+    start = size - std::min(size, size_t(last.toInt()));
+    end = size - 1;
+  }
+  if (!range.startsWith("bytes=") || separator < 0 || !digits(first) || !digits(last) ||
+      start > end || !file.seek(start)) {
+    server.sendHeader("Content-Range", "bytes */" + String(size));
+    server.send(416, "text/plain", "");
+    return;
+  }
+  size_t remaining = end - start + 1;
+  server.sendHeader("Content-Range",
+                    "bytes " + String(start) + "-" + String(end) + "/" + String(size));
+  server.setContentLength(remaining);
+  server.send(206, "audio/mpeg", "");
+  auto client = server.client();
+  uint8_t buffer[1024];
+  while (remaining && client.connected()) {
+    const size_t chunk = file.read(buffer, std::min(remaining, sizeof(buffer)));
+    if (!chunk || client.write(buffer, chunk) != chunk) {
+      break;
+    }
+    remaining -= chunk;
+  }
+}
+
 void configureApi() {
+  const char* headers[] = {"Range"};
+  server.collectHeaders(headers, 1);
+  server.on("/carlos.mp3", HTTP_GET, serveCarlosAudio);
   server.on("/api/info", HTTP_GET, handleInfo);
   server.on("/api/state", HTTP_GET, handleState);
   server.on("/api/config", HTTP_GET, handleConfigRead);

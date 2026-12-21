@@ -347,7 +347,7 @@ test("nouvelle recette ajoutée aux réglages v3 sans toucher aux doses, pompes 
   assert.deepEqual(config.pumps, old.pumps);
   assert.equal(config.calibration.referenceGrams, 500);
   assert.equal(config.recipes.filter((item) => item.name === "Python Colada").length, 1);
-  assert.equal(config.libraryRevision, 2);
+  assert.equal(config.libraryRevision, 4);
   config.deleteRecipe("python-colada");
   assert.ok(
     !new BarConfiguration(config.snapshot()).recipes.some((item) => item.name === "Python Colada"),

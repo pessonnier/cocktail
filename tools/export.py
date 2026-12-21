@@ -1,5 +1,6 @@
 """Assemble une démonstration HTML autonome, distincte du firmware ESP32."""
 
+from base64 import b64encode
 from pathlib import Path
 import re
 from urllib.parse import quote
@@ -50,6 +51,8 @@ def export_demo(root=ROOT):
     html = (web / "index.html").read_text(encoding="utf-8")
     icon = quote((web / "favicon.svg").read_text(encoding="utf-8"))
     html = html.replace('"favicon.svg"', f'"data:image/svg+xml,{icon}"')
+    audio = b64encode((web / "carlos.mp3").read_bytes()).decode("ascii")
+    html = html.replace('src="carlos.mp3"', f'src="data:audio/mpeg;base64,{audio}"')
     html, mode_count = re.subn(
         r"<html\b([^>]*)>", r'<html\1 data-dispenser-mode="demo">', html, count=1
     )

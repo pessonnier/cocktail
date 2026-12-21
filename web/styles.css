@@ -628,6 +628,12 @@ h1 > span {
   gap: 13px;
   margin-top: 16px;
 }
+.recipe-actions:has(#play-carlos) {
+  flex-wrap: wrap;
+}
+.recipe-actions:has(#play-carlos) .add-button {
+  flex-basis: 100%;
+}
 .add-button,
 .primary-button {
   background: var(--orange);

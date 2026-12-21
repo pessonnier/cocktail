@@ -52,7 +52,7 @@ int main() {
   legacyWiring["pumps"].as<JsonArray>().remove(4);
   assert(!upgradeConfig(legacyWiring));
   assert(value["liquids"].size() == 72);
-  assert(value["recipes"].size() == 42);
+  assert(value["recipes"].size() == 43);
   const char* recipeIds[]{"jus-fusion", "pomme-script", "orange-cola", "cola-mint", "cola-merge"};
   const int pumps[][4]{{1, 2}, {1, 3}, {2, 4}, {3, 4}, {1, 2, 3, 4}};
   const int grams[][4]{{100, 80}, {160, 6}, {65, 115}, {5, 170}, {45, 65, 6, 90}};
@@ -66,6 +66,17 @@ int main() {
       assert(plan.ingredients[dose].grams == grams[i][dose]);
     }
   }
+  assert(value["recipes"][42]["id"] == "carlos");
+  const auto carlos = buildRecipePlan(value.as<JsonObjectConst>(), value["recipes"][42]);
+  assert(carlos.valid() && carlos.count == 3);
+  assert(carlos.ingredients[0].pump == 1 && carlos.ingredients[0].grams == 105);
+  assert(carlos.ingredients[1].pump == 2 && carlos.ingredients[1].grams == 65);
+  assert(carlos.ingredients[2].pump == 3 && carlos.ingredients[2].grams == 5);
+  auto beforeCarlos = defaults();
+  beforeCarlos["libraryRevision"] = 3;
+  beforeCarlos["recipes"].as<JsonArray>().remove(42);
+  assert(upgradeConfig(beforeCarlos) && validateConfig(beforeCarlos, reason));
+  assert(beforeCarlos["recipes"][42]["id"] == "carlos");
   auto previous = defaults();
   previous["libraryRevision"] = 1;
   previous["liquids"]["pomme"]["pump"] = nullptr;
@@ -74,7 +85,7 @@ int main() {
     previous["recipes"].as<JsonArray>().remove(37);
   }
   assert(upgradeConfig(previous) && validateConfig(previous, reason));
-  assert(previous["recipes"].size() == 42);
+  assert(previous["recipes"].size() == 43);
   assert(previous["liquids"]["grenadine"]["pump"] == 1);
   assert(previous["liquids"]["pomme"]["pump"].isNull());
   assert(!upgradeConfig(previous));
@@ -110,8 +121,8 @@ int main() {
   value["recipes"][0]["ingredients"][0]["grams"] = 91;
   value["calibration"]["referenceGrams"] = 500;
   assert(upgradeConfig(value));
-  assert(value["libraryRevision"] == 3);
-  assert(value["liquids"].size() == 72 && value["recipes"].size() == 42);
+  assert(value["libraryRevision"] == 4);
+  assert(value["liquids"].size() == 72 && value["recipes"].size() == 43);
   assert(value["recipes"][4]["id"] == "python-colada");
   assert(value["recipes"][4]["family"] == "fizz");
   assert(value["recipes"][4]["illustration"] == "cola-mint");
@@ -124,7 +135,7 @@ int main() {
   assert(!upgradeConfig(value));
   value["recipes"].as<JsonArray>().remove(4);
   assert(!upgradeConfig(value));  // A deliberate deletion stays deleted.
-  assert(value["recipes"].size() == 41);
+  assert(value["recipes"].size() == 42);
   value = defaults();
   value["liquids"]["citron"]["pump"] = 1;
   assert(!validateConfig(value, reason));

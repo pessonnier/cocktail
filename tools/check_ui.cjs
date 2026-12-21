@@ -133,7 +133,7 @@ async function open({
     },
   ]) {
     const standalone = await open({ fetch });
-    assert.equal(standalone.$("#recipe-count").textContent, "42 recettes");
+    assert.equal(standalone.$("#recipe-count").textContent, "43 recettes");
     assert.match(standalone.$("#catalog-category").textContent, /Pétillantes/);
     assert.match(standalone.$("#catalog-category").textContent, /BdD/);
     assert.equal(standalone.$(".demo-badge").textContent, "Démo");
@@ -146,6 +146,28 @@ async function open({
   assert.equal($(".brand-icon").src, $('link[rel="icon"]').href);
   assert.match(decodeURIComponent($(".brand-icon").src), /\{;\}/);
   assert.equal(dom.window.document.querySelectorAll(".recipe-card").length, 6);
+  assert.equal($("#play-carlos"), null);
+  const audio = $("#carlos-audio");
+  assert.match(audio.getAttribute("src"), /^data:audio\/mpeg;base64,/);
+  let paused = true;
+  Object.defineProperty(audio, "paused", { get: () => paused });
+  audio.play = async () => {
+    paused = false;
+    audio.dispatchEvent(new dom.window.Event("play"));
+  };
+  audio.pause = () => {
+    paused = true;
+    audio.dispatchEvent(new dom.window.Event("pause"));
+  };
+  await click("#catalog-next");
+  assert.match($("#catalog-page").textContent, /^2 \/ /);
+  assert.match($("#play-carlos").closest("article").textContent, /Carlos/);
+  await click("#play-carlos");
+  assert.match($("#play-carlos").textContent, /Pause/);
+  await click("#play-carlos");
+  assert.match($("#play-carlos").textContent, /Lecture/);
+  await click("#catalog-prev");
+  assert.equal($("#play-carlos"), null);
   assert.ok(
     !dom.window.document.body.textContent.includes("Réglages enregistrés dans ce navigateur"),
   );

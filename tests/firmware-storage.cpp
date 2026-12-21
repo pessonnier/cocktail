@@ -64,7 +64,7 @@ int main() {
   assert(loaded["pumps"][3]["wiring"]["enable"] == 22);
   assert(loaded["pumps"][0]["returnToBottle"] == true);
   loaded["pumps"][0]["returnToBottle"] = false;
-  assert(loaded["libraryRevision"] == 3);
+  assert(loaded["libraryRevision"] == 4);
   assert(loaded["recipes"][4]["id"] == "python-colada");
   assert(loaded["recipes"][4]["illustration"] == "cola-mint");
   loaded["revision"] = 8;
@@ -130,7 +130,7 @@ int main() {
   PersistentStore assignmentStore;
   assert(assignmentStore.begin() && assignmentStore.load(loaded));
   assert(assignmentStore.needsMigration());
-  assert(loaded["libraryRevision"] == 3);
+  assert(loaded["libraryRevision"] == 4);
   assert(loaded["liquids"]["pomme"]["pump"] == 1);
   assert(loaded["liquids"]["orange"]["pump"] == 2);
   assert(loaded["liquids"]["menthe"]["pump"] == 3);

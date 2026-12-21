@@ -75,6 +75,7 @@ inline const char* defaultIllustrationFor(const char* recipeId) {
   if (recipeId && std::strcmp(recipeId, "orange-cola") == 0) return "collins";
   if (recipeId && std::strcmp(recipeId, "cola-mint") == 0) return "cola-mint";
   if (recipeId && std::strcmp(recipeId, "cola-merge") == 0) return "collins";
+  if (recipeId && std::strcmp(recipeId, "carlos") == 0) return "highball";
   return "highball";
 }
 }

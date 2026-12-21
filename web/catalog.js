@@ -5,6 +5,7 @@ import {
   LIBRARY_REVISION,
   PYTHON_COLADA_ID,
   mixedStationRecipes,
+  carlosRecipe,
 } from "./recipes.js";
 const normalized = (name) => String(name).trim().toLocaleLowerCase("fr");
 const copy = (value) => JSON.parse(JSON.stringify(value));
@@ -78,9 +79,12 @@ export function updateLibrary(saved) {
       1,
     );
   }
-  for (const recipe of mixedStationRecipes) {
-    addRecipe(next, recipe, 2);
+  if (revision < 2) {
+    for (const recipe of mixedStationRecipes) {
+      addRecipe(next, recipe, 2);
+    }
   }
+  addRecipe(next, carlosRecipe, 4);
   next.libraryRevision = LIBRARY_REVISION;
   const bytes = [...JSON.stringify(next)].reduce((size, char) => {
     const code = char.codePointAt(0);
